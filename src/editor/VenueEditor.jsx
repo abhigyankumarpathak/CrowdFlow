@@ -17,6 +17,7 @@ const readOut = (simulation) => ({
   time: simulation.time,
   lines: simulation.stations.map((s) => s.line.length),
   finished: simulation.people.filter((p) => p.finishedAt !== null).length,
+  gaveUp: simulation.people.filter((p) => p.group.gaveUp).length,
 });
 
 /** Leave out `onChange` to show the venue and simulation without editing. */
@@ -32,7 +33,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
   const ready = network.problems.length === 0 && settingsProblems(settings).length === 0;
   // A new simulation starts whenever the plan changes or Reset is pressed.
   const simulation = useMemo(
-    () => (ready ? createSimulation(settings, { seed, network, trackLines: true }) : null),
+    () => (ready ? createSimulation(settings, { seed, network, bodies: true }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `run` forces a fresh start.
     [ready, settings, seed, network, run],
   );
@@ -81,7 +82,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
   }
 
   function skipToEnd() {
-    while (simulation.step());
+    simulation.skipToEnd();
     clock.current.ahead = 0;
     setPlayingFor(null);
     setReading(readOut(simulation));
@@ -213,6 +214,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
             <Reading key={s.id} label={`In line at ${s.name}`} value={now?.lines[i] ?? 0} />
           ))}
           <Reading label="Finished" value={`${now?.finished ?? 0} of ${settings.attendance}`} />
+          {settings.patienceMinutes && <Reading label="Gave up" value={now?.gaveUp ?? 0} />}
         </dl>
       ) : (
         <p className="mt-3 text-sm text-neutral-700">Fix the problems shown in red to run the simulation.</p>

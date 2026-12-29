@@ -32,7 +32,7 @@ This describes the current prototype. [What comes next](#what-comes-next) lists 
 
 Every virtual person follows the same basic steps: **arrive, walk, wait, get served, go to their next station, leave.** CrowdFlow works out where each person is by following those steps through the event.
 
-People aren't identical, though. Each one gets their own arrival time, walking speed, route, pauses, stations and service times, picked at random within sensible limits.
+People aren't identical, though. Arrival times, walking speeds, routes, pauses, stations and service times all vary, picked at random within sensible limits.
 
 ### 1. When each person arrives
 
@@ -45,11 +45,13 @@ You choose a pattern, and each person gets an arrival time that fits it:
 
 For the first three patterns, arrivals stop for the last 10% of the event so people have time to finish.
 
-Some people come alone and others come together. About half of the arrivals are one person, and the rest are groups of two to four who walk in one after another. Groups matter because several people join a line at once.
+Some people come alone and others come together. About half of the arrivals are one person, and the rest are groups of two to four. The crowd is mostly adults, with some children and older adults.
+
+A group stays together. Its members walk side by side at the pace of the slowest person, stand together in line, and wait until everyone has been served before moving on.
 
 ### 2. Which stations each person visits
 
-For each station, you set the share of visitors who stop there. At 90%, each person has a 90% chance of going, decided at random, so some skip it. At 100%, everyone goes.
+For each station, you set the share of visitors who stop there. At 90%, each group has a 90% chance of going, decided at random, so some skip it. At 100%, everyone goes.
 
 Everyone visits at least one station. People who choose several visit them in the order you list them.
 
@@ -62,9 +64,10 @@ It then finds a short, open route using **A\*** (say "A star"), a well-known met
 To make the walking more human:
 
 - **Different routes:** there are six slightly different ways to walk between any two places, and people prefer a little space beside walls and tables. The crowd spreads out instead of following one track.
-- **Different speeds:** the average is 1.3 meters per second, but people range from a slow 0.8 to a quick 1.8. Groups walk at one speed.
+- **Different speeds:** adults average 1.35 meters per second, children 1.15 and older adults 1.0. Each person varies around that, from 0.7 to 1.8.
+- **Crowding:** people slow down when an area gets busy, using a well-known relation between crowding and walking speed (Weidmann, 1993). This makes walks longer, so it affects the results.
 - **Short pauses:** on about one walk in seven, people stop for a few seconds, as if to look around or check a phone.
-- **Small drifts:** people sway a little from side to side and don't stand in perfectly straight lines. This only changes how they look, not the results.
+- **Personal space:** people step around each other, turn gradually and shuffle forward in line one after another. This only changes how they look, not the results.
 
 If you have several entrances, people are divided between them at random. When they leave, they use the closest exit. If an object blocks the only way through, CrowdFlow tells you instead of running the simulation.
 
@@ -78,9 +81,13 @@ Each station has one line, and people are served in the order they join it.
 
 CrowdFlow draws the line back and forth in the open space beside the station, with half a meter per person. If the line is too long for that space, the extra people appear as a number, such as "+12 more."
 
+If you turn on **Some people give up on long lines**, you set how many minutes people wait on average, and each group's patience varies around that. A group that runs out of patience leaves. A group that reaches a line that looks too long may also skip that station, decided at random. Both are counted as **gave up**, and are included in the people not finished. This is off at first.
+
 ### 5. How long each person takes
 
 You enter an average, such as 60 seconds. Real people vary, so some virtual people take less time and some take more, around that average.
+
+Normally each person takes one turn. For each station, you can choose **Serve families and groups together** instead, so a family of four takes one turn. This can shorten lines a lot, so pick what matches your event.
 
 ### 6. Leaving
 
@@ -118,9 +125,9 @@ It also points out trade-offs, such as a line that gets longer somewhere else.
 
 | | 3 check-in, 3 pickup | 4 check-in, 2 pickup |
 |---|---|---|
-| Long wait (19 out of 20 people) | 23 min 27 sec | 5 min 45 sec |
-| People not finished | 50 | 0 |
-| Longest pickup line | 2 people | 8 people |
+| Long wait (19 out of 20 people) | 22 min 57 sec | 6 min 25 sec |
+| People not finished | 49 | 0 |
+| Longest pickup line | 4 people | 11 people |
 
 **The recommendation:** move one person from pickup to check-in. The pickup line gets longer, but the event works much better overall.
 
@@ -156,18 +163,22 @@ The simulation runs in your browser. The database only stores plans, accounts an
 
 ## What it can't do yet
 
-- People don't slow down, bump into each other or spread out in a crowd, so it doesn't measure crowding on walkways.
+- People slow down in crowds, but the site doesn't show how crowded each area gets. They can also walk through another station's line.
 - There are up to three stations, and people visit the ones they choose in a set order.
-- People don't give up and leave a long line, or pick a station because its line is shorter.
-- Group sizes, walking speeds and pauses are our estimates. You can't change them yet.
+- People don't pick a station because its line is shorter.
+- Group sizes, ages, walking speeds, pauses and the chance of skipping a long line are our estimates. You can't change them yet.
 - The results haven't been compared with real events.
 
 **CrowdFlow does not show that a venue is safe.** It compares plans using the numbers you enter. Always follow your venue's rules and the fire code.
 
 ## What comes next
 
+The goal is for building an event to feel like building your own theme park in a game, with numbers you can plan with:
+
+- A big catalog of places, furniture and scenery, with your own colors, floors, walkways and line shapes
 - Many more places, such as food, restrooms, stages, booths and security
-- Different visitor groups with their own paths
+- Different visitor groups with their own paths, needs and choices
+- A crowd you can customize, and people you can follow
+- Checks of the crowd against published measurements
 - Making a venue from a picture
-- More realistic crowds and a heat map of busy areas
-- Charts, layout suggestions and side-by-side comparisons
+- A heat map of busy areas, charts, layout suggestions and side-by-side comparisons

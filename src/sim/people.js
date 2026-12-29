@@ -9,67 +9,80 @@ import { ROUTE_VARIANTS } from './venue';
  * the organizer enters.
  */
 export const HUMAN = {
-  speed: { mean: 1.3, spread: 0.2, min: 0.8, max: 1.8 }, // meters per second
+  // Walking speed in meters per second. Groups go at the pace of their slowest member.
+  kinds: {
+    adult: { speed: 1.35, size: 1 },
+    child: { speed: 1.15, size: 0.72 },
+    older: { speed: 1.0, size: 0.96 },
+  },
+  speedSpread: 0.15,
+  minSpeed: 0.7,
+  maxSpeed: 1.8,
+  olderChance: 0.13, // of adults
+  childChance: 0.4, // of everyone in a group after its first member
   pauseChance: 0.15, // on the walk to each station
   pauseSeconds: 8, // average
-  standOffset: 0.1, // meters away from the exact spot, at most, in each direction
+  gatherSeconds: [1, 3], // between being served and walking off
+  skipChance: 0.5, // of passing by a line that looks longer than they would wait
 };
 
-/** Everyone who comes. Uses only the seed's numbers, never the staffing, so plans can be compared fairly. */
-export function createPeople(settings, random, { network, fixedService }) {
-  const groups = new Map();
-  return arrivals(settings, random).map(({ time, group }, id) => {
-    // People who come together share a doorway, a pace, a route and pauses.
-    if (!groups.has(group)) groups.set(group, createGroup(settings, random, network));
-    const visits = chooseStations(settings.stations, random);
-    return {
-      ...groups.get(group),
+/**
+ * Everyone who comes, in groups of one to four that stay together. Uses only the
+ * seed's numbers, never the staffing, so plans can be compared fairly.
+ */
+export function createGroups(settings, random, { network, fixedService }) {
+  let nextId = 0;
+  const each = (make) => settings.stations.map(make);
+  return arrivals(settings, random).map(({ time, size }, id) => {
+    const group = {
       id,
-      group,
       arrival: time,
-      service: settings.stations.map((s) => s.serviceSeconds * (fixedService ? 1 : variation(random))),
-      offset: [0, 1].map(() => (2 * random() - 1) * HUMAN.standOffset),
-      sway: random() * 2 * Math.PI,
-      visits, // stations this person chose, in order
+      door: network ? network.entrances[Math.floor(random() * network.entrances.length)] : 0,
+      variant: Math.floor(random() * ROUTE_VARIANTS),
+      visits: chooseStations(settings.stations, random), // stations they chose, in order
+      pauses: each(() =>
+        random() < HUMAN.pauseChance
+          ? { at: 0.2 + 0.6 * random(), seconds: HUMAN.pauseSeconds * variation(random) }
+          : null,
+      ),
+      gather: each(() => HUMAN.gatherSeconds[0] + random() * (HUMAN.gatherSeconds[1] - HUMAN.gatherSeconds[0])),
+      patience: each(() => variation(random) * (settings.patienceMinutes ?? Infinity) * 60),
+      skipsLongLine: each(() => random() < HUMAN.skipChance),
       visited: 0,
-      stop: visits[0], // the station they are at or heading to
-      state: 'coming',
-      from: 0, // when the current walk or service began
-      until: time, // when it ends
       route: null,
-      pause: null, // the pause on the current walk
+      distance: 0, // meters covered on the current walk
+      segment: 0, // part of the route they are on
+      clock: time, // how far through time their walk has been worked out
+      pause: null,
+      pauseLeft: 0,
+      crowdCell: -1,
       joined: 0,
-      linePosition: 0,
-      server: 0,
-      waited: 0,
-      finishedAt: null,
+      called: false, // whether any member has reached the front of the current line
+      unserved: 0, // members still to be served at this station
+      gaveUp: false,
     };
+    group.stop = group.visits[0]; // the station they are at or heading to
+    group.members = Array.from({ length: size }, (_, place) => {
+      const kind =
+        place > 0 && random() < HUMAN.childChance ? 'child' : random() < HUMAN.olderChance ? 'older' : 'adult';
+      const speed = HUMAN.kinds[kind].speed + HUMAN.speedSpread * normal(random);
+      return {
+        id: nextId++,
+        group,
+        place,
+        kind,
+        speed: Math.max(HUMAN.minSpeed, Math.min(HUMAN.maxSpeed, speed)),
+        service: each((s) => s.serviceSeconds * (fixedService ? 1 : variation(random))),
+        look: random(), // hair, spacing in line and small differences in where they stand
+        state: 'coming',
+        linePosition: 0,
+        shuffling: false,
+        server: 0,
+        waited: 0,
+        finishedAt: null,
+      };
+    });
+    group.speed = Math.min(...group.members.map((p) => p.speed));
+    return group;
   });
-}
-
-function createGroup(settings, random, network) {
-  const { mean, spread, min, max } = HUMAN.speed;
-  return {
-    door: network ? network.entrances[Math.floor(random() * network.entrances.length)] : 0,
-    variant: Math.floor(random() * ROUTE_VARIANTS),
-    speed: Math.max(min, Math.min(max, mean + spread * normal(random))),
-    pauses: settings.stations.map(() =>
-      random() < HUMAN.pauseChance
-        ? { at: 0.2 + 0.6 * random(), seconds: HUMAN.pauseSeconds * variation(random) }
-        : null,
-    ),
-  };
-}
-
-/** Seconds the current walk takes, with any pause. */
-export function walkSeconds({ route, speed, pause }) {
-  return route.length / speed + (pause?.seconds ?? 0);
-}
-
-/** Meters covered on the current walk at a moment in time. */
-export function walkedDistance({ route, speed, pause, from }, time) {
-  const walked = (time - from) * speed;
-  if (!pause) return walked;
-  const stop = pause.at * route.length;
-  return walked <= stop ? walked : Math.max(stop, walked - pause.seconds * speed);
 }

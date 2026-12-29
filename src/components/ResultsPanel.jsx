@@ -33,6 +33,13 @@ export function ResultsPanel({ settings, network, seed }) {
               note={`Of ${formatCount(result.finished + result.unfinished)} people, when the event ends`}
               value={formatCount(result.unfinished)}
             />
+            {settings.patienceMinutes && (
+              <Card
+                label="Gave up"
+                note="Left or skipped a long line. Included in “Not finished”"
+                value={formatCount(result.gaveUp)}
+              />
+            )}
           </dl>
           <p className="mt-3">
             {limit ? (

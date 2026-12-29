@@ -47,10 +47,13 @@ Checks: `npm test`, `npm run lint` and `npm run build`.
 
 ## How the simulation works
 
-- Each person randomly decides which stations to visit, using the share you set for each one. They visit at least one, in order. Each station has one first-come, first-served line.
+- Each group randomly decides which stations to visit, using the share you set for each one. They visit at least one, in order. Each station has one first-come, first-served line.
 - About half of arrivals are one person. The rest are groups of two to four.
 - Routes use A* pathfinding on a half-meter grid, with six variations so people don't all follow one track.
-- Walking speeds vary from 0.8 to 1.8 meters per second, and some people pause on the way.
+- Groups include children and older adults, stay together and walk at the pace of their slowest member, from 0.7 to 1.8 meters per second. Some pause on the way.
+- People slow down in crowded areas, using Weidmann's relation between crowding and walking speed.
+- Each station can serve people one at a time or a whole group in one turn.
+- Giving up on long lines is optional and off at first. People who give up count as not finished.
 - All randomness comes from a seed, so the same plan always gives the same result.
 - Service times vary around the average you enter.
 - A wait is time in line, added up over all stations. People still waiting at the end count with their wait so far.
@@ -62,7 +65,7 @@ Checks: `npm test`, `npm run lint` and `npm run build`.
 - Results are estimates that depend on the numbers you enter. They have not been compared with real events.
 - CrowdFlow does not show that a venue is safe. Follow your venue's rules and the fire code.
 - Group sizes, walking speeds and pauses are estimates and can't be changed yet.
-- People do not slow down or bump into each other yet, so crowding on walkways is not measured.
+- Crowding slows people down, but there is no crowding map yet, and people can walk through another station's line.
 - Very long lines may be drawn as a "+ more" label when they don't fit.
 - An account is optional. Without one, plans are linked to one browser.
 - Forgotten passwords can't be reset yet.

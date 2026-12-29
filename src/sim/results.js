@@ -11,13 +11,15 @@ export function percentile(sorted, p) {
  * Results for everyone expected. People still in line when the event ends
  * count with the time they have waited so far, so long lines are not hidden.
  */
-export function summarize(people, stations, time, end) {
+export function summarize(people, time, end, stations) {
   const waits = [];
   let finished = 0;
+  let gaveUp = 0;
   for (const person of people) {
     if (person.finishedAt !== null) finished++;
+    if (person.group.gaveUp) gaveUp++;
     if (person.state === 'coming') continue;
-    waits.push(person.waited + (person.state === 'waiting' ? time - person.joined : 0));
+    waits.push(person.waited + (person.state === 'waiting' ? time - person.group.joined : 0));
   }
   waits.sort((a, b) => a - b);
   const peakQueues = stations.map((s) => s.peakLine);
@@ -30,5 +32,6 @@ export function summarize(people, stations, time, end) {
     perHour: finished / (end / 3600),
     finished,
     unfinished: people.length - finished,
+    gaveUp, // also counted as unfinished
   };
 }

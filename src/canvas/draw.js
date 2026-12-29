@@ -1,5 +1,5 @@
-import { walkedDistance } from '../sim/people';
-import { CELL } from '../sim/venue';
+import { HUMAN } from '../sim/people';
+import { TIME_STEP } from '../sim/simulation';
 
 const OBJECT_STYLE = {
   entrance: { fill: '#dcfce7', stroke: '#15803d', text: '#14532d' },
@@ -50,39 +50,36 @@ export function drawVenue(ctx, venue, names, scale) {
   }
 }
 
-/** Draw everyone inside. `ahead` is the time in seconds since the last simulation step. */
+const HAIR = ['#1c1917', '#3b2a20', '#5b4030', '#8a6a48', '#57534e'];
+const GRAY_HAIR = '#a8a29e';
+/** What people look like they are doing. Someone waiting for their group is about to walk. */
+const SHOWN_AS = { gathering: 'walking' };
+
+/**
+ * Draw everyone inside, seen from above. `ahead` is the time in seconds since
+ * the last simulation step.
+ */
 export function drawPeople(ctx, simulation, scale, ahead) {
   const { network } = simulation;
   if (!network) return;
-  const time = simulation.time + ahead;
-  const radius = Math.max(2, 0.2 * scale);
-  const groups = { walking: [], waiting: [], served: [], leaving: [] };
+  const share = Math.min(1, ahead / TIME_STEP);
 
   for (const person of simulation.people) {
     if (person.state === 'coming') break; // People are sorted by arrival.
-    if (person.state === 'walking' || person.state === 'leaving') {
-      groups[person.state].push(shifted(walkingPoint(person, time), person.offset));
-    } else if (person.state === 'served') {
-      groups.served.push(shifted(servicePoint(person, simulation, time), person.offset));
-    }
-  }
-  for (const station of simulation.stations) {
-    const { slots } = station.network;
-    station.line.forEach((person, i) => {
-      const reach = (ahead * person.speed) / CELL;
-      const gap = Math.min(i, slots.length - 1) - person.linePosition;
-      const position = person.linePosition + Math.max(-reach, Math.min(reach, gap));
-      groups.waiting.push(shifted(alongLine(slots, position, network), person.offset));
-    });
-  }
-
-  for (const [state, points] of Object.entries(groups)) {
-    ctx.fillStyle = PERSON_COLORS[state].color;
+    if (!person.body) continue;
+    const { x, y, angle, fromX, fromY, fromAngle } = person.body;
+    const size = Math.max(9, 0.5 * scale) * HUMAN.kinds[person.kind].size;
+    const turn = fromAngle + (angle - fromAngle) * share;
+    const cx = (fromX + (x - fromX) * share) * scale;
+    const cy = (fromY + (y - fromY) * share) * scale;
+    // Shoulders in the status color, across the way they face.
+    ctx.fillStyle = PERSON_COLORS[SHOWN_AS[person.state] ?? person.state].color;
     ctx.beginPath();
-    for (const [x, y] of points) {
-      ctx.moveTo(x * scale + radius, y * scale);
-      ctx.arc(x * scale, y * scale, radius, 0, Math.PI * 2);
-    }
+    ctx.ellipse(cx, cy, size * 0.3, size * 0.5, turn, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = person.kind === 'older' ? GRAY_HAIR : HAIR[Math.floor(person.look * HAIR.length)];
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(turn) * size * 0.06, cy + Math.sin(turn) * size * 0.06, size * 0.22, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -101,54 +98,4 @@ export function drawPeople(ctx, simulation, scale, ahead) {
     ctx.fillStyle = '#ffffff';
     ctx.fillText(text, left + width / 2, y * scale);
   }
-}
-
-function between(a, b, share) {
-  return [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
-}
-
-function shifted([x, y], [dx, dy]) {
-  return [x + dx, y + dy];
-}
-
-/**
- * Where a walking person is. They drift a little to each side of their route.
- * With their own offset this stays under half a grid cell, so nobody enters an obstacle.
- */
-function walkingPoint(person, time) {
-  const { points, distances, length } = person.route;
-  const distance = walkedDistance(person, time);
-  if (distance >= length) return points[points.length - 1];
-  let low = 0;
-  let high = points.length - 1;
-  while (high - low > 1) {
-    const middle = (low + high) >> 1;
-    if (distances[middle] <= distance) low = middle;
-    else high = middle;
-  }
-  const step = distances[high] - distances[low];
-  const [x, y] = between(points[low], points[high], (distance - distances[low]) / step);
-  const drift = 0.12 * Math.sin(distance + person.sway) * Math.min(1, distance, length - distance);
-  return [
-    x - ((points[high][1] - points[low][1]) / step) * drift,
-    y + ((points[high][0] - points[low][0]) / step) * drift,
-  ];
-}
-
-function alongLine(slots, position, network) {
-  const low = Math.max(0, Math.floor(position));
-  const high = Math.min(slots.length - 1, low + 1);
-  return between(network.point(slots[low]), network.point(slots[high]), position - low);
-}
-
-/** People being served stand next to each other along the station. */
-function servicePoint(person, simulation, time) {
-  const station = simulation.stations[person.stop];
-  const { front, out, sideLength, slots } = station.network;
-  const [x, y] = simulation.network.point(front);
-  const count = station.freeAt.length;
-  const offset = (person.server - (count - 1) / 2) * Math.min(0.6, sideLength / count);
-  const spot = [x + Math.abs(out[1]) * offset, y + Math.abs(out[0]) * offset];
-  const share = Math.min(1, (time - person.from) * person.speed);
-  return between(simulation.network.point(slots[0]), spot, share);
 }

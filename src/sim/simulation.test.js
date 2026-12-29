@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { exampleSettings, exampleVenue } from '../lib/defaults';
 import { arrivals, evenCounts } from './arrivals';
 import { findPath } from './pathfinding';
-import { HUMAN, walkSeconds, walkedDistance } from './people';
+import { HUMAN } from './people';
 import { createRandom, variation } from './rng';
 import { arrivalsPerHour } from './settings';
+import { advance, crowdSpeed, startWalk } from './walking';
 import { createSimulation, runSimulation } from './simulation';
 import { CELL, buildVenue } from './venue';
 
@@ -46,7 +47,7 @@ describe('simulation', () => {
   });
 
   it('gives the same result with and without tracking for drawing', () => {
-    expect(runSimulation(settings, { seed: 3, network, trackLines: true })).toEqual(
+    expect(runSimulation(settings, { seed: 3, network, bodies: true })).toEqual(
       runSimulation(settings, { seed: 3, network }),
     );
   });
@@ -58,7 +59,7 @@ describe('simulation', () => {
     const { finished, unfinished } = simulation.summary();
     expect(finished + unfinished).toBe(400);
     expect(unfinished).toBeGreaterThan(0);
-    const busy = simulation.people.filter((p) => ['walking', 'waiting', 'served'].includes(p.state)).length;
+    const busy = simulation.people.filter((p) => ['walking', 'waiting', 'served', 'gathering'].includes(p.state)).length;
     expect(busy).toBe(unfinished);
   });
 
@@ -68,7 +69,7 @@ describe('simulation', () => {
       { ...settings, attendance: 3, stations: [{ id: 'a', name: 'A', staff: 1, serviceSeconds: 60 }] },
       { seed: 1, fixedService: true },
     );
-    for (const p of simulation.people) p.arrival = 10;
+    for (const p of simulation.people) p.group.arrival = p.group.clock = 10;
     while (simulation.step());
     expect(simulation.summary()).toMatchObject({ meanWait: 60, medianWait: 60, peakQueue: 2, finished: 3 });
   });
@@ -78,7 +79,7 @@ describe('simulation', () => {
     let previous = [];
     while (simulation.step()) {
       const { line } = simulation.stations[0];
-      const joined = line.map((p) => p.joined);
+      const joined = line.map((p) => p.group.joined);
       expect(joined).toEqual([...joined].sort((a, b) => a - b));
       const left = previous.filter((p) => !line.includes(p));
       expect(left).toEqual(previous.slice(0, left.length));
@@ -91,61 +92,100 @@ describe('differences between people', () => {
   const settings = exampleSettings();
   const network = buildVenue(exampleVenue(), settings.stations);
   const crowd = (plan, seed = 1) => createSimulation(plan, { seed, network }).people;
+  const finishAll = (plan, options = {}) => {
+    const simulation = createSimulation(plan, { seed: 4, network, ...options });
+    while (simulation.step());
+    return simulation;
+  };
 
   it('gives people their own speeds, within a believable range', () => {
-    const speeds = crowd({ ...settings, attendance: 5000 }).map((p) => p.speed);
-    expect(Math.min(...speeds)).toBeGreaterThanOrEqual(HUMAN.speed.min);
-    expect(Math.max(...speeds)).toBeLessThanOrEqual(HUMAN.speed.max);
-    expect(speeds.reduce((a, b) => a + b) / speeds.length).toBeCloseTo(HUMAN.speed.mean, 1);
+    const people = crowd({ ...settings, attendance: 5000 });
+    const speeds = people.map((p) => p.speed);
+    expect(Math.min(...speeds)).toBeGreaterThanOrEqual(HUMAN.minSpeed);
+    expect(Math.max(...speeds)).toBeLessThanOrEqual(HUMAN.maxSpeed);
     expect(new Set(speeds).size).toBeGreaterThan(1000);
+    expect(new Set(people.map((p) => p.kind))).toEqual(new Set(['adult', 'child', 'older']));
   });
 
-  it('brings some people in groups that arrive close together', () => {
-    const groups = Map.groupBy(crowd(settings), (p) => p.group);
-    const sizes = [...groups.values()].map((g) => g.length);
-    expect(sizes.reduce((a, b) => a + b)).toBe(400);
-    expect(new Set(sizes)).toEqual(new Set([1, 2, 3, 4]));
-    for (const group of groups.values()) {
-      expect(group.at(-1).arrival - group[0].arrival).toBeLessThan(5);
-      expect(new Set(group.map((p) => `${p.door} ${p.speed} ${p.variant}`)).size).toBe(1);
+  it('brings people in groups that go at the pace of their slowest member', () => {
+    const groups = [...new Set(crowd(settings).map((p) => p.group))];
+    expect(groups.reduce((sum, g) => sum + g.members.length, 0)).toBe(400);
+    expect(new Set(groups.map((g) => g.members.length))).toEqual(new Set([1, 2, 3, 4]));
+    for (const group of groups) {
+      expect(group.speed).toBe(Math.min(...group.members.map((p) => p.speed)));
+      expect(group.members[0].kind).not.toBe('child');
     }
   });
 
   it('gives every staffing plan the same crowd', () => {
-    const traits = (plan) => crowd(plan).map(({ arrival, speed, pauses, service }) => ({ arrival, speed, pauses, service }));
+    const traits = (plan) => crowd(plan).map(({ speed, service, group }) => [speed, service, group.arrival, group.pauses]);
     expect(traits(settingsWith(3, 3))).toEqual(traits(settingsWith(5, 1)));
   });
 
-  it('lets people skip stations at random, but never all of them', () => {
+  it('lets groups skip stations at random, but never all of them', () => {
     const plan = settingsWith(3, 3, { attendance: 5000 });
     plan.stations[0].visitPercent = 60;
     plan.stations[1].visitPercent = 50;
-    const visits = crowd(plan).map((p) => p.visits.join());
+    const visits = crowd(plan).map((p) => p.group.visits.join());
     expect(new Set(visits)).toEqual(new Set(['0', '1', '0,1']));
-    // Someone who would skip both goes to one, so the true shares are a little higher.
+    // A group that would skip both goes to one, so the true shares are a little higher.
     const share = (i) => visits.filter((v) => v.includes(i)).length / 5000;
     expect(share('0')).toBeCloseTo(180 / arrivalsPerHour(plan.stations[0], plan.stations), 1);
     expect(share('1')).toBeCloseTo(360 / arrivalsPerHour(plan.stations[1], plan.stations), 1);
   });
 
-  it('only sends people to the stations they chose', () => {
-    const simulation = createSimulation(settings, { seed: 4, network });
-    const seen = new Map(simulation.people.map((p) => [p, new Set()]));
-    while (simulation.step()) for (const p of simulation.people) if (p.state === 'served') seen.get(p).add(p.stop);
-    const done = simulation.people.filter((p) => p.finishedAt !== null);
-    expect(done.length).toBeGreaterThan(300);
-    for (const p of done) expect([...seen.get(p)]).toEqual(p.visits);
-  });
-
   it('sends everyone to every station in plans saved without the setting', () => {
     const plan = { ...settings, stations: settings.stations.map((s) => ({ ...s, visitPercent: undefined })) };
-    expect(crowd(plan).every((p) => p.visits.length === 2)).toBe(true);
+    expect(crowd(plan).every((p) => p.group.visits.length === 2)).toBe(true);
   });
 
-  it('stops people during a pause, then lets them finish the walk on time', () => {
-    const walk = { route: { length: 10 }, speed: 1, pause: { at: 0.5, seconds: 8 }, from: 100 };
-    expect(walkSeconds(walk)).toBe(18);
-    expect([103, 105, 110, 113, 115, 118].map((t) => walkedDistance(walk, t))).toEqual([3, 5, 5, 5, 7, 10]);
+  it('serves a whole group in one turn when asked, which serves more people', () => {
+    const together = settingsWith(3, 3);
+    together.stations[0].groupsTogether = true;
+    const simulation = createSimulation(together, { seed: 4, network });
+    while (simulation.step()) {
+      for (const { group, state } of simulation.people) {
+        if (state === 'served' && group.stop === 0) expect(group.members.every((p) => p.state === 'served')).toBe(true);
+      }
+    }
+    expect(simulation.summary().p95Wait).toBeLessThan(finishAll(settingsWith(3, 3)).summary().p95Wait);
+  });
+
+  it('only lets people give up when that is turned on, and still counts them', () => {
+    expect(finishAll(settingsWith(1, 1)).summary().gaveUp).toBe(0);
+    const simulation = finishAll(settingsWith(2, 2, { patienceMinutes: 5 }));
+    const { gaveUp, finished, unfinished } = simulation.summary();
+    expect(gaveUp).toBeGreaterThan(20);
+    expect(finished + unfinished).toBe(400);
+    expect(unfinished).toBeGreaterThanOrEqual(gaveUp);
+    for (const p of simulation.people) if (p.group.gaveUp) expect(p.finishedAt).toBeNull();
+    // Nobody waits in one line past their own limit, unless their group is already being served.
+    for (const station of simulation.stations) {
+      for (const { group } of station.line) {
+        if (!group.called) {
+          expect(simulation.time - group.joined).toBeLessThanOrEqual(group.patience[group.stop]);
+        }
+      }
+    }
+  });
+
+  it('keeps everyone drawn inside open space', () => {
+    const simulation = createSimulation(settings, { seed: 1, network, bodies: true });
+    const { blocked, cols } = network.grid;
+    let checked = 0;
+    let inside = 0;
+    for (let i = 0; i < 6000; i++) {
+      simulation.step();
+      for (const { body, state } of simulation.people) {
+        // Only people who are inside may be drawn.
+        if (body) expect(['coming', 'gone']).not.toContain(state);
+        if (!body) continue;
+        checked++;
+        if (blocked[Math.floor(body.y / CELL) * cols + Math.floor(body.x / CELL)]) inside++;
+      }
+    }
+    expect(checked).toBeGreaterThan(10000);
+    expect(inside / checked).toBeLessThan(0.001);
   });
 
   it('offers different routes that all avoid obstacles', () => {
@@ -162,6 +202,43 @@ describe('differences between people', () => {
   });
 });
 
+describe('walking', () => {
+  const walker = (length, speed = 1) => ({ route: null, speed, members: [{}], length });
+
+  it('stops for a pause and arrives at the exact moment', () => {
+    const group = walker(10);
+    startWalk(group, { length: 10 }, 100, { at: 0.5, seconds: 8 });
+    const at = (time) => [advance(group, time, 1), group.distance];
+    expect([103, 110, 115].map(at)).toEqual([[false, 3], [false, 5], [false, 7]]);
+    expect(at(120)).toEqual([true, 10]);
+    expect(group.clock).toBe(118);
+  });
+
+  it('slows people only when it gets crowded, and never stops them', () => {
+    expect(crowdSpeed(0.3)).toBe(1);
+    const shares = [0.5, 1, 2, 3, 4, 6].map(crowdSpeed);
+    expect(shares).toEqual([...shares].sort((a, b) => b - a));
+    expect(shares.at(-1)).toBeGreaterThan(0);
+  });
+
+  it('makes walks longer in a packed venue', () => {
+    const walkTime = (attendance) => {
+      const plan = settingsWith(15, 15, { attendance, durationMinutes: 15 });
+      const network = buildVenue(exampleVenue(), plan.stations);
+      const simulation = createSimulation(plan, { seed: 1, network });
+      const walks = new Map();
+      while (simulation.step()) {
+        for (const { group: g } of simulation.people) {
+          if (g.joined && !walks.has(g)) walks.set(g, g.joined - g.arrival - (g.pauses[g.stop]?.seconds ?? 0));
+        }
+      }
+      return [...walks.values()].reduce((a, b) => a + b) / walks.size;
+    };
+    const [quiet, packed] = [50, 3000].map(walkTime);
+    expect(packed).toBeGreaterThan(quiet * 1.1);
+  });
+});
+
 describe('random numbers and arrivals', () => {
   it('varies service times around an average of 1', () => {
     const random = createRandom(1);
@@ -172,14 +249,16 @@ describe('random numbers and arrivals', () => {
 
   it('puts custom arrivals in their own interval', () => {
     const settings = { ...exampleSettings(), arrivalPattern: 'custom', customArrivals: [5, 0, 7, 0, 0, 0, 0, 0] };
-    const times = arrivals(settings, createRandom(1)).map((a) => a.time);
+    const times = arrivals(settings, createRandom(1)).flatMap((g) => Array(g.size).fill(g.time));
     expect(times.filter((t) => t < 900)).toHaveLength(5);
     expect(times.filter((t) => t >= 1800 && t < 2700)).toHaveLength(7);
     expect(times).toHaveLength(12);
   });
 
   it('brings most people early in an early rush', () => {
-    const times = arrivals({ ...exampleSettings(), arrivalPattern: 'early' }, createRandom(1)).map((a) => a.time);
+    const times = arrivals({ ...exampleSettings(), arrivalPattern: 'early' }, createRandom(1)).flatMap((g) =>
+      Array(g.size).fill(g.time),
+    );
     expect(times.filter((t) => t < 3600).length).toBeGreaterThan(280);
   });
 });

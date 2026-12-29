@@ -1,139 +1,213 @@
-import { createPeople, walkSeconds } from './people';
+import { createBodies } from './bodies';
+import { createGroups } from './people';
 import { createRandom } from './rng';
 import { summarize } from './results';
-import { CELL } from './venue';
+import { advance, createCrowd, crowdCell, crowdSpeed, startWalk } from './walking';
 
 /** Fixed time step in seconds. Playback speed never changes it. */
 export const TIME_STEP = 0.5;
 /** Raise this when a change to the model changes results, so saved comparisons are not shown as current. */
-export const MODEL_VERSION = 2;
+export const MODEL_VERSION = 3;
 
 /**
- * Attendees arrive, visit the stations they chose in order and leave.
+ * Groups arrive, visit the stations they chose in order and leave. A group walks
+ * together, and waits for all its members to be served before moving on.
  *
- * Each person's arrival, group, pace, route and service times come from the seed
- * alone, so two staffing plans with the same seed face the same crowd.
+ * What each group and person is like comes from the seed alone, so two staffing
+ * plans with the same seed face the same crowd.
  *
  * `network` comes from buildVenue. Leave it out to turn walking off.
+ * `bodies` also works out where to draw each person. It never changes results.
  */
-export function createSimulation(settings, { seed, network = null, fixedService = false, trackLines = false }) {
+export function createSimulation(settings, { seed, network = null, fixedService = false, bodies = false }) {
   const random = createRandom(seed);
-  const people = createPeople(settings, random, { network, fixedService });
+  const groups = createGroups(settings, random, { network, fixedService });
+  const people = groups.flatMap((g) => g.members);
   const stations = settings.stations.map((s, i) => ({
     line: [],
     freeAt: new Array(s.staff).fill(0),
     peakLine: 0,
+    standing: 0, // line spaces counted as crowded
+    seconds: s.serviceSeconds,
+    together: Boolean(s.groupsTogether),
     network: network?.lines[i],
   }));
+  const impatient = Boolean(settings.patienceMinutes);
+  const crowd = network && createCrowd(network.crowding);
 
   const end = settings.durationMinutes * 60;
   let time = 0;
   let arrived = 0;
-  let walking = [];
-  let serving = [];
-  let leaving = [];
+  let walking = []; // groups on their way to a station or an exit
+  let serving = []; // turns: the people served at once, by whom and until when
 
-  function walkToStation(person, fromCell, start) {
-    person.state = 'walking';
-    person.from = start;
-    person.until = start;
-    if (!network) return walking.push(person);
-    const { slots } = stations[person.stop].network;
-    const slot = Math.min(stations[person.stop].line.length, slots.length - 1);
-    person.linePosition = slot;
-    person.route = network.route(fromCell, slots[slot], person.variant);
-    person.pause = person.pauses[person.stop];
-    person.until = start + walkSeconds(person);
-    return walking.push(person);
-  }
+  const setState = (members, state) => {
+    for (const p of members) p.state = state;
+  };
 
-  function finish(person) {
-    person.finishedAt = person.until;
-    person.state = 'leaving';
-    person.from = person.until;
-    if (!network) {
-      person.state = 'gone';
-      return;
+  function walkToStation(group, fromCell, start) {
+    setState(group.members, 'walking');
+    let route = null;
+    if (network) {
+      const { line, network: place } = stations[group.stop];
+      const slot = Math.min(line.length, place.slots.length - 1);
+      route = network.route(fromCell, place.slots[slot], group.variant);
     }
-    const start = stations[person.stop].network.front;
-    person.route = network.exits
-      .map((exit) => network.route(start, exit, person.variant))
-      .reduce((a, b) => (b.length < a.length ? b : a));
-    person.pause = null;
-    person.until = person.from + walkSeconds(person);
-    leaving.push(person);
+    startWalk(group, route, start, group.pauses[group.stop]);
+    walking.push(group);
   }
 
-  /** Remove everyone whose current activity has ended, in the order it ended. */
-  function takeDue(list) {
+  function leave(group, fromCell, start) {
+    if (!network) return setState(group.members, 'gone');
+    setState(group.members, 'leaving');
+    const routes = network.exits.map((exit) => network.route(fromCell, exit, group.variant));
+    startWalk(
+      group,
+      routes.reduce((a, b) => (b.length < a.length ? b : a)),
+      start,
+    );
+    return walking.push(group);
+  }
+
+  /** Go to the next chosen station, or home. */
+  function moveOn(group, fromCell, start) {
+    if (++group.visited === group.visits.length) return leave(group, fromCell, start);
+    group.stop = group.visits[group.visited];
+    return walkToStation(group, fromCell, start);
+  }
+
+  /** The cell a group is standing on in a line. */
+  function lineCell(station, index) {
+    const slots = station.network?.slots;
+    return slots?.[Math.min(index, slots.length - 1)];
+  }
+
+  function joinLine(group) {
+    const station = stations[group.stop];
+    const { line } = station;
+    if (impatient && line.length && group.skipsLongLine[group.stop]) {
+      const turns = station.together ? line.filter((p) => p.place === 0).length : line.length;
+      if ((turns * station.seconds) / station.freeAt.length > group.patience[group.stop]) {
+        group.gaveUp = true;
+        moveOn(group, lineCell(station, line.length), group.clock);
+        return;
+      }
+    }
+    group.joined = group.clock;
+    group.called = false;
+    group.unserved = group.members.length;
+    for (const person of group.members) {
+      person.state = 'waiting';
+      person.linePosition = station.network ? Math.min(line.length, station.network.slots.length - 1) : 0;
+      line.push(person);
+    }
+  }
+
+  /** Give up while still waiting. Once one member is being served, the whole group stays. */
+  function quitLine(station, group, index) {
+    const moment = group.joined + group.patience[group.stop];
+    group.gaveUp = true;
+    for (const person of group.members) person.waited += moment - group.joined;
+    station.line.splice(index, group.members.length);
+    leave(group, lineCell(station, index), moment);
+  }
+
+  function serveLine(station) {
+    const { line, freeAt } = station;
+    while (line.length) {
+      const { group } = line[0];
+      let server = 0;
+      for (let i = 1; i < freeAt.length; i++) if (freeAt[i] < freeAt[server]) server = i;
+      // Exact times, so waits do not depend on the size of the time step.
+      const start = Math.max(freeAt[server], group.joined);
+      if (!group.called && start > group.joined + group.patience[group.stop]) {
+        if (group.joined + group.patience[group.stop] > time) break;
+        quitLine(station, group, 0);
+        continue;
+      }
+      if (start > time) break;
+      group.called = true;
+      const members = line.splice(0, station.together ? group.members.length : 1);
+      const until = start + members[0].service[group.stop];
+      for (const person of members) {
+        person.waited += start - group.joined;
+        person.state = 'served';
+        person.server = server;
+      }
+      freeAt[server] = until;
+      serving.push({ group, members, until });
+    }
+    if (!impatient) return;
+    for (let i = 0; i < line.length; ) {
+      const { group } = line[i];
+      if (!group.called && group.joined + group.patience[group.stop] <= time) quitLine(station, group, i);
+      else i += group.called ? 1 : group.members.length;
+    }
+  }
+
+  function finishTurns() {
     let due = null;
-    for (const p of list) if (p.until <= time) (due ??= []).push(p);
-    if (!due) return [list, []];
-    due.sort((a, b) => a.until - b.until || a.id - b.id);
-    return [list.filter((p) => p.until > time), due];
+    for (const turn of serving) if (turn.until <= time) (due ??= []).push(turn);
+    if (!due) return;
+    serving = serving.filter((turn) => turn.until > time);
+    due.sort((a, b) => a.until - b.until || a.members[0].id - b.members[0].id);
+    for (const { group, members, until } of due) {
+      const last = group.visited === group.visits.length - 1;
+      for (const person of members) {
+        person.state = 'gathering';
+        if (last && !group.gaveUp) person.finishedAt = until;
+      }
+      group.unserved -= members.length;
+      if (group.unserved === 0) {
+        moveOn(group, stations[group.stop].network?.front, until + (network ? group.gather[group.stop] : 0));
+      }
+    }
+  }
+
+  function walk() {
+    const here = walking;
+    walking = [];
+    const arrivals = [];
+    for (const group of here) {
+      let share = 1;
+      if (crowd) {
+        crowd.move(group, crowdCell(group));
+        share = crowdSpeed(crowd.density(group));
+      }
+      if (advance(group, time, share)) arrivals.push(group);
+      else walking.push(group);
+    }
+    arrivals.sort((a, b) => a.clock - b.clock || a.id - b.id);
+    for (const group of arrivals) {
+      crowd?.move(group, -1);
+      if (group.members[0].state === 'leaving') setState(group.members, 'gone');
+      else joinLine(group);
+    }
   }
 
   function step() {
     if (time >= end) return false;
     time = Math.min(end, time + TIME_STEP);
-    let due;
-
-    while (arrived < people.length && people[arrived].arrival <= time) {
-      const person = people[arrived++];
-      walkToStation(person, person.door, person.arrival);
+    while (arrived < groups.length && groups[arrived].arrival <= time) {
+      const group = groups[arrived++];
+      walkToStation(group, group.door, group.arrival);
     }
-
-    [serving, due] = takeDue(serving);
-    for (const person of due) {
-      if (++person.visited === person.visits.length) finish(person);
-      else {
-        const cell = stations[person.stop].network?.front;
-        person.stop = person.visits[person.visited];
-        walkToStation(person, cell, person.until);
-      }
-    }
-
-    [walking, due] = takeDue(walking);
-    for (const person of due) {
-      person.state = 'waiting';
-      person.joined = person.until;
-      stations[person.stop].line.push(person);
-    }
-
-    [leaving, due] = takeDue(leaving);
-    for (const person of due) person.state = 'gone';
-
+    finishTurns();
+    walk();
     for (const station of stations) {
-      const { line, freeAt } = station;
-      while (line.length) {
-        let server = 0;
-        for (let i = 1; i < freeAt.length; i++) if (freeAt[i] < freeAt[server]) server = i;
-        // Exact times, so results do not depend on the size of the time step.
-        const start = Math.max(freeAt[server], line[0].joined);
-        if (start > time) break;
-        const person = line.shift();
-        person.waited += start - person.joined;
-        person.state = 'served';
-        person.server = server;
-        person.from = start;
-        person.until = start + person.service[person.stop];
-        freeAt[server] = person.until;
-        serving.push(person);
-      }
-      station.peakLine = Math.max(station.peakLine, line.length);
-      if (trackLines) {
-        const last = station.network ? station.network.slots.length - 1 : Infinity;
-        line.forEach((person, i) => {
-          const reach = (TIME_STEP * person.speed) / CELL;
-          const gap = Math.min(i, last) - person.linePosition;
-          person.linePosition += Math.max(-reach, Math.min(reach, gap));
-        });
-      }
+      serveLine(station);
+      station.peakLine = Math.max(station.peakLine, station.line.length);
+      if (!crowd) continue;
+      const { slots } = station.network;
+      const standing = Math.min(station.line.length, slots.length);
+      while (station.standing < standing) crowd.stand(network.point(slots[station.standing++]), 1);
+      while (station.standing > standing) crowd.stand(network.point(slots[--station.standing]), -1);
     }
+    drawn?.update(TIME_STEP);
     return time < end;
   }
 
-  return {
+  const simulation = {
     people,
     stations,
     network,
@@ -145,8 +219,18 @@ export function createSimulation(settings, { seed, network = null, fixedService 
       return time >= end;
     },
     step,
-    summary: () => summarize(people, stations, time, end),
+    /** Run to the end without working out every position on the way. */
+    skipToEnd() {
+      const paused = drawn;
+      drawn = null;
+      while (step());
+      drawn = paused;
+      drawn?.settle();
+    },
+    summary: () => summarize(people, time, end, stations),
   };
+  let drawn = bodies && network ? createBodies(simulation) : null;
+  return simulation;
 }
 
 export function runSimulation(settings, options) {

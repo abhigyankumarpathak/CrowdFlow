@@ -1,6 +1,7 @@
 import { ARRIVAL_PATTERNS, evenCounts, intervalMinutes, resizeCounts } from '../sim/arrivals';
-import { RANGES, capacityPerHour, settingsProblems } from '../sim/settings';
+import { RANGES, capacityPerHour, settingsProblems, turnsPerHour } from '../sim/settings';
 import { NumberField } from './NumberField';
+import { CheckField } from './CheckField';
 import { TextField } from './TextField';
 
 const HINTS = {
@@ -33,6 +34,12 @@ export function EventForm({ settings, onChange }) {
     if (arrivalPattern === 'custom') {
       setCounts(evenCounts(settings.attendance, settings.durationMinutes), { arrivalPattern });
     } else set({ arrivalPattern, customArrivals: [] });
+  }
+
+  function setPatience(on) {
+    const next = { ...settings, patienceMinutes: 20 };
+    if (!on) delete next.patienceMinutes;
+    onChange(next);
   }
 
   function setStation(index, changes) {
@@ -99,6 +106,21 @@ export function EventForm({ settings, onChange }) {
         </fieldset>
       )}
 
+      <CheckField
+        label="Some people give up on long lines"
+        checked={Boolean(settings.patienceMinutes)}
+        onChange={setPatience}
+      />
+      {settings.patienceMinutes && (
+        <NumberField
+          label="Average minutes before giving up"
+          value={settings.patienceMinutes}
+          range={RANGES.patienceMinutes}
+          hint="Patience varies. People may also skip a station when its line looks too long."
+          onChange={(patienceMinutes) => set({ patienceMinutes })}
+        />
+      )}
+
       <h2 className="border-t border-neutral-200 pt-4 text-lg font-semibold">Staff</h2>
       <NumberField
         label="Total staff"
@@ -126,7 +148,7 @@ export function EventForm({ settings, onChange }) {
             />
             <NumberField
               compact
-              label="Seconds per visitor"
+              label={station.groupsTogether ? 'Seconds per group' : 'Seconds per visitor'}
               value={station.serviceSeconds}
               range={RANGES.serviceSeconds}
               onChange={(serviceSeconds) => setStation(i, { serviceSeconds })}
@@ -138,12 +160,19 @@ export function EventForm({ settings, onChange }) {
               label="Visitors who stop here (%)"
               value={station.visitPercent ?? 100}
               range={RANGES.visitPercent}
-              hint={(station.visitPercent ?? 100) < 100 ? 'Each person decides at random.' : 'Everyone stops here.'}
+              hint={(station.visitPercent ?? 100) < 100 ? 'Each group decides at random.' : 'Everyone stops here.'}
               onChange={(visitPercent) => setStation(i, { visitPercent })}
             />
           )}
-          <p className="text-sm text-neutral-600">
-            Serves up to {Math.round(capacityPerHour(station)).toLocaleString()} people per hour
+          <CheckField
+            label="Serve families and groups together"
+            checked={Boolean(station.groupsTogether)}
+            onChange={(groupsTogether) => setStation(i, { groupsTogether })}
+          />
+          <p className="mt-1 text-sm text-neutral-600">
+            {station.groupsTogether
+              ? `Serves up to ${Math.round(turnsPerHour(station)).toLocaleString()} groups per hour, or about ${Math.round(capacityPerHour(station)).toLocaleString()} people`
+              : `Serves up to ${Math.round(capacityPerHour(station)).toLocaleString()} people per hour`}
           </p>
         </fieldset>
       ))}

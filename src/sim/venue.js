@@ -74,6 +74,7 @@ export function buildVenue(venue, stations) {
   });
 
   const costs = Array.from({ length: ROUTE_VARIANTS }, (_, i) => walkingCosts(grid, i + 1));
+  const crowding = crowdingArea(grid);
   const cache = new Map();
   return {
     problems: [],
@@ -87,12 +88,44 @@ export function buildVenue(venue, stations) {
       let route = cache.get(key);
       if (!route) {
         route = measure(findPath(grid, from, to, costs[variant]), cols);
+        route.crowdCells = route.points.map(([x, y]) => crowding.cellAt(x, y));
         cache.set(key, route);
       }
       return route;
     },
     point: (cell) => center(cell, cols),
+    crowding,
   };
+}
+
+/** Side of the squares used to count nearby people, in meters. */
+export const CROWD_CELL = 1;
+
+/** Square meters people can stand on in the 3 by 3 squares around each crowding square. */
+function crowdingArea({ cols, rows, blocked }) {
+  const per = CROWD_CELL / CELL;
+  const width = Math.ceil(cols / per);
+  const height = Math.ceil(rows / per);
+  const free = new Float64Array(width * height);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (!blocked[r * cols + c]) free[Math.floor(r / per) * width + Math.floor(c / per)] += CELL * CELL;
+    }
+  }
+  const area = free.map((_, cell) => {
+    let sum = 0;
+    forNearby(cell, width, height, (near) => (sum += free[near]));
+    return Math.max(1, sum);
+  });
+  return { width, height, area, cellAt: (x, y) => Math.floor(y / CROWD_CELL) * width + Math.floor(x / CROWD_CELL) };
+}
+
+export function forNearby(cell, width, height, visit) {
+  const c = cell % width;
+  const r = Math.floor(cell / width);
+  for (let y = Math.max(0, r - 1); y <= Math.min(height - 1, r + 1); y++) {
+    for (let x = Math.max(0, c - 1); x <= Math.min(width - 1, c + 1); x++) visit(y * width + x);
+  }
 }
 
 /**

@@ -72,14 +72,14 @@ export function StaffingPanel({ settings, venue, network, saved, onSave }) {
             Compare again for a new answer.
           </p>
         )}
-        {upToDate && !running && <Comparison comparison={latest.comparison} stations={settings.stations} />}
+        {upToDate && !running && <Comparison comparison={latest.comparison} stations={settings.stations} showGaveUp={Boolean(settings.patienceMinutes)} />}
         {notSaved && <p className="mt-2 text-sm text-red-800">This comparison could not be saved.</p>}
       </div>
     </section>
   );
 }
 
-function Comparison({ comparison, stations }) {
+function Comparison({ comparison, stations, showGaveUp }) {
   const { headline, detail, rows, current, best, improved, trials, splitsTested } = comparison;
   const isSame = (a, b) => same(a.staff, b.staff);
   return (
@@ -99,13 +99,19 @@ function Comparison({ comparison, stations }) {
                   {s.name}
                 </th>
               ))}
-              {['Middle wait', 'Long wait (19 in 20)', 'Longest line', 'Finished per hour', 'Not finished', 'Plan'].map(
-                (h) => (
-                  <th key={h} scope="col" className="py-2 pr-4 font-semibold">
-                    {h}
-                  </th>
-                ),
-              )}
+              {[
+                'Middle wait',
+                'Long wait (19 in 20)',
+                'Longest line',
+                'Finished per hour',
+                'Not finished',
+                ...(showGaveUp ? ['Gave up'] : []),
+                'Plan',
+              ].map((h) => (
+                <th key={h} scope="col" className="py-2 pr-4 font-semibold">
+                  {h}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -127,6 +133,7 @@ function Comparison({ comparison, stations }) {
                   <td className="py-2 pr-4">{formatCount(row.peakQueue)}</td>
                   <td className="py-2 pr-4">{formatCount(row.perHour)}</td>
                   <td className="py-2 pr-4">{formatCount(row.unfinished)}</td>
+                  {showGaveUp && <td className="py-2 pr-4">{formatCount(row.gaveUp)}</td>}
                   <td className="py-2 pr-4">{marks}</td>
                 </tr>
               );

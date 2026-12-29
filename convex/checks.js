@@ -28,6 +28,7 @@ export function checkSettings(s) {
   inRange(s.attendance, 1, 5000, 'Attendance');
   inRange(s.durationMinutes, 15, 720, 'Duration');
   inRange(s.totalStaff, 1, 30, 'Staff');
+  if (s.patienceMinutes !== undefined) inRange(s.patienceMinutes, 1, 240, 'Patience');
   inRange(s.stations.length, 1, 3, 'Number of stations');
   inRange(s.customArrivals.length, 0, 48, 'Number of arrival intervals');
   for (const count of s.customArrivals) inRange(count, 0, 5000, 'Arrivals');

@@ -6,10 +6,13 @@ export function EventSummary({ settings }) {
     ['Expected attendance', settings.attendance.toLocaleString()],
     ['Event length', `${settings.durationMinutes} minutes`],
     ['How people arrive', ARRIVAL_PATTERNS[settings.arrivalPattern]],
+    ...(settings.patienceMinutes
+      ? [['Giving up', `After about ${settings.patienceMinutes} minutes in a line, on average`]]
+      : []),
     ['Total staff', settings.totalStaff],
     ...settings.stations.map((s) => [
       s.name,
-      `${s.staff} staff, ${s.serviceSeconds} seconds per visitor${
+      `${s.staff} staff, ${s.serviceSeconds} seconds per ${s.groupsTogether ? 'group' : 'visitor'}${
         settings.stations.length > 1 && (s.visitPercent ?? 100) < 100 ? `, ${s.visitPercent}% of visitors stop here` : ''
       }`,
     ]),

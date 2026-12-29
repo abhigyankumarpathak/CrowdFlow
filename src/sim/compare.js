@@ -35,6 +35,7 @@ export function averageResult(settings, staff, network, firstSeed, trials) {
     perHour: average((r) => r.perHour),
     finished: average((r) => r.finished),
     unfinished: average((r) => r.unfinished),
+    gaveUp: average((r) => r.gaveUp),
   };
 }
 

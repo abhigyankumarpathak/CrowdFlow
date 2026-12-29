@@ -1,3 +1,5 @@
+import { GROUP_SIZES } from './settings';
+
 /** Share of the event during which people arrive, so late arrivals can still be served. */
 export const ARRIVAL_SHARE = 0.9;
 
@@ -33,30 +35,22 @@ export function evenCounts(total, durationMinutes) {
   return Array.from({ length: n }, (_, i) => Math.floor(((i + 1) * total) / n) - Math.floor((i * total) / n));
 }
 
-/** Chance that a group has 1, 2, 3 or 4 people. */
-const GROUP_SIZES = [0.55, 0.25, 0.12, 0.08];
-
 function groupSize(random) {
   let left = random();
   const index = GROUP_SIZES.findIndex((chance) => (left -= chance) < 0);
   return index === -1 ? GROUP_SIZES.length : index + 1;
 }
 
-/** One entry per attendee, in order of arrival: a time in seconds and a group number. */
+/** Groups in order of arrival, each with a time in seconds and a number of people. */
 export function arrivals(settings, random) {
   const end = settings.durationMinutes * 60;
-  const people = [];
-  let group = 0;
+  const groups = [];
 
-  /** Add exactly `count` people in groups that come through the door one after another. */
-  function add(count, pickTime, latest) {
-    for (let left = count; left > 0; group++) {
+  /** Add groups with exactly `count` people in total. */
+  function add(count, pickTime) {
+    for (let left = count; left > 0; ) {
       const size = Math.min(left, groupSize(random));
-      let time = pickTime();
-      for (let i = 0; i < size; i++) {
-        people.push({ time, group });
-        time = Math.min(latest, time + 0.4 + random());
-      }
+      groups.push({ time: pickTime(), size });
       left -= size;
     }
   }
@@ -66,7 +60,7 @@ export function arrivals(settings, random) {
     settings.customArrivals.forEach((count, i) => {
       const from = i * step;
       const to = Math.min(end, from + step);
-      add(count, () => from + random() * (to - from), to - 0.001);
+      add(count, () => from + random() * (to - from));
     });
   } else {
     const shape = SHAPES[settings.arrivalPattern];
@@ -80,7 +74,7 @@ export function arrivals(settings, random) {
       const within = (target - cumulative[bin]) / (cumulative[bin + 1] - cumulative[bin]);
       return ((bin + within) / bins) * end * ARRIVAL_SHARE;
     };
-    add(settings.attendance, pickTime, end * ARRIVAL_SHARE);
+    add(settings.attendance, pickTime);
   }
-  return people.sort((a, b) => a.time - b.time);
+  return groups.sort((a, b) => a.time - b.time);
 }

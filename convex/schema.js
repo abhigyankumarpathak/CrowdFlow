@@ -8,6 +8,7 @@ export const settingsValidator = v.object({
   // Arrivals in each time interval. Used only when the pattern is "custom".
   customArrivals: v.array(v.number()),
   totalStaff: v.number(),
+  patienceMinutes: v.optional(v.number()), // Average wait before giving up. Missing means nobody does.
   // Attendees visit the stations they choose in this order.
   stations: v.array(
     v.object({
@@ -15,6 +16,7 @@ export const settingsValidator = v.object({
       name: v.string(),
       staff: v.number(),
       serviceSeconds: v.number(),
+      groupsTogether: v.optional(v.boolean()), // Serve a whole group in one turn.
       visitPercent: v.optional(v.number()), // Missing on older plans, where everyone visits.
     }),
   ),
@@ -54,6 +56,7 @@ const planResult = v.object({
   perHour: v.number(),
   finished: v.number(),
   unfinished: v.number(),
+  gaveUp: v.optional(v.number()), // Missing on runs from before people could give up.
 });
 
 export const comparisonValidator = v.object({
