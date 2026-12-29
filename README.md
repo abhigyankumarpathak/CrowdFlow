@@ -1,0 +1,60 @@
+# CrowdFlow
+
+CrowdFlow helps event organizers compare staffing plans before the doors open. Enter your event, draw the venue, watch a simulated crowd, and see how to share the same staff between stations for shorter waits.
+
+This is a working prototype.
+
+## What it does
+
+- **Event setup:** attendance, length, arrival pattern, staff and service times
+- **Venue editor:** add, drag and delete entrances, exits, walls, tables, booths and stations
+- **Simulation:** people walk around obstacles, wait in line, get served and leave
+- **Results:** waits, longest line, people served per hour and people not finished
+- **Compare staffing:** tests ways to split the same staff and recommends the best one
+
+## Run it on your computer
+
+You need Node.js 22 or newer.
+
+```bash
+npm install
+```
+
+In one terminal, start the database. It can run locally without a Convex account:
+
+```bash
+npx convex dev
+```
+
+In a second terminal, start the website, then open the address it prints:
+
+```bash
+npm run dev
+```
+
+Checks: `npm test`, `npm run lint` and `npm run build`.
+
+## Put it online
+
+`render.yaml` describes the site for [Render](https://render.com). The build also deploys the [Convex](https://convex.dev) functions.
+
+1. In the Convex dashboard, create a project and generate a **production** deploy key.
+2. In Render, create a Blueprint from this repository.
+3. Paste the key into Render as `CONVEX_DEPLOY_KEY`. Never put it in this repository.
+
+## How the simulation works
+
+- People visit every station in order. Each station has one first-come, first-served line.
+- Routes use A* pathfinding on a half-meter grid.
+- Service times vary around the average you enter.
+- A wait is time in line, added up over all stations. People still waiting at the end count with their wait so far.
+- Compared plans face the same arrivals, over 30 simulated events each.
+- As a check on the code, 60-second check-in and 30-second pickup give 180 people per hour with staff split 3 and 3, and 240 with 4 and 2.
+
+## Limits
+
+- Results are estimates that depend on the numbers you enter. They have not been compared with real events.
+- CrowdFlow does not show that a venue is safe. Follow your venue's rules and the fire code.
+- People do not slow down or bump into each other yet, so crowding on walkways is not measured.
+- Very long lines may be drawn as a "+ more" label when they don't fit.
+- There are no accounts. Plans are linked to one browser, so don't enter personal information.

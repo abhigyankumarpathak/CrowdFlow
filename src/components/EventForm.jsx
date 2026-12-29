@@ -40,7 +40,7 @@ export function EventForm({ settings, onChange }) {
   }
 
   return (
-    <section className="panel grid gap-4" aria-labelledby="event-heading">
+    <section className="panel grid gap-4 self-start" aria-labelledby="event-heading">
       <h2 id="event-heading" className="text-lg font-semibold">
         Event
       </h2>

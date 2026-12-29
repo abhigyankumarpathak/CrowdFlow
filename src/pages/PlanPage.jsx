@@ -4,6 +4,8 @@ import { api } from '../../convex/_generated/api';
 import { EventForm } from '../components/EventForm';
 import { Link } from '../components/Link';
 import { PlanHeader } from '../components/PlanHeader';
+import { ResultsPanel } from '../components/ResultsPanel';
+import { StaffingPanel } from '../components/StaffingPanel';
 import { VenueEditor } from '../editor/VenueEditor';
 import { usePlanDraft } from '../lib/usePlanDraft';
 import { buildVenue } from '../sim/venue';
@@ -35,10 +37,19 @@ function PlanWorkspace({ plan, workspaceId }) {
   return (
     <>
       <PlanHeader name={draft.name} status={status} onRename={(name) => change({ name })} onRetry={retry} />
-      <main className="mx-auto grid max-w-screen-2xl gap-4 p-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <main className="mx-auto grid max-w-screen-2xl grid-cols-1 gap-4 p-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <EventForm settings={settings} onChange={(next) => change({ settings: next })} />
-        <div className="grid content-start gap-4">
+        <div className="grid grid-cols-1 content-start gap-4">
+          <StaffingPanel
+            workspaceId={workspaceId}
+            planId={plan._id}
+            settings={settings}
+            venue={venue}
+            network={network}
+            seed={SEED}
+          />
           <VenueEditor settings={settings} venue={venue} network={network} seed={SEED} onChange={change} />
+          <ResultsPanel settings={settings} network={network} seed={SEED} />
         </div>
       </main>
     </>
