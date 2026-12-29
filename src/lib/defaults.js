@@ -18,8 +18,8 @@ export function exampleVenue() {
     width: 30,
     height: 20,
     objects: [
-      { id: 'entrance-1', type: 'entrance', x: 0, y: 16, w: 1.5, h: 1.5 },
-      { id: 'exit-1', type: 'exit', x: 28.5, y: 16, w: 1.5, h: 1.5 },
+      { id: 'entrance-1', type: 'entrance', x: 0, y: 16, w: 2, h: 1.5 },
+      { id: 'exit-1', type: 'exit', x: 28, y: 16, w: 2, h: 1.5 },
       { id: 'station-check-in', type: 'station', stationId: 'check-in', x: 6, y: 2, w: 3, h: 1 },
       { id: 'station-pickup', type: 'station', stationId: 'pickup', x: 19, y: 2, w: 3, h: 1 },
       { id: 'wall-1', type: 'wall', x: 13, y: 0, w: 0.5, h: 8 },

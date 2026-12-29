@@ -1,9 +1,14 @@
 import { useQuery } from 'convex/react';
+import { useMemo } from 'react';
 import { api } from '../../convex/_generated/api';
 import { EventForm } from '../components/EventForm';
 import { Link } from '../components/Link';
 import { PlanHeader } from '../components/PlanHeader';
+import { VenueEditor } from '../editor/VenueEditor';
 import { usePlanDraft } from '../lib/usePlanDraft';
+import { buildVenue } from '../sim/venue';
+
+const SEED = 1;
 
 export function PlanPage({ workspaceId, planId }) {
   const plan = useQuery(api.plans.get, { workspaceId, planId });
@@ -25,11 +30,16 @@ export function PlanPage({ workspaceId, planId }) {
 
 function PlanWorkspace({ plan, workspaceId }) {
   const { draft, change, status, retry } = usePlanDraft(workspaceId, plan);
+  const { settings, venue } = draft;
+  const network = useMemo(() => buildVenue(venue, settings.stations), [venue, settings.stations]);
   return (
     <>
       <PlanHeader name={draft.name} status={status} onRename={(name) => change({ name })} onRetry={retry} />
       <main className="mx-auto grid max-w-screen-2xl gap-4 p-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <EventForm settings={draft.settings} onChange={(settings) => change({ settings })} />
+        <EventForm settings={settings} onChange={(next) => change({ settings: next })} />
+        <div className="grid content-start gap-4">
+          <VenueEditor settings={settings} venue={venue} network={network} seed={SEED} onChange={change} />
+        </div>
       </main>
     </>
   );
