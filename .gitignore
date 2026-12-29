@@ -1,0 +1,23 @@
+# local tooling
+CLAUDE.md
+CLAUDE.local.md
+CLAUDE_CODE_PROMPT.md
+SKILL.md
+.claude/
+
+# secrets
+.env
+.env.*
+
+# build and dependencies
+node_modules/
+dist/
+coverage/
+.expo/
+
+# local Convex backend data
+.convex/
+
+# system
+.DS_Store
+*.log
