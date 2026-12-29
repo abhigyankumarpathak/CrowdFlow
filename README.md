@@ -11,6 +11,7 @@ This is a working prototype.
 - **Simulation:** people walk around obstacles, wait in line, get served and leave
 - **Results:** waits, longest line, people served per hour and people not finished
 - **Compare staffing:** tests ways to split the same staff and recommends the best one
+- **Accounts and sharing:** keep plans on every device, share a view-only link, and invite people to edit
 
 ## Run it on your computer
 
@@ -57,4 +58,6 @@ Checks: `npm test`, `npm run lint` and `npm run build`.
 - CrowdFlow does not show that a venue is safe. Follow your venue's rules and the fire code.
 - People do not slow down or bump into each other yet, so crowding on walkways is not measured.
 - Very long lines may be drawn as a "+ more" label when they don't fit.
-- There are no accounts. Plans are linked to one browser, so don't enter personal information.
+- An account is optional. Without one, plans are linked to one browser.
+- Forgotten passwords can't be reset yet.
+- If two people change the same part of a plan at the same moment, the last change is kept.

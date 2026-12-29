@@ -11,6 +11,11 @@ export function navigate(path) {
   window.scrollTo(0, 0);
 }
 
+export function replacePath(path) {
+  window.history.replaceState(null, '', path);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
 export function usePath() {
   return useSyncExternalStore(subscribe, () => window.location.pathname);
 }

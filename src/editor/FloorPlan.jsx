@@ -7,7 +7,7 @@ import { objectName, rubberBand, snapInside } from './objects';
  * dragging and keyboard focus. `clock.current.ahead` is the playback time
  * since the last simulation step.
  */
-export function FloorPlan({ settings, venue, simulation, playing, clock, selectedId, onSelect, onMove, onDelete }) {
+export function FloorPlan({ editable, settings, venue, simulation, playing, clock, selectedId, onSelect, onMove, onDelete }) {
   const canvasRef = useRef(null);
   const boxRef = useRef(null);
   const grab = useRef(null);
@@ -86,10 +86,15 @@ export function FloorPlan({ settings, venue, simulation, playing, clock, selecte
       ref={boxRef}
       className="relative w-full overflow-hidden rounded-lg border border-neutral-400 bg-white"
       style={{ aspectRatio: `${venue.width} / ${venue.height}` }}
-      onPointerDown={(e) => e.target === e.currentTarget && onSelect(null)}
+      onPointerDown={(e) => editable && e.target === e.currentTarget && onSelect(null)}
     >
-      <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" />
-      {scale > 0 &&
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label="Floor plan with simulated people"
+        className="pointer-events-none absolute inset-0 h-full w-full" />
+      {editable &&
+        scale > 0 &&
         shown.objects.map((object) => (
           <button
             key={object.id}

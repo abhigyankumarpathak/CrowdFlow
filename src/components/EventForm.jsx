@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import { ARRIVAL_PATTERNS, evenCounts, intervalMinutes, resizeCounts } from '../sim/arrivals';
 import { RANGES, capacityPerHour, settingsProblems } from '../sim/settings';
 import { NumberField } from './NumberField';
+import { TextField } from './TextField';
 
 const HINTS = {
   steady: 'People arrive evenly. Arrivals stop for the last 10% of the event.',
@@ -109,7 +109,13 @@ export function EventForm({ settings, onChange }) {
       {settings.stations.map((station, i) => (
         <fieldset key={station.id} className="rounded-lg border border-neutral-200 p-3">
           <legend className="px-1 text-sm text-neutral-600">Stop {i + 1}</legend>
-          <StationName name={station.name} onChange={(name) => setStation(i, { name })} />
+          <TextField
+            label="Station name"
+            value={station.name}
+            maxLength={40}
+            onChange={(name) => setStation(i, { name })}
+            emptyMessage="Enter a name for this station."
+          />
           <div className="mt-2 grid grid-cols-2 gap-3">
             <NumberField
               compact
@@ -139,26 +145,5 @@ export function EventForm({ settings, onChange }) {
         </ul>
       )}
     </section>
-  );
-}
-
-function StationName({ name, onChange }) {
-  const [text, setText] = useState(name);
-  const empty = !text.trim();
-  return (
-    <label className="block text-sm">
-      Station name
-      <input
-        className="field mt-1"
-        value={text}
-        maxLength={40}
-        aria-invalid={empty}
-        onChange={(e) => {
-          setText(e.target.value);
-          if (e.target.value.trim()) onChange(e.target.value.trim());
-        }}
-      />
-      {empty && <span className="text-red-800">Enter a name for this station.</span>}
-    </label>
   );
 }

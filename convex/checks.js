@@ -1,6 +1,6 @@
 import { ConvexError } from 'convex/values';
 
-export const LIMITS = { plans: 100, objects: 200, runsPerPlan: 5 };
+export const LIMITS = { plans: 100, objects: 200, runsPerPlan: 5, members: 20 };
 
 function inRange(value, min, max, label) {
   if (!Number.isFinite(value) || value < min || value > max) {
@@ -10,6 +10,12 @@ function inRange(value, min, max, label) {
 
 export function checkWorkspaceId(id) {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new ConvexError('Invalid workspace.');
+}
+
+export function checkShareToken(token) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(token)) {
+    throw new ConvexError('Invalid link.');
+  }
 }
 
 export function cleanName(name) {
@@ -42,12 +48,4 @@ export function checkVenue(venue) {
     inRange(o.x, 0, venue.width, 'Object position');
     inRange(o.y, 0, venue.height, 'Object position');
   }
-}
-
-/** Load a plan only if it belongs to this workspace. */
-export async function ownedPlan(ctx, workspaceId, planId) {
-  checkWorkspaceId(workspaceId);
-  const id = ctx.db.normalizeId('plans', planId);
-  const plan = id && (await ctx.db.get('plans', id));
-  return plan && plan.workspaceId === workspaceId ? plan : null;
 }

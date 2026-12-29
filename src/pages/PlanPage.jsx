@@ -1,16 +1,16 @@
-import { useQuery } from 'convex/react';
-import { useMemo } from 'react';
+import { useMutation, useQuery } from 'convex/react';
+import { useMemo, useState } from 'react';
 import { api } from '../../convex/_generated/api';
 import { EventForm } from '../components/EventForm';
 import { Link } from '../components/Link';
 import { PlanHeader } from '../components/PlanHeader';
 import { ResultsPanel } from '../components/ResultsPanel';
+import { SharePanel } from '../components/SharePanel';
 import { StaffingPanel } from '../components/StaffingPanel';
 import { VenueEditor } from '../editor/VenueEditor';
+import { SEED } from '../lib/defaults';
 import { usePlanDraft } from '../lib/usePlanDraft';
 import { buildVenue } from '../sim/venue';
-
-const SEED = 1;
 
 export function PlanPage({ workspaceId, planId }) {
   const plan = useQuery(api.plans.get, { workspaceId, planId });
@@ -19,11 +19,18 @@ export function PlanPage({ workspaceId, planId }) {
   if (plan === null) {
     return (
       <main className="mx-auto max-w-xl p-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Plan not found</h1>
-        <p className="mt-2">It may have been deleted, or it was made in a different browser.</p>
-        <Link to="/" className="btn mt-4">
-          All plans
-        </Link>
+        <h1 className="text-2xl font-semibold tracking-tight">You can’t open this plan</h1>
+        <p className="mt-2">
+          It may have been deleted, or you may need to sign in with the account that owns it or was invited to it.
+        </p>
+        <div className="mt-4 flex gap-2">
+          <Link to={`/sign-in?next=${encodeURIComponent(`/plan/${planId}`)}`} className="btn btn-primary">
+            Sign in
+          </Link>
+          <Link to="/" className="btn">
+            All plans
+          </Link>
+        </div>
       </main>
     );
   }
@@ -32,21 +39,37 @@ export function PlanPage({ workspaceId, planId }) {
 
 function PlanWorkspace({ plan, workspaceId }) {
   const { draft, change, status, retry } = usePlanDraft(workspaceId, plan);
+  const [sharing, setSharing] = useState(false);
+  const target = { workspaceId, planId: plan._id };
+  const saved = useQuery(api.runs.latest, target);
+  const saveRun = useMutation(api.runs.save);
   const { settings, venue } = draft;
   const network = useMemo(() => buildVenue(venue, settings.stations), [venue, settings.stations]);
+
   return (
     <>
-      <PlanHeader name={draft.name} status={status} onRename={(name) => change({ name })} onRetry={retry} />
+      <PlanHeader
+        name={draft.name}
+        status={status}
+        onRename={(name) => change({ name })}
+        onRetry={retry}
+        sharing={sharing}
+        onToggleSharing={() => setSharing((open) => !open)}
+      />
       <main className="mx-auto grid max-w-screen-2xl grid-cols-1 gap-4 p-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        {sharing && (
+          <div className="lg:col-span-2">
+            <SharePanel plan={plan} workspaceId={workspaceId} />
+          </div>
+        )}
         <EventForm settings={settings} onChange={(next) => change({ settings: next })} />
         <div className="grid grid-cols-1 content-start gap-4">
           <StaffingPanel
-            workspaceId={workspaceId}
-            planId={plan._id}
             settings={settings}
             venue={venue}
             network={network}
-            seed={SEED}
+            saved={saved}
+            onSave={(run) => saveRun({ ...target, seed: SEED, ...run })}
           />
           <VenueEditor settings={settings} venue={venue} network={network} seed={SEED} onChange={change} />
           <ResultsPanel settings={settings} network={network} seed={SEED} />

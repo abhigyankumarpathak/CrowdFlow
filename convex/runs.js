@@ -1,13 +1,15 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query } from './_generated/server';
-import { LIMITS, checkSettings, checkVenue, ownedPlan } from './checks';
+import { planAccess, requirePlan } from './access';
+import { LIMITS, checkSettings, checkVenue } from './checks';
 import { comparisonValidator, settingsValidator, venueValidator } from './schema';
 
 export const latest = query({
   args: { workspaceId: v.string(), planId: v.string() },
   handler: async (ctx, { workspaceId, planId }) => {
-    const plan = await ownedPlan(ctx, workspaceId, planId);
-    if (!plan) return null;
+    const access = await planAccess(ctx, { workspaceId, planId });
+    if (!access) return null;
+    const { plan } = access;
     return ctx.db
       .query('runs')
       .withIndex('by_plan', (q) => q.eq('planId', plan._id))
@@ -27,13 +29,11 @@ export const save = mutation({
     comparison: comparisonValidator,
   },
   handler: async (ctx, { workspaceId, planId, seed, settings, venue, comparison }) => {
-    const plan = await ownedPlan(ctx, workspaceId, planId);
-    if (!plan) throw new ConvexError('Plan not found.');
+    const { plan } = await requirePlan(ctx, { workspaceId, planId });
     checkSettings(settings);
     checkVenue(venue);
     if (comparison.rows.length > 30) throw new ConvexError('Too many rows.');
     await ctx.db.insert('runs', {
-      workspaceId,
       planId: plan._id,
       seed,
       settings,

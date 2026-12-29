@@ -19,7 +19,9 @@ const readOut = (simulation) => ({
   finished: simulation.people.filter((p) => p.finishedAt !== null).length,
 });
 
+/** Leave out `onChange` to show the venue and simulation without editing. */
 export function VenueEditor({ settings, venue, network, seed, onChange }) {
+  const editable = Boolean(onChange);
   const [selectedId, setSelectedId] = useState(null);
   const [run, setRun] = useState(0);
   const [speed, setSpeed] = useState(10);
@@ -108,10 +110,11 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
           Venue
         </h2>
         <p className="text-sm text-neutral-600">
-          {venue.width} × {venue.height} meters. Each square is 1 meter. Drag objects to move them.
+          {venue.width} × {venue.height} meters. Each square is 1 meter.{editable && ' Drag objects to move them.'}
         </p>
       </div>
 
+      {editable && (
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Add to the venue">
         {PALETTE.map((item) => (
           <button
@@ -126,9 +129,11 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
           </button>
         ))}
       </div>
+      )}
 
       <div className="mt-3">
         <FloorPlan
+          editable={editable}
           settings={settings}
           venue={venue}
           simulation={simulation}
@@ -152,7 +157,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
             </li>
           ))}
         </ul>
-        {selected && (
+        {editable && selected && (
           <button
             type="button"
             className="btn text-red-800"

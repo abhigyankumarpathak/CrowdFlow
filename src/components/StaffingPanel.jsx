@@ -1,6 +1,4 @@
-import { useMutation, useQuery } from 'convex/react';
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../../convex/_generated/api';
 import { formatCount, formatWait } from '../lib/format';
 import { same } from '../lib/same';
 import { compareStaffing } from '../sim/compare';
@@ -9,17 +7,17 @@ import { settingsProblems } from '../sim/settings';
 
 const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
 
-export function StaffingPanel({ workspaceId, planId, settings, venue, network, seed }) {
-  const saved = useQuery(api.runs.latest, { workspaceId, planId });
-  const saveRun = useMutation(api.runs.save);
+/** `saved` is the last stored comparison. Without `onSave`, new ones stay on this screen. */
+export function StaffingPanel({ settings, venue, network, saved, onSave }) {
   const [local, setLocal] = useState(null);
   const [progress, setProgress] = useState(null);
   const [notSaved, setNotSaved] = useState(false);
   const job = useRef(0);
 
   const ready = network.problems.length === 0 && settingsProblems(settings).length === 0;
-  const latest = local ?? saved ?? null;
-  const upToDate = latest !== null && same(latest.settings, settings) && same(latest.venue, venue);
+  const matches = (run) => Boolean(run) && same(run.settings, settings) && same(run.venue, venue);
+  const latest = [local, saved].find(matches) ?? local ?? saved ?? null;
+  const upToDate = matches(latest);
   const running = progress !== null && progress.settings === settings && progress.venue === venue;
 
   // Stop work on a plan that has since changed or been closed.
@@ -43,7 +41,7 @@ export function StaffingPanel({ workspaceId, planId, settings, venue, network, s
     const run = { settings, venue, comparison: { ...result, ...explain(result, settings.stations) } };
     setLocal(run);
     try {
-      await saveRun({ workspaceId, planId, seed, ...run });
+      await onSave?.(run);
     } catch {
       setNotSaved(true);
     }

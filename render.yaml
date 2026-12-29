@@ -9,6 +9,10 @@ services:
     # Pull request previews stay off (no `previews` field) because they would
     # use the production database key.
     routes:
+      # Password managers look here to change a password.
+      - type: redirect
+        source: /.well-known/change-password
+        destination: /account
       - type: rewrite
         source: /*
         destination: /index.html

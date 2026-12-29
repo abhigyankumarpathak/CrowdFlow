@@ -62,18 +62,32 @@ export const comparisonValidator = v.object({
 });
 
 export default defineSchema({
+  users: defineTable({}),
+
   plans: defineTable({
-    workspaceId: v.string(),
+    // A plan belongs to an account, or to one browser until it is added to an account.
+    ownerId: v.optional(v.id('users')),
+    workspaceId: v.optional(v.string()),
+    // Anyone who has this code can view the plan. Missing when the link is off.
+    shareToken: v.optional(v.string()),
     name: v.string(),
     schemaVersion: v.number(),
     settings: settingsValidator,
     venue: venueValidator,
     createdAt: v.number(),
     updatedAt: v.number(),
-  }).index('by_workspace', ['workspaceId', 'updatedAt']),
+  })
+    .index('by_workspace', ['workspaceId', 'updatedAt'])
+    .index('by_owner', ['ownerId', 'updatedAt'])
+    .index('by_share_token', ['shareToken']),
+
+  // Accounts invited to edit a plan.
+  members: defineTable({ planId: v.id('plans'), userId: v.id('users') })
+    .index('by_plan_user', ['planId', 'userId'])
+    .index('by_user', ['userId']),
 
   runs: defineTable({
-    workspaceId: v.string(),
+    workspaceId: v.optional(v.string()), // Only on runs saved before accounts were added.
     planId: v.id('plans'),
     seed: v.number(),
     settings: settingsValidator,

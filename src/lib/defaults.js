@@ -1,3 +1,6 @@
+/** The crowd shown on screen. Comparisons use many more. */
+export const SEED = 1;
+
 /** The example every new plan starts from. The layout is an estimate, not a real venue. */
 export function exampleSettings() {
   return {

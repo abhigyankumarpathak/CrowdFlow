@@ -1,17 +1,10 @@
-import { useState } from 'react';
+import { AccountLink } from './AccountLink';
 import { Link } from './Link';
+import { TextField } from './TextField';
 
 const STATUS = { saved: 'Saved', saving: 'Saving…', error: 'Not saved' };
 
-export function PlanHeader({ name, status, onRename, onRetry }) {
-  const [text, setText] = useState(name);
-  const empty = !text.trim();
-
-  function onChange(event) {
-    setText(event.target.value);
-    if (event.target.value.trim()) onRename(event.target.value.trim());
-  }
-
+export function PlanHeader({ name, status, onRename, onRetry, sharing, onToggleSharing }) {
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-neutral-200 bg-white px-4 py-3">
       <Link to="/" className="btn">
@@ -19,15 +12,15 @@ export function PlanHeader({ name, status, onRename, onRetry }) {
       </Link>
       <div className="min-w-48 flex-1">
         <h1 className="sr-only">{name}</h1>
-        <input
-          className="field max-w-md font-semibold"
-          aria-label="Plan name"
-          aria-invalid={empty}
+        <TextField
+          hideLabel
+          label="Plan name"
+          className="max-w-md font-semibold"
           maxLength={80}
-          value={text}
-          onChange={onChange}
+          value={name}
+          onChange={onRename}
+          emptyMessage="Enter a name for this plan."
         />
-        {empty && <p className="text-sm text-red-800">Enter a name for this plan.</p>}
       </div>
       <p role="status" className={status === 'error' ? 'text-sm text-red-800' : 'text-sm text-neutral-600'}>
         {STATUS[status]}
@@ -37,6 +30,10 @@ export function PlanHeader({ name, status, onRename, onRetry }) {
           Try saving again
         </button>
       )}
+      <button type="button" className={`btn ${sharing ? 'btn-on' : ''}`} aria-expanded={sharing} onClick={onToggleSharing}>
+        Share
+      </button>
+      <AccountLink />
     </header>
   );
 }
