@@ -1,0 +1,200 @@
+import { findPath } from './pathfinding';
+
+/** Grid size in meters. Also the space one waiting person takes in a line. */
+export const CELL = 0.5;
+const LINE_HALF_WIDTH = 8;
+const MAX_LINE_CELLS = 160;
+const OBSTACLES = new Set(['wall', 'table', 'booth', 'station']);
+const SIDES = [
+  [0, 1],
+  [0, -1],
+  [1, 0],
+  [-1, 0],
+];
+
+/**
+ * Turn a drawn venue into a walkable grid with a line area for every station.
+ * `problems` is empty when at least one entrance connects to every station and an exit.
+ */
+export function buildVenue(venue, stations) {
+  const cols = Math.round(venue.width / CELL);
+  const rows = Math.round(venue.height / CELL);
+  const grid = { cols, rows, blocked: new Uint8Array(cols * rows) };
+  const doors = new Set();
+  for (const object of venue.objects) {
+    for (const cell of cellsOf(object, grid)) {
+      if (OBSTACLES.has(object.type)) grid.blocked[cell] = 1;
+      else doors.add(cell);
+    }
+  }
+
+  const entrances = venue.objects.filter((o) => o.type === 'entrance').map((o) => centerCell(o, grid));
+  const exits = venue.objects.filter((o) => o.type === 'exit').map((o) => centerCell(o, grid));
+  const objects = stations.map((s) => venue.objects.find((o) => o.type === 'station' && o.stationId === s.id));
+
+  const problems = [];
+  if (!entrances.length) problems.push('Add an entrance so people can come in.');
+  if (!exits.length) problems.push('Add an exit so people can leave.');
+  stations.forEach((s, i) => {
+    if (!objects[i]) problems.push(`Add ${s.name} to the floor plan.`);
+  });
+  if (problems.length) return { problems };
+
+  const sides = objects.map((o) => sideCells(o, grid));
+  let area = null;
+  for (const entrance of entrances) {
+    const reachable = flood(grid, entrance);
+    const missing = [
+      ...stations.filter((_, i) => !sides[i].some(({ front }) => reachable[front])).map((s) => s.name),
+      ...(exits.some((cell) => reachable[cell]) ? [] : ['the exit']),
+    ];
+    if (!missing.length) {
+      area = reachable;
+      break;
+    }
+    if (!problems.length) {
+      problems.push(
+        `People can’t get from the entrance to ${missing.join(' or ')}. Move the object that blocks the way.`,
+      );
+    }
+  }
+  if (!area) return { problems };
+
+  const taken = new Set(doors);
+  const lines = objects.map((object, i) => {
+    const options = sides[i]
+      .filter(({ front }) => area[front])
+      .map((side) => ({ ...side, slots: lineCells(side, grid, taken) }));
+    const best = options.reduce((a, b) => (b.slots.length > a.slots.length ? b : a));
+    for (const cell of best.slots) taken.add(cell);
+    return { ...best, object };
+  });
+
+  const cache = new Map();
+  return {
+    problems: [],
+    grid,
+    entrances: entrances.filter((cell) => area[cell]),
+    exits: exits.filter((cell) => area[cell]),
+    lines,
+    /** Walking route between two cells, remembered for reuse. */
+    route(from, to) {
+      const key = from * cols * rows + to;
+      let route = cache.get(key);
+      if (!route) {
+        route = measure(findPath(grid, from, to), cols);
+        cache.set(key, route);
+      }
+      return route;
+    },
+    point: (cell) => center(cell, cols),
+  };
+}
+
+function center(cell, cols) {
+  return [((cell % cols) + 0.5) * CELL, (Math.floor(cell / cols) + 0.5) * CELL];
+}
+
+function measure(cells, cols) {
+  const points = cells.map((cell) => center(cell, cols));
+  const distances = [0];
+  for (let i = 1; i < points.length; i++) {
+    distances.push(distances[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  }
+  return { points, distances, length: distances[distances.length - 1] };
+}
+
+function cellsOf({ x, y, w, h }, { cols, rows }) {
+  const cells = [];
+  const inside = (from, size, cell) => (cell + 0.5) * CELL >= from && (cell + 0.5) * CELL < from + size;
+  for (let r = Math.max(0, Math.floor(y / CELL)); r < Math.min(rows, Math.ceil((y + h) / CELL)); r++) {
+    for (let c = Math.max(0, Math.floor(x / CELL)); c < Math.min(cols, Math.ceil((x + w) / CELL)); c++) {
+      if (inside(x, w, c) && inside(y, h, r)) cells.push(r * cols + c);
+    }
+  }
+  return cells;
+}
+
+function centerCell({ x, y, w, h }, { cols, rows }) {
+  const c = Math.min(cols - 1, Math.floor((x + w / 2) / CELL));
+  const r = Math.min(rows - 1, Math.floor((y + h / 2) / CELL));
+  return r * cols + c;
+}
+
+/** The cell in front of the middle of each side of a station, where that cell is free. */
+function sideCells({ x, y, w, h }, { cols, rows, blocked }) {
+  const result = [];
+  for (const [dx, dy] of SIDES) {
+    const px = dx ? (dx > 0 ? x + w : x - CELL) : x + w / 2;
+    const py = dy ? (dy > 0 ? y + h : y - CELL) : y + h / 2;
+    const c = Math.floor(px / CELL + 1e-9);
+    const r = Math.floor(py / CELL + 1e-9);
+    if (c < 0 || r < 0 || c >= cols || r >= rows || blocked[r * cols + c]) continue;
+    result.push({ front: r * cols + c, out: [dx, dy], sideLength: dx ? h : w });
+  }
+  return result;
+}
+
+/** Every cell that can be reached on foot from a starting cell. */
+function flood({ cols, rows, blocked }, start) {
+  const seen = new Uint8Array(cols * rows);
+  if (blocked[start]) return seen;
+  const queue = [start];
+  seen[start] = 1;
+  while (queue.length) {
+    const cell = queue.pop();
+    const c = cell % cols;
+    const r = Math.floor(cell / cols);
+    for (const [dx, dy] of SIDES) {
+      if (c + dx < 0 || r + dy < 0 || c + dx >= cols || r + dy >= rows) continue;
+      const next = (r + dy) * cols + c + dx;
+      if (!seen[next] && !blocked[next]) {
+        seen[next] = 1;
+        queue.push(next);
+      }
+    }
+  }
+  return seen;
+}
+
+/**
+ * A back-and-forth line leading away from a station. Each step goes to a
+ * neighboring free cell, so a line never crosses an obstacle.
+ */
+function lineCells({ front, out }, { cols, rows, blocked }, taken) {
+  const along = [-out[1], out[0]];
+  let c = front % cols;
+  let r = Math.floor(front / cols);
+  const free = (col, row) => {
+    if (col < 0 || row < 0 || col >= cols || row >= rows) return false;
+    const cell = row * cols + col;
+    return !blocked[cell] && !taken.has(cell);
+  };
+  // Leave one row next to the station for the people being served.
+  const canStepOut = () => free(c + out[0], r + out[1]) && free(c + 2 * out[0], r + 2 * out[1]);
+  if (canStepOut()) {
+    c += 2 * out[0];
+    r += 2 * out[1];
+  }
+  const cells = [r * cols + c];
+  let offset = 0;
+  let direction = 1;
+  while (cells.length < MAX_LINE_CELLS) {
+    const nc = c + along[0] * direction;
+    const nr = r + along[1] * direction;
+    if (Math.abs(offset + direction) <= LINE_HALF_WIDTH && free(nc, nr)) {
+      offset += direction;
+      c = nc;
+      r = nr;
+      cells.push(r * cols + c);
+    } else if (canStepOut()) {
+      for (let i = 0; i < 2; i++) {
+        c += out[0];
+        r += out[1];
+        cells.push(r * cols + c);
+      }
+      direction = -direction;
+    } else break;
+  }
+  return cells;
+}
