@@ -1,0 +1,27 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: crowdflow
+    runtime: static
+    # Deploys the Convex functions, then builds the site against that database.
+    buildCommand: npm ci --include=dev && npx convex deploy --cmd 'npm run build'
+    staticPublishPath: dist
+    # Pull request previews stay off (no `previews` field) because they would
+    # use the production database key.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Production deploy key. Set it in the Render dashboard. Never commit it.
+      - key: CONVEX_DEPLOY_KEY
+        sync: false
