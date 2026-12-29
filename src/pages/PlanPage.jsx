@@ -1,5 +1,6 @@
 import { useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
+import { EventForm } from '../components/EventForm';
 import { Link } from '../components/Link';
 import { PlanHeader } from '../components/PlanHeader';
 import { usePlanDraft } from '../lib/usePlanDraft';
@@ -24,5 +25,12 @@ export function PlanPage({ workspaceId, planId }) {
 
 function PlanWorkspace({ plan, workspaceId }) {
   const { draft, change, status, retry } = usePlanDraft(workspaceId, plan);
-  return <PlanHeader name={draft.name} status={status} onRename={(name) => change({ name })} onRetry={retry} />;
+  return (
+    <>
+      <PlanHeader name={draft.name} status={status} onRename={(name) => change({ name })} onRetry={retry} />
+      <main className="mx-auto grid max-w-screen-2xl gap-4 p-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <EventForm settings={draft.settings} onChange={(settings) => change({ settings })} />
+      </main>
+    </>
+  );
 }
