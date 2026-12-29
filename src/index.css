@@ -1,0 +1,63 @@
+@import 'tailwindcss';
+
+:root {
+  font: 100%/1.5 system-ui, sans-serif;
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: #f5f5f7;
+  color: #1d1d1f;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-900 select-none;
+    transition: transform 100ms ease-out;
+    touch-action: manipulation;
+  }
+  .btn:active:not(:disabled) {
+    @apply bg-neutral-200;
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed text-neutral-500 opacity-60;
+  }
+  .btn-primary {
+    @apply border-blue-700 bg-blue-700 text-white;
+  }
+  .btn-primary:active:not(:disabled) {
+    @apply bg-blue-900;
+  }
+  .btn-primary:disabled {
+    @apply text-white;
+  }
+  .btn-on,
+  .btn-on:active:not(:disabled) {
+    @apply border-neutral-900 bg-neutral-900 text-white;
+  }
+  .field {
+    @apply min-h-10 w-full rounded-lg border border-neutral-400 bg-white px-3 text-base;
+  }
+  .field[aria-invalid='true'] {
+    @apply border-red-700;
+  }
+  .panel {
+    @apply rounded-xl border border-neutral-200 bg-white p-4;
+  }
+}
+
+:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+}
