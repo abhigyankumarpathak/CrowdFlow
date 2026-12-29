@@ -10,6 +10,11 @@ export function createRandom(seed) {
   };
 }
 
+/** Bell-curve number with an average of 0 and a spread of 1. */
+export function normal(random) {
+  return Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+}
+
 /** A varying multiplier with an average of 1 (gamma, shape 4). */
 export function variation(random) {
   let sum = 0;

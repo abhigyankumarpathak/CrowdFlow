@@ -1,7 +1,10 @@
 import { findPath } from './pathfinding';
+import { createRandom } from './rng';
 
 /** Grid size in meters. Also the space one waiting person takes in a line. */
 export const CELL = 0.5;
+/** Different sensible ways to walk between the same two places. */
+export const ROUTE_VARIANTS = 6;
 const LINE_HALF_WIDTH = 8;
 const MAX_LINE_CELLS = 160;
 const OBSTACLES = new Set(['wall', 'table', 'booth', 'station']);
@@ -70,6 +73,7 @@ export function buildVenue(venue, stations) {
     return { ...best, object };
   });
 
+  const costs = Array.from({ length: ROUTE_VARIANTS }, (_, i) => walkingCosts(grid, i + 1));
   const cache = new Map();
   return {
     problems: [],
@@ -78,17 +82,44 @@ export function buildVenue(venue, stations) {
     exits: exits.filter((cell) => area[cell]),
     lines,
     /** Walking route between two cells, remembered for reuse. */
-    route(from, to) {
-      const key = from * cols * rows + to;
+    route(from, to, variant = 0) {
+      const key = (from * cols * rows + to) * ROUTE_VARIANTS + variant;
       let route = cache.get(key);
       if (!route) {
-        route = measure(findPath(grid, from, to), cols);
+        route = measure(findPath(grid, from, to, costs[variant]), cols);
         cache.set(key, route);
       }
       return route;
     },
     point: (cell) => center(cell, cols),
   };
+}
+
+/**
+ * How much people avoid each cell, from 1 up. Everyone prefers a little space
+ * beside obstacles. Smooth differences between variants spread people out, so
+ * they don't all follow the same track.
+ */
+function walkingCosts({ cols, rows, blocked }, seed) {
+  const random = createRandom(seed);
+  const patch = 6; // cells
+  const width = Math.ceil(cols / patch) + 2;
+  const taste = Array.from({ length: width * (Math.ceil(rows / patch) + 2) }, random);
+  const costs = new Float64Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const [x, y] = [c / patch, r / patch];
+      const corner = Math.floor(y) * width + Math.floor(x);
+      const mix = (a, b, share) => a + (b - a) * share;
+      const top = mix(taste[corner], taste[corner + 1], x % 1);
+      const bottom = mix(taste[corner + width], taste[corner + width + 1], x % 1);
+      const beside = SIDES.some(
+        ([dx, dy]) => c + dx >= 0 && c + dx < cols && r + dy >= 0 && r + dy < rows && blocked[(r + dy) * cols + c + dx],
+      );
+      costs[r * cols + c] = 1 + 0.6 * mix(top, bottom, y % 1) + (beside ? 1 : 0);
+    }
+  }
+  return costs;
 }
 
 function center(cell, cols) {

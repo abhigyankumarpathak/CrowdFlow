@@ -7,7 +7,12 @@ export function EventSummary({ settings }) {
     ['Event length', `${settings.durationMinutes} minutes`],
     ['How people arrive', ARRIVAL_PATTERNS[settings.arrivalPattern]],
     ['Total staff', settings.totalStaff],
-    ...settings.stations.map((s) => [s.name, `${s.staff} staff, ${s.serviceSeconds} seconds per visitor`]),
+    ...settings.stations.map((s) => [
+      s.name,
+      `${s.staff} staff, ${s.serviceSeconds} seconds per visitor${
+        settings.stations.length > 1 && (s.visitPercent ?? 100) < 100 ? `, ${s.visitPercent}% of visitors stop here` : ''
+      }`,
+    ]),
   ];
   return (
     <section className="panel self-start" aria-labelledby="event-heading">

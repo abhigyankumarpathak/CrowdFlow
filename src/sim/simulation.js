@@ -1,39 +1,24 @@
-import { arrivalTimes } from './arrivals';
-import { createRandom, variation } from './rng';
+import { createPeople, walkSeconds } from './people';
+import { createRandom } from './rng';
 import { summarize } from './results';
 import { CELL } from './venue';
 
 /** Fixed time step in seconds. Playback speed never changes it. */
 export const TIME_STEP = 0.5;
-export const WALKING_SPEED = 1.3; // meters per second
+/** Raise this when a change to the model changes results, so saved comparisons are not shown as current. */
+export const MODEL_VERSION = 2;
 
 /**
- * Attendees arrive, visit every station in order and leave.
+ * Attendees arrive, visit the stations they chose in order and leave.
  *
- * Each person's arrival time, doorway and service times come from the seed
+ * Each person's arrival, group, pace, route and service times come from the seed
  * alone, so two staffing plans with the same seed face the same crowd.
  *
  * `network` comes from buildVenue. Leave it out to turn walking off.
  */
 export function createSimulation(settings, { seed, network = null, fixedService = false, trackLines = false }) {
   const random = createRandom(seed);
-  const times = arrivalTimes(settings, random);
-  const people = times.map((arrival, id) => ({
-    id,
-    arrival,
-    door: network ? network.entrances[Math.floor(random() * network.entrances.length)] : 0,
-    service: settings.stations.map((s) => s.serviceSeconds * (fixedService ? 1 : variation(random))),
-    stop: 0,
-    state: 'coming',
-    from: 0, // when the current walk or service began
-    until: arrival, // when it ends
-    route: null,
-    joined: 0,
-    linePosition: 0,
-    server: 0,
-    waited: 0,
-    finishedAt: null,
-  }));
+  const people = createPeople(settings, random, { network, fixedService });
   const stations = settings.stations.map((s, i) => ({
     line: [],
     freeAt: new Array(s.staff).fill(0),
@@ -56,8 +41,9 @@ export function createSimulation(settings, { seed, network = null, fixedService 
     const { slots } = stations[person.stop].network;
     const slot = Math.min(stations[person.stop].line.length, slots.length - 1);
     person.linePosition = slot;
-    person.route = network.route(fromCell, slots[slot]);
-    person.until = start + person.route.length / WALKING_SPEED;
+    person.route = network.route(fromCell, slots[slot], person.variant);
+    person.pause = person.pauses[person.stop];
+    person.until = start + walkSeconds(person);
     return walking.push(person);
   }
 
@@ -71,9 +57,10 @@ export function createSimulation(settings, { seed, network = null, fixedService 
     }
     const start = stations[person.stop].network.front;
     person.route = network.exits
-      .map((exit) => network.route(start, exit))
+      .map((exit) => network.route(start, exit, person.variant))
       .reduce((a, b) => (b.length < a.length ? b : a));
-    person.until = person.from + person.route.length / WALKING_SPEED;
+    person.pause = null;
+    person.until = person.from + walkSeconds(person);
     leaving.push(person);
   }
 
@@ -98,10 +85,10 @@ export function createSimulation(settings, { seed, network = null, fixedService 
 
     [serving, due] = takeDue(serving);
     for (const person of due) {
-      if (person.stop === stations.length - 1) finish(person);
+      if (++person.visited === person.visits.length) finish(person);
       else {
         const cell = stations[person.stop].network?.front;
-        person.stop++;
+        person.stop = person.visits[person.visited];
         walkToStation(person, cell, person.until);
       }
     }
@@ -135,9 +122,9 @@ export function createSimulation(settings, { seed, network = null, fixedService 
       }
       station.peakLine = Math.max(station.peakLine, line.length);
       if (trackLines) {
-        const reach = (TIME_STEP * WALKING_SPEED) / CELL;
         const last = station.network ? station.network.slots.length - 1 : Infinity;
         line.forEach((person, i) => {
+          const reach = (TIME_STEP * person.speed) / CELL;
           const gap = Math.min(i, last) - person.linePosition;
           person.linePosition += Math.max(-reach, Math.min(reach, gap));
         });

@@ -7,7 +7,7 @@ import { buildVenue } from './venue';
 
 function plan(staff, changes = {}) {
   const settings = { ...exampleSettings(), ...changes, totalStaff: staff.reduce((a, b) => a + b) };
-  settings.stations.forEach((s, i) => (s.staff = staff[i]));
+  settings.stations.forEach((s, i) => Object.assign(s, { staff: staff[i], visitPercent: 100 }));
   return { settings, network: buildVenue(exampleVenue(), settings.stations) };
 }
 
@@ -66,5 +66,7 @@ describe('staffing comparison', () => {
   it('names the slowest station, or none when they are equal', () => {
     expect(limitingStation(plan([3, 3]).settings.stations).name).toBe('Check-in');
     expect(limitingStation(plan([4, 2]).settings.stations)).toBeNull();
+    const [checkIn, pickup] = plan([4, 2]).settings.stations;
+    expect(limitingStation([checkIn, { ...pickup, visitPercent: 50 }]).name).toBe('Check-in');
   });
 });

@@ -8,9 +8,9 @@ For a plain-language explanation of what the site does and how, read [How CrowdF
 
 ## What it does
 
-- **Event setup:** attendance, length, arrival pattern, staff and service times
+- **Event setup:** attendance, length, arrival pattern, staff, service times and how many visitors use each station
 - **Venue editor:** add, drag and delete entrances, exits, walls, tables, booths and stations
-- **Simulation:** people walk around obstacles, wait in line, get served and leave
+- **Simulation:** people arrive alone or in groups, choose stations, walk around obstacles at their own pace, wait in line, get served and leave
 - **Results:** waits, longest line, people served per hour and people not finished
 - **Compare staffing:** tests ways to split the same staff and recommends the best one
 - **Accounts and sharing:** keep plans on every device, share a view-only link, and invite people to edit
@@ -47,17 +47,21 @@ Checks: `npm test`, `npm run lint` and `npm run build`.
 
 ## How the simulation works
 
-- People visit every station in order. Each station has one first-come, first-served line.
-- Routes use A* pathfinding on a half-meter grid.
+- Each person randomly decides which stations to visit, using the share you set for each one. They visit at least one, in order. Each station has one first-come, first-served line.
+- About half of arrivals are one person. The rest are groups of two to four.
+- Routes use A* pathfinding on a half-meter grid, with six variations so people don't all follow one track.
+- Walking speeds vary from 0.8 to 1.8 meters per second, and some people pause on the way.
+- All randomness comes from a seed, so the same plan always gives the same result.
 - Service times vary around the average you enter.
 - A wait is time in line, added up over all stations. People still waiting at the end count with their wait so far.
-- Compared plans face the same arrivals, over 30 simulated events each.
+- Compared plans face the same people, over 30 simulated events each.
 - As a check on the code, 60-second check-in and 30-second pickup give 180 people per hour with staff split 3 and 3, and 240 with 4 and 2.
 
 ## Limits
 
 - Results are estimates that depend on the numbers you enter. They have not been compared with real events.
 - CrowdFlow does not show that a venue is safe. Follow your venue's rules and the fire code.
+- Group sizes, walking speeds and pauses are estimates and can't be changed yet.
 - People do not slow down or bump into each other yet, so crowding on walkways is not measured.
 - Very long lines may be drawn as a "+ more" label when they don't fit.
 - An account is optional. Without one, plans are linked to one browser.

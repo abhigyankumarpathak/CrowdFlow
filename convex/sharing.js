@@ -88,7 +88,7 @@ export const view = query({
       name: plan.name,
       settings: plan.settings,
       venue: plan.venue,
-      run: run && { settings: run.settings, venue: run.venue, comparison: run.comparison },
+      run: run && { model: run.model, settings: run.settings, venue: run.venue, comparison: run.comparison },
     };
   },
 });

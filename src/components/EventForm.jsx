@@ -132,6 +132,16 @@ export function EventForm({ settings, onChange }) {
               onChange={(serviceSeconds) => setStation(i, { serviceSeconds })}
             />
           </div>
+          {settings.stations.length > 1 && (
+            <NumberField
+              compact
+              label="Visitors who stop here (%)"
+              value={station.visitPercent ?? 100}
+              range={RANGES.visitPercent}
+              hint={(station.visitPercent ?? 100) < 100 ? 'Each person decides at random.' : 'Everyone stops here.'}
+              onChange={(visitPercent) => setStation(i, { visitPercent })}
+            />
+          )}
           <p className="text-sm text-neutral-600">
             Serves up to {Math.round(capacityPerHour(station)).toLocaleString()} people per hour
           </p>

@@ -43,7 +43,7 @@ export function addObject({ settings, venue }, item) {
   const donor = settings.stations.reduce((a, b) => (b.staff > a.staff ? b : a));
   const canGive = donor.staff > 1;
   const stations = settings.stations.map((s) => (s === donor && canGive ? { ...s, staff: s.staff - 1 } : s));
-  stations.push({ id, name: `Station ${stations.length + 1}`, staff: 1, serviceSeconds: 30 });
+  stations.push({ id, name: `Station ${stations.length + 1}`, staff: 1, serviceSeconds: 30, visitPercent: 70 });
   return {
     id,
     settings: { ...settings, stations, totalStaff: settings.totalStaff + (canGive ? 0 : 1) },

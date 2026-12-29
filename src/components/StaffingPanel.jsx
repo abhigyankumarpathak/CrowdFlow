@@ -4,6 +4,7 @@ import { same } from '../lib/same';
 import { compareStaffing } from '../sim/compare';
 import { explain } from '../sim/recommend';
 import { settingsProblems } from '../sim/settings';
+import { MODEL_VERSION } from '../sim/simulation';
 
 const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
 
@@ -15,7 +16,8 @@ export function StaffingPanel({ settings, venue, network, saved, onSave }) {
   const job = useRef(0);
 
   const ready = network.problems.length === 0 && settingsProblems(settings).length === 0;
-  const matches = (run) => Boolean(run) && same(run.settings, settings) && same(run.venue, venue);
+  const samePlan = (run) => Boolean(run) && same(run.settings, settings) && same(run.venue, venue);
+  const matches = (run) => samePlan(run) && run.model === MODEL_VERSION;
   const latest = [local, saved].find(matches) ?? local ?? saved ?? null;
   const upToDate = matches(latest);
   const running = progress !== null && progress.settings === settings && progress.venue === venue;
@@ -38,7 +40,7 @@ export function StaffingPanel({ settings, venue, network, saved, onSave }) {
     });
     if (!result || id !== job.current) return;
     setProgress(null);
-    const run = { settings, venue, comparison: { ...result, ...explain(result, settings.stations) } };
+    const run = { model: MODEL_VERSION, settings, venue, comparison: { ...result, ...explain(result, settings.stations) } };
     setLocal(run);
     try {
       await onSave?.(run);
@@ -66,7 +68,8 @@ export function StaffingPanel({ settings, venue, network, saved, onSave }) {
         {!ready && <p className="mt-2 text-sm text-neutral-700">Fix the problems shown in red first.</p>}
         {latest && !upToDate && !running && ready && (
           <p className="mt-2 text-sm text-neutral-700">
-            The plan has changed since the last comparison. Compare again for a new answer.
+            {samePlan(latest) ? 'The simulation has been improved' : 'The plan has changed'} since the last comparison.
+            Compare again for a new answer.
           </p>
         )}
         {upToDate && !running && <Comparison comparison={latest.comparison} stations={settings.stations} />}

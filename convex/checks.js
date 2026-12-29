@@ -35,6 +35,7 @@ export function checkSettings(s) {
     inRange(station.name.length, 1, 40, 'Station name length');
     inRange(station.staff, 1, 30, 'Station staff');
     inRange(station.serviceSeconds, 5, 1800, 'Service time');
+    inRange(station.visitPercent ?? 100, 1, 100, 'Share of visitors');
   }
 }
 

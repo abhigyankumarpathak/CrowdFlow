@@ -23,18 +23,20 @@ export const save = mutation({
   args: {
     workspaceId: v.string(),
     planId: v.string(),
+    model: v.optional(v.number()),
     seed: v.number(),
     settings: settingsValidator,
     venue: venueValidator,
     comparison: comparisonValidator,
   },
-  handler: async (ctx, { workspaceId, planId, seed, settings, venue, comparison }) => {
+  handler: async (ctx, { workspaceId, planId, model, seed, settings, venue, comparison }) => {
     const { plan } = await requirePlan(ctx, { workspaceId, planId });
     checkSettings(settings);
     checkVenue(venue);
     if (comparison.rows.length > 30) throw new ConvexError('Too many rows.');
     await ctx.db.insert('runs', {
       planId: plan._id,
+      model,
       seed,
       settings,
       venue,

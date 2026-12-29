@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { formatCount, formatWait } from '../lib/format';
-import { capacityPerHour, limitingStation, settingsProblems } from '../sim/settings';
+import { arrivalsPerHour, limitingStation, settingsProblems } from '../sim/settings';
 import { runSimulation } from '../sim/simulation';
 
 /** Results for the whole simulated event, without waiting for playback. */
@@ -37,13 +37,14 @@ export function ResultsPanel({ settings, network, seed }) {
           <p className="mt-3">
             {limit ? (
               <>
-                <strong className="font-semibold">{limit.name} limits the whole event.</strong> It can serve up to{' '}
-                {formatCount(capacityPerHour(limit))} people per hour.
+                <strong className="font-semibold">{limit.name} limits the whole event.</strong> It can keep up with{' '}
+                {formatCount(arrivalsPerHour(limit, settings.stations))} people arriving per hour.
               </>
             ) : (
               <>
                 <strong className="font-semibold">No single station limits the event.</strong> The slowest ones can each
-                serve up to {formatCount(Math.min(...settings.stations.map(capacityPerHour)))} people per hour.
+                keep up with {formatCount(Math.min(...settings.stations.map((s) => arrivalsPerHour(s, settings.stations))))}{' '}
+                people arriving per hour.
               </>
             )}
           </p>

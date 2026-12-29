@@ -1,4 +1,4 @@
-import { WALKING_SPEED } from '../sim/simulation';
+import { walkedDistance } from '../sim/people';
 import { CELL } from '../sim/venue';
 
 const OBJECT_STYLE = {
@@ -61,18 +61,18 @@ export function drawPeople(ctx, simulation, scale, ahead) {
   for (const person of simulation.people) {
     if (person.state === 'coming') break; // People are sorted by arrival.
     if (person.state === 'walking' || person.state === 'leaving') {
-      groups[person.state].push(alongRoute(person.route, (time - person.from) * WALKING_SPEED));
+      groups[person.state].push(shifted(walkingPoint(person, time), person.offset));
     } else if (person.state === 'served') {
-      groups.served.push(servicePoint(person, simulation, time));
+      groups.served.push(shifted(servicePoint(person, simulation, time), person.offset));
     }
   }
   for (const station of simulation.stations) {
     const { slots } = station.network;
     station.line.forEach((person, i) => {
-      const reach = (ahead * WALKING_SPEED) / CELL;
+      const reach = (ahead * person.speed) / CELL;
       const gap = Math.min(i, slots.length - 1) - person.linePosition;
       const position = person.linePosition + Math.max(-reach, Math.min(reach, gap));
-      groups.waiting.push(alongLine(slots, position, network));
+      groups.waiting.push(shifted(alongLine(slots, position, network), person.offset));
     });
   }
 
@@ -107,7 +107,17 @@ function between(a, b, share) {
   return [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
 }
 
-function alongRoute({ points, distances, length }, distance) {
+function shifted([x, y], [dx, dy]) {
+  return [x + dx, y + dy];
+}
+
+/**
+ * Where a walking person is. They drift a little to each side of their route.
+ * With their own offset this stays under half a grid cell, so nobody enters an obstacle.
+ */
+function walkingPoint(person, time) {
+  const { points, distances, length } = person.route;
+  const distance = walkedDistance(person, time);
   if (distance >= length) return points[points.length - 1];
   let low = 0;
   let high = points.length - 1;
@@ -116,7 +126,13 @@ function alongRoute({ points, distances, length }, distance) {
     if (distances[middle] <= distance) low = middle;
     else high = middle;
   }
-  return between(points[low], points[high], (distance - distances[low]) / (distances[high] - distances[low]));
+  const step = distances[high] - distances[low];
+  const [x, y] = between(points[low], points[high], (distance - distances[low]) / step);
+  const drift = 0.12 * Math.sin(distance + person.sway) * Math.min(1, distance, length - distance);
+  return [
+    x - ((points[high][1] - points[low][1]) / step) * drift,
+    y + ((points[high][0] - points[low][0]) / step) * drift,
+  ];
 }
 
 function alongLine(slots, position, network) {
@@ -133,6 +149,6 @@ function servicePoint(person, simulation, time) {
   const count = station.freeAt.length;
   const offset = (person.server - (count - 1) / 2) * Math.min(0.6, sideLength / count);
   const spot = [x + Math.abs(out[1]) * offset, y + Math.abs(out[0]) * offset];
-  const share = Math.min(1, ((time - person.from) * WALKING_SPEED) / 1);
+  const share = Math.min(1, (time - person.from) * person.speed);
   return between(simulation.network.point(slots[0]), spot, share);
 }

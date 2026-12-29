@@ -8,9 +8,15 @@ export const settingsValidator = v.object({
   // Arrivals in each time interval. Used only when the pattern is "custom".
   customArrivals: v.array(v.number()),
   totalStaff: v.number(),
-  // Attendees visit stations in this order.
+  // Attendees visit the stations they choose in this order.
   stations: v.array(
-    v.object({ id: v.string(), name: v.string(), staff: v.number(), serviceSeconds: v.number() }),
+    v.object({
+      id: v.string(),
+      name: v.string(),
+      staff: v.number(),
+      serviceSeconds: v.number(),
+      visitPercent: v.optional(v.number()), // Missing on older plans, where everyone visits.
+    }),
   ),
 });
 
@@ -89,6 +95,7 @@ export default defineSchema({
   runs: defineTable({
     workspaceId: v.optional(v.string()), // Only on runs saved before accounts were added.
     planId: v.id('plans'),
+    model: v.optional(v.number()), // Simulation version. Missing on runs from the first version.
     seed: v.number(),
     settings: settingsValidator,
     venue: venueValidator,

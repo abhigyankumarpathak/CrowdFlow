@@ -12,9 +12,10 @@ const STEPS = [
 
 /**
  * Shortest route on a grid using A*. Cells are numbered row * cols + col.
+ * `costs`, at least 1 per cell, makes some cells less attractive to walk on.
  * Returns the list of cells from start to goal, or null when there is no route.
  */
-export function findPath({ cols, rows, blocked }, start, goal) {
+export function findPath({ cols, rows, blocked }, start, goal, costs = null) {
   if (blocked[start] || blocked[goal]) return null;
   const goalCol = goal % cols;
   const goalRow = Math.floor(goal / cols);
@@ -45,7 +46,7 @@ export function findPath({ cols, rows, blocked }, start, goal) {
       if (blocked[next] || done[next]) continue;
       // Never squeeze diagonally past the corner of an obstacle.
       if (dx && dy && (blocked[row * cols + c] || blocked[r * cols + col])) continue;
-      const total = cost[cell] + length;
+      const total = cost[cell] + length * (costs ? costs[next] : 1);
       if (total < cost[next] - 1e-9) {
         cost[next] = total;
         from[next] = cell;

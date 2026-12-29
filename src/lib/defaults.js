@@ -10,8 +10,8 @@ export function exampleSettings() {
     customArrivals: [],
     totalStaff: 6,
     stations: [
-      { id: 'check-in', name: 'Check-in', staff: 3, serviceSeconds: 60 },
-      { id: 'pickup', name: 'Pickup', staff: 3, serviceSeconds: 30 },
+      { id: 'check-in', name: 'Check-in', staff: 3, serviceSeconds: 60, visitPercent: 100 },
+      { id: 'pickup', name: 'Pickup', staff: 3, serviceSeconds: 30, visitPercent: 90 },
     ],
   };
 }
