@@ -2,7 +2,9 @@
 
 CrowdFlow helps event organizers compare staffing plans before the doors open. Enter your event, draw the venue, watch a simulated crowd, and see how to share the same staff between stations for shorter waits.
 
-This is a working prototype.
+This is a working prototype. **Try it:** https://crowdflow-wil6.onrender.com
+
+For a plain-language explanation of what the site does and how, read [How CrowdFlow works](HOW_IT_WORKS.md).
 
 ## What it does
 
