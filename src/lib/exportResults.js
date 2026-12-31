@@ -21,7 +21,7 @@ const share = (part, whole) => (whole > 0 ? oneDecimal((100 * part) / whole) : '
  * staffing comparison when it is up to date. Waits are in minutes and shares
  * in percent, as plain numbers a spreadsheet can work with.
  */
-export function resultsRows({ name, settings, result, seed, model, comparison = null, madeAt = new Date() }) {
+export function resultsRows({ name, settings, result, seed, model, comparison = null, madeAt = new Date(), busiest = null, samples = null }) {
   const { stations } = settings;
   const rows = [
     ['CrowdFlow results'],
@@ -76,6 +76,10 @@ export function resultsRows({ name, settings, result, seed, model, comparison = 
     ['Still there at the end', result.stillThere, 'people'],
   );
   if (settings.patienceMinutes && !settings.lifelike) rows.push(['Gave up (included in not finished)', result.gaveUp, 'people']);
+  if (busiest) {
+    rows.push(['Busiest spot, one-minute average (display measure, not a safety limit)', oneDecimal(busiest.density), 'people per m²']);
+    if (busiest.density > 0) rows.push(['Busiest spot was', `${busiest.near ? `near ${busiest.near}, ` : ''}at minute ${Math.round(busiest.time / 60)}`]);
+  }
 
   const spent = result.timeSpent;
   rows.push([], ['Where an average visitor’s time went'], ['Activity', 'Minutes']);
@@ -154,6 +158,21 @@ export function resultsRows({ name, settings, result, seed, model, comparison = 
       for (const b of totals.byWait) {
         if (b.reached > 0) rows.push([b.from, b.to ?? '', b.reached, b.left, share(b.left, b.reached)]);
       }
+    }
+  }
+
+  if (samples?.length) {
+    const sum = (list) => list.reduce((a, b) => a + b, 0);
+    rows.push([], ['Every 5 minutes'], ['Minute', ...stations.map((s) => `In line at ${s.name}`), 'Arrived', 'Finished', 'Left early']);
+    for (const sample of samples) {
+      if (sample.time % 300 !== 0 && sample !== samples.at(-1)) continue;
+      rows.push([
+        Math.round(sample.time / 60),
+        ...sample.lines.map((byGroup, i) => (kindOf(stations[i]) === 'scheduled' ? '' : sum(byGroup))),
+        sum(sample.arrived),
+        sum(sample.finished),
+        sum(sample.leftEarly),
+      ]);
     }
   }
 

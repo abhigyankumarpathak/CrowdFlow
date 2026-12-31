@@ -430,3 +430,30 @@ h2 {
     border-color: var(--color-neutral-700);
   }
 }
+
+/* Results charts: the validated default data palette (first three slots, which stay
+   distinguishable in every pair, including for color-blind readers), stepped for each mode. */
+:root {
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+  --viz-fill: rgb(37 125 224 / 0.12);
+  --viz-grid: #e7e7e7;
+  --viz-axis: #c2c2c2;
+  --viz-ink: #191919;
+  --viz-ink-2: #666666;
+  --viz-surface: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --viz-1: #338ced;
+    --viz-2: #e76624;
+    --viz-3: #00a888;
+    --viz-fill: rgb(51 140 237 / 0.18);
+    --viz-grid: #303030;
+    --viz-axis: #474747;
+    --viz-ink: #efefef;
+    --viz-ink-2: #9c9c9c;
+    --viz-surface: #1c1c1e;
+  }
+}

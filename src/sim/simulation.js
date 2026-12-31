@@ -6,6 +6,7 @@ import { createRandom } from './rng';
 import { kindOf, serversOf } from './places';
 import { summarize } from './results';
 import { createHeat, HEAT_SECONDS } from './heat';
+import { createTimeline, TIMELINE_SECONDS } from './timeline';
 import { advance, createCrowd, crowdCell, crowdSpeed, startWalk } from './walking';
 import { ROUTE_VARIANTS } from './venue';
 
@@ -44,7 +45,7 @@ export function oldestCurrentModel(settings) {
  * `network` comes from buildVenue. Leave it out to turn walking off.
  * `bodies` also works out where to draw each person. It never changes results.
  */
-export function createSimulation(settings, { seed, network = null, fixedService = false, bodies = false, heat: measureHeat = false }) {
+export function createSimulation(settings, { seed, network = null, fixedService = false, bodies = false, heat: measureHeat = false, timeline: keepTimeline = false }) {
   const random = createRandom(seed);
   const values = settings.lifelike ? behaviorValues(settings.behavior) : null;
   const groups = createGroups(settings, random, { network, fixedService, seed, values });
@@ -479,6 +480,7 @@ export function createSimulation(settings, { seed, network = null, fixedService 
     }
     drawn?.update(TIME_STEP);
     if (heat && time % HEAT_SECONDS === 0) heat.record(time);
+    if (timeline && (time % TIMELINE_SECONDS === 0 || time >= end)) timeline.record(time);
     return time < end;
   }
 
@@ -520,6 +522,8 @@ export function createSimulation(settings, { seed, network = null, fixedService 
   // Crowding is measured only for watching. It reads the simulation and changes no result.
   const heat = measureHeat && network ? createHeat(simulation) : null;
   simulation.heat = heat;
+  const timeline = keepTimeline ? createTimeline(simulation, settings.visitorGroups?.length ?? 1) : null;
+  simulation.timeline = timeline;
   return simulation;
 }
 

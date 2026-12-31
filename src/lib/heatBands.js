@@ -26,3 +26,17 @@ export function densityText(density) {
   const rounded = Math.round(density * 10) / 10;
   return `${rounded.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} people per m²`;
 }
+
+/** The name of the object nearest a point, for saying where the busiest spot is, or null if none is close. */
+export function nearestPlace(venue, names, { x, y }) {
+  let best = null;
+  let bestDistance = 6; // meters; farther than this and "near" would mislead
+  for (const o of venue.objects) {
+    if (o.type === 'wall') continue;
+    const dx = Math.max(o.x - x, 0, x - (o.x + o.w));
+    const dy = Math.max(o.y - y, 0, y - (o.y + o.h));
+    const distance = Math.hypot(dx, dy);
+    if (distance < bestDistance && names.get(o.id)) [best, bestDistance] = [names.get(o.id), distance];
+  }
+  return best;
+}

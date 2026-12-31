@@ -27,7 +27,7 @@ This describes the site as it is now. [What comes next](#what-comes-next) lists 
 | Follow a person | Click anyone to see their traits, what they're trying to do and their last five decisions |
 | 3D view | Watch the same run in 3D from an orbiting camera, from overhead, or walking through the room at eye level. Staff stand behind each station. Editing stays in the top view |
 | Heat map | Color the floor by how many people stand in each square meter, right now or at the busiest minute so far, in both views. [More below](#heat-map) |
-| Results | See average, middle and long waits, the longest line, people finished per hour, and people not finished |
+| Results | See average, middle and long waits, the longest line, the busiest spot, people finished per hour, and people not finished. Charts show the line at each place over time, how long people waited, people arriving, finishing and leaving over time, and the busiest spot over time, for everyone or one visitor group. Every chart can show its numbers as a table |
 | Compare staffing | Find the best way to share the same number of staff |
 | Download results | Download a spreadsheet (CSV) with the plan, every result and the staffing comparison, or print a one- to two-page summary or save it as a PDF |
 | Accounts | Open your plans on any device. This is optional |

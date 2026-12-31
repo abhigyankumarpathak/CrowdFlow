@@ -50,3 +50,29 @@ describe('heat map measure', () => {
     expect(Math.max(...simulation.heat.now())).toBeGreaterThan(1);
   });
 });
+
+describe('results timeline', () => {
+  const { settings, venue } = SCENARIOS.find((s) => s.key === 'career').make();
+  const network = buildVenue(venue, settings.stations, { avoidLines: true });
+
+  test('records every minute without changing results, and adds up', () => {
+    const plain = createSimulation(settings, { seed: 5, network });
+    const kept = createSimulation(settings, { seed: 5, network, timeline: true, heat: true });
+    while (plain.step());
+    while (kept.step());
+    const summary = kept.summary();
+    expect(summary).toEqual(plain.summary());
+    const { samples } = kept.timeline;
+    expect(samples[0].time).toBe(0);
+    expect(samples.at(-1).time).toBe(kept.end);
+    expect(samples.length).toBe(Math.floor(kept.end / 60) + 1 + (kept.end % 60 ? 1 : 0));
+    const last = samples.at(-1);
+    const sum = (list) => list.reduce((a, b) => a + b, 0);
+    expect(sum(last.finished)).toBe(summary.finished);
+    expect(sum(last.leftEarly)).toBe(summary.leftEarly);
+    // The longest line recorded is never more than the longest line the results report.
+    const longest = Math.max(...samples.flatMap((s) => s.lines.map(sum)));
+    expect(longest).toBeLessThanOrEqual(summary.peakQueue);
+    for (let i = 1; i < samples.length; i++) expect(sum(samples[i].finished)).toBeGreaterThanOrEqual(sum(samples[i - 1].finished));
+  }, 60000);
+});

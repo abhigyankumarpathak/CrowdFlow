@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { formatCount, formatWait } from '../lib/format';
 import { downloadText } from '../lib/download';
 import { fileName, resultsRows, toCsv } from '../lib/exportResults';
@@ -6,18 +6,41 @@ import { BehaviorResults } from './BehaviorResults';
 import { PrintSummary } from './PrintSummary';
 import { kindOf } from '../sim/places';
 import { arrivalsPerHour, limitingStation, settingsProblems } from '../sim/settings';
-import { MODEL_VERSION, runSimulation } from '../sim/simulation';
+import { MODEL_VERSION, createSimulation } from '../sim/simulation';
+import { waitsByGroup } from '../sim/timeline';
+import { densityText, nearestPlace } from '../lib/heatBands';
+import { clockText } from '../lib/format';
+import { objectName } from '../editor/objects';
+// Chart.js loads only when results are shown.
+const ResultsCharts = lazy(() => import('./ResultsCharts'));
+
+/** Run the whole event once, keeping the timeline and crowding for the charts. Neither changes a result. */
+function runForResults(settings, seed, network, venue) {
+  const simulation = createSimulation(settings, { seed, network, heat: true, timeline: true });
+  while (simulation.step());
+  const groups = settings.visitorGroups?.length ?? 1;
+  const heat = simulation.heat;
+  const names = new Map(venue.objects.map((o) => [o.id, objectName(o, venue, settings.stations)]));
+  return {
+    result: simulation.summary(),
+    samples: simulation.timeline.samples,
+    waits: waitsByGroup(simulation, groups),
+    busiest: heat
+      ? { ...heat.highest, near: heat.highest.density > 0 ? nearestPlace(venue, names, heat.highest) : null, timeline: heat.timeline }
+      : null,
+  };
+}
 
 /**
  * Results for the whole simulated event, without waiting for playback, with
  * downloads. `comparison` is the up-to-date staffing comparison, if any.
  */
 export function ResultsPanel({ name, settings, venue, network, seed, comparison = null }) {
-  const result = useMemo(
-    () =>
-      network.problems.length || settingsProblems(settings).length ? null : runSimulation(settings, { seed, network }),
-    [settings, network, seed],
+  const run = useMemo(
+    () => (network.problems.length || settingsProblems(settings).length ? null : runForResults(settings, seed, network, venue)),
+    [settings, network, seed, venue],
   );
+  const result = run?.result ?? null;
   const { stations } = settings;
   const limit = limitingStation(stations, settings);
   const paced = stations.filter((s) => kindOf(s) !== 'scheduled');
@@ -25,7 +48,7 @@ export function ResultsPanel({ name, settings, venue, network, seed, comparison 
   const [saved, setSaved] = useState(null);
 
   function downloadSpreadsheet() {
-    const rows = resultsRows({ name, settings, result, seed, model: MODEL_VERSION, comparison });
+    const rows = resultsRows({ name, settings, result, seed, model: MODEL_VERSION, comparison, busiest: run.busiest, samples: run.samples });
     const file = fileName(name, 'results.csv');
     downloadText(file, toCsv(rows), 'text/csv;charset=utf-8');
     setSaved(file);
@@ -70,6 +93,16 @@ export function ResultsPanel({ name, settings, venue, network, seed, comparison 
             <Card label="Middle wait" note="Half wait less than this" value={formatWait(result.medianWait)} />
             <Card label="Long wait" note="19 out of 20 wait less than this" value={formatWait(result.p95Wait)} />
             <Card label="Longest line" note="People waiting at one place" value={formatCount(result.peakQueue)} />
+            {run.busiest && (
+              <Card
+                label="Busiest spot"
+                note={`Over a minute${run.busiest.near ? `, near ${run.busiest.near}` : ''}${
+                  run.busiest.density > 0 ? `, at ${clockText(run.busiest.time)}` : ''
+                }`}
+                value={densityText(run.busiest.density).replace(' people per m²', '')}
+                unit="people per m²"
+              />
+            )}
             <Card label="Finished per hour" value={formatCount(result.perHour)} />
             <Card
               label="Not finished"
@@ -100,6 +133,10 @@ export function ResultsPanel({ name, settings, venue, network, seed, comparison 
               )}
             </p>
           )}
+
+          <Suspense fallback={<p className="mt-5 text-sm text-neutral-600">Loading charts…</p>}>
+            <ResultsCharts settings={settings} run={run} />
+          </Suspense>
 
           <TimeSpent spent={result.timeSpent} />
           {result.lifelike && <BehaviorResults result={result} stations={stations} />}
@@ -232,11 +269,14 @@ function Table({ caption, headers, rows }) {
   );
 }
 
-function Card({ label, note, value }) {
+function Card({ label, note, value, unit = null }) {
   return (
     <div className="flex flex-col rounded-lg bg-neutral-100 p-3">
       <dt className="text-sm text-neutral-700">{label}</dt>
-      <dd className="text-2xl font-semibold tracking-tight tabular-nums">{value}</dd>
+      <dd className="text-2xl font-semibold tracking-tight tabular-nums">
+        {value}
+        {unit && <span className="ml-1.5 text-sm font-normal tracking-normal text-neutral-600">{unit}</span>}
+      </dd>
       {note && <dd className="text-sm text-neutral-600">{note}</dd>}
     </div>
   );

@@ -78,3 +78,29 @@ describe('CSV', () => {
     expect(fileName('***', 'summary.csv')).toBe('crowdflow-plan-summary.csv');
   });
 });
+
+describe('timeline and busiest spot in the spreadsheet', () => {
+  test('adds the busiest spot and a row every five minutes', async () => {
+    const { SCENARIOS } = await import('./scenarios');
+    const { createSimulation } = await import('../sim/simulation');
+    const { buildVenue } = await import('../sim/venue');
+    const { settings, venue } = SCENARIOS.find((s) => s.key === 'food').make();
+    const simulation = createSimulation(settings, { seed: 1, network: buildVenue(venue, settings.stations), heat: true, timeline: true });
+    while (simulation.step());
+    const rows = resultsRows({
+      name: 'Test',
+      settings,
+      result: simulation.summary(),
+      seed: 1,
+      model: 6,
+      busiest: { ...simulation.heat.highest, near: 'Check-in' },
+      samples: simulation.timeline.samples,
+    });
+    const busy = rows.find((r) => String(r[0]).startsWith('Busiest spot, one-minute'));
+    expect(busy[1]).toBeGreaterThan(0);
+    const start = rows.findIndex((r) => r[0] === 'Every 5 minutes');
+    expect(rows[start + 1][0]).toBe('Minute');
+    expect(rows[start + 2][0]).toBe(0);
+    expect(rows[start + 3][0]).toBe(5);
+  }, 60000);
+});

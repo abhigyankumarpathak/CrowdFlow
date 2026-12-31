@@ -1,4 +1,4 @@
-import { HEAT_BANDS, HEAT_NOTE, densityText } from '../lib/heatBands';
+import { HEAT_BANDS, HEAT_NOTE, densityText, nearestPlace } from '../lib/heatBands';
 import { clockText } from '../lib/format';
 
 const MODES = [
@@ -75,18 +75,4 @@ export function HeatLegend({ mode, onMode, simulation, venue, names }) {
       </p>
     </section>
   );
-}
-
-/** The name of the object nearest a point, for saying where the busiest spot is. */
-function nearestPlace(venue, names, { x, y }) {
-  let best = null;
-  let bestDistance = 6; // meters; farther than this and "near" would mislead
-  for (const o of venue.objects) {
-    if (o.type === 'wall') continue;
-    const dx = Math.max(o.x - x, 0, x - (o.x + o.w));
-    const dy = Math.max(o.y - y, 0, y - (o.y + o.h));
-    const distance = Math.hypot(dx, dy);
-    if (distance < bestDistance && names.get(o.id)) [best, bestDistance] = [names.get(o.id), distance];
-  }
-  return best;
 }
