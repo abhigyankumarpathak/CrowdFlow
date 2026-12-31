@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useMemo, useState } from 'react';
 import { PERSON_COLORS } from '../canvas/draw';
 import { ViewSwitch } from '../components/ViewSwitch';
+import { HeatLegend, HeatToggle } from '../components/HeatMap';
 import { MAX_STATIONS, settingsProblems } from '../sim/settings';
 import { createSimulation } from '../sim/simulation';
 import { FloorPlan } from './FloorPlan';
@@ -22,6 +23,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
   const [view, setView] = useState('2d');
   const [picked, setPicked] = useState(null); // { settings, network, seed, id } of the person being followed
   const [noWebGL, setNoWebGL] = useState(false);
+  const [heatMode, setHeatMode] = useState(null); // null (off), 'now' or 'peak'
   const backToTop = useCallback(() => {
     setView('2d');
     setNoWebGL(true);
@@ -31,7 +33,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
   const ready = network.problems.length === 0 && settingsProblems(settings).length === 0;
   // A new simulation starts whenever the plan changes or Reset is pressed.
   const simulation = useMemo(
-    () => (ready ? createSimulation(settings, { seed, network, bodies: true }) : null),
+    () => (ready ? createSimulation(settings, { seed, network, bodies: true, heat: true }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `run` forces a fresh start.
     [ready, settings, seed, network, run],
   );
@@ -40,6 +42,10 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
   const { playing, seeking, now, clock } = playback;
   const finishedPlaying = Boolean(now && !seeking && now.time >= settings.durationMinutes * 60);
   const selected = venue.objects.find((o) => o.id === selectedId);
+  const names = useMemo(
+    () => new Map(venue.objects.map((o) => [o.id, objectName(o, venue, settings.stations)])),
+    [venue, settings.stations],
+  );
 
   function reset() {
     playback.stop();
@@ -104,6 +110,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <ViewSwitch view={view} onChange={setView} />
+        <HeatToggle on={Boolean(heatMode)} disabled={!simulation} onChange={(on) => setHeatMode(on ? 'now' : null)} />
         <p className="text-sm text-neutral-700">
           {view === '2d'
             ? editable
@@ -149,6 +156,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
               onUnavailable={backToTop}
               pickedId={pickedId}
               onPick={pick}
+              heatMode={heatMode}
             />
           </Suspense>
         ) : (
@@ -163,6 +171,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
           onSelect={setSelectedId}
           pickedId={pickedId}
           onPick={pick}
+          heatMode={heatMode}
           onDelete={remove}
           onMove={(moved) =>
             onChange({ venue: { ...venue, objects: venue.objects.map((o) => (o.id === moved.id ? moved : o)) } })
@@ -170,6 +179,10 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
         />
         )}
       </div>
+
+      {heatMode && simulation && (
+        <HeatLegend mode={heatMode} onMode={setHeatMode} simulation={simulation} venue={venue} names={names} />
+      )}
 
       <div className="mt-2 flex min-h-10 flex-wrap items-center justify-between gap-2">
         <ul className="flex flex-wrap gap-x-4 text-sm" aria-label="Ring colors under people">

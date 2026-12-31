@@ -1,5 +1,6 @@
 import {
   AmbientLight,
+  CanvasTexture,
   Color,
   DirectionalLight,
   Fog,
@@ -8,12 +9,15 @@ import {
   MeshBasicMaterial,
   RingGeometry,
   PerspectiveCamera,
+  PlaneGeometry,
+  SRGBColorSpace,
   Scene,
   Vector3,
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PERSON_COLORS, SHOWN_AS } from '../canvas/draw';
+import { heatValues, paintHeat } from '../canvas/heat';
 import { staffSpots } from '../canvas/looks';
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
@@ -73,6 +77,13 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   let lineLabels = [];
   // The person being followed: a bright ring at their feet, drawn over everything.
   let pickedId = null;
+  // The heat map: a transparent picture lying just above the floor, under the people.
+  const heatPicture = document.createElement('canvas');
+  const heatTexture = new CanvasTexture(heatPicture);
+  heatTexture.colorSpace = SRGBColorSpace;
+  const heatMaterial = new MeshBasicMaterial({ map: heatTexture, transparent: true, depthWrite: false });
+  let heatMesh = null;
+  let heatShown = { simulation: null, time: -1, mode: null };
   const placed = []; // where each person was drawn last, for picking
   const marker = new Mesh(
     new RingGeometry(0.4, 0.52, 32),
@@ -258,6 +269,43 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
     dirty = true;
   }
 
+  /** Show, hide or repaint the heat map. Returns whether anything changed. */
+  function updateHeat(simulation, heatMode) {
+    const values = heatValues(simulation, heatMode);
+    const heat = simulation?.heat;
+    if (!values) {
+      if (!heatMesh?.visible) return false;
+      heatMesh.visible = false;
+      return true;
+    }
+    if (heatShown.simulation === simulation && heatShown.time === simulation.time && heatShown.mode === heatMode && heatMesh?.visible) {
+      return false;
+    }
+    const width = heat.cols * heat.cell;
+    const depth = heat.rows * heat.cell;
+    if (!heatMesh || heatMesh.userData.width !== width || heatMesh.userData.depth !== depth) {
+      if (heatMesh) {
+        scene.remove(heatMesh);
+        heatMesh.geometry.dispose();
+      }
+      heatMesh = new Mesh(new PlaneGeometry(width, depth), heatMaterial);
+      heatMesh.rotation.x = -Math.PI / 2;
+      heatMesh.position.set(width / 2, 0.03, depth / 2);
+      heatMesh.renderOrder = 1;
+      heatMesh.userData = { width, depth };
+      scene.add(heatMesh);
+    }
+    const resized = heatPicture.width !== heat.cols || heatPicture.height !== heat.rows;
+    paintHeat(heatPicture, values, heat.cols, heat.rows);
+    if (resized) {
+      heatTexture.dispose(); // a new size needs a new texture on the graphics chip
+    }
+    heatTexture.needsUpdate = true;
+    heatMesh.visible = true;
+    heatShown = { simulation, time: simulation.time, mode: heatMode };
+    return true;
+  }
+
   /** Put everyone where the 2D view would draw them, `ahead` seconds after the last step. */
   function placePeople(simulation, ahead) {
     if (!figures || !simulation?.network) return;
@@ -338,7 +386,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
       else frameCamera();
     },
     /** Draw if anything changed. Call every animation frame. */
-    render(simulation, ahead, playing) {
+    render(simulation, ahead, playing, heatMode = null) {
       if (disposed) return;
       const now = performance.now();
       if (playing) gait += Math.min(0.1, (now - lastFrame) / 1000);
@@ -346,7 +394,8 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
       if (playing) adaptQuality(now);
       else quality.frames = 0;
       const moved = controls.enabled && controls.enableDamping ? controls.update() : false;
-      if (!playing && !dirty && !moved) return;
+      const heatChanged = updateHeat(simulation, heatMode);
+      if (!playing && !dirty && !moved && !heatChanged) return;
       cutAway();
       placePeople(simulation, ahead);
       renderer.render(scene, camera);
@@ -441,6 +490,9 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
       canvas.removeEventListener('wheel', onWheel);
       setSimulation(null);
       if (room) disposeTree(room.root);
+      heatMesh?.geometry.dispose();
+      heatMaterial.dispose();
+      heatTexture.dispose();
       controls.dispose();
       renderer.dispose();
     },

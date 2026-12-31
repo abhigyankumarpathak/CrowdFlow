@@ -2,7 +2,7 @@ import { forNearby } from './venue';
 
 const STANDING_WEIGHT = 0.5; // people in line stand aside, so they slow walkers less
 const FREE_DENSITY = 0.5; // people per square meter below which nobody slows down
-const JAM_DENSITY = 5.4; // where walking all but stops
+export const JAM_DENSITY = 5.4; // where walking all but stops
 const SLOWEST = 0.15; // share of normal speed that people can always manage
 
 /**

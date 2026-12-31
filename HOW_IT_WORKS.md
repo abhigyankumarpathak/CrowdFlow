@@ -26,6 +26,7 @@ This describes the site as it is now. [What comes next](#what-comes-next) lists 
 | Simulation | Watch the crowd with play, pause, reset and skip to end. Pick 1×, 5×, 10× or 60×, or type any speed from 0.1× to 1,000×. Drag the progress bar to jump to any moment, forward or back |
 | Follow a person | Click anyone to see their traits, what they're trying to do and their last five decisions |
 | 3D view | Watch the same run in 3D from an orbiting camera, from overhead, or walking through the room at eye level. Staff stand behind each station. Editing stays in the top view |
+| Heat map | Color the floor by how many people stand in each square meter, right now or at the busiest minute so far, in both views. [More below](#heat-map) |
 | Results | See average, middle and long waits, the longest line, people finished per hour, and people not finished |
 | Compare staffing | Find the best way to share the same number of staff |
 | Download results | Download a spreadsheet (CSV) with the plan, every result and the staffing comparison, or print a one- to two-page summary or save it as a PDF |
@@ -239,6 +240,24 @@ Access is checked on the server for every request, not just hidden on the page.
 
 The simulation runs in your browser. The database only stores plans, accounts and staffing comparisons.
 
+## Heat map
+
+Turn on **Heat map** above the venue to color the floor by how crowded it is: people per square meter.
+
+| Color | People per m² |
+|---|---|
+| Green | Under 1 |
+| Yellow | 1 to 2 |
+| Orange | 2 to 3.5 |
+| Red | Over 3.5 |
+
+**These colors are display settings to make busy areas easy to see, not safety limits.** They don't say whether an area is safe.
+
+- **Right now** shows the moment on screen. **Busiest so far** shows the highest one-minute average at each spot, so lines and crowds that last stand out, not a group walking past. Under the legend, CrowdFlow names the busiest spot so far, how crowded it was and when.
+- Crowding is measured every 10 seconds of the event, over about 2 by 2 meters around each square, counting only floor people can stand on.
+- The simulation sometimes puts several people on one spot, for example everyone waiting to try a line again. Real people would spread out, so the heat map moves extra people to the nearest squares with room once a square is packed (5.4 people per m², where Weidmann's walking measurements show walking stops).
+- The heat map only reads the simulation. Turning it on changes no result.
+
 ## Import from a picture
 
 Drawing a venue by hand takes time, so you can start from a picture instead:
@@ -255,7 +274,7 @@ The file is treated as untrusted. CrowdFlow checks it in your browser and again 
 
 ## What it can't do yet
 
-- People slow down in crowds, but the site doesn't show how crowded each area gets yet. With Lifelike visitors off, they can walk through another station's line; with it on, they go around other lines when there's another way.
+- With Lifelike visitors off, they can walk through another station's line; with it on, they go around other lines when there's another way.
 - A plan has up to 12 places. With Lifelike visitors off and no visitor paths, people visit the places they choose in the order listed.
 - People pick between places that do the same job only when a visitor path lists them as one stop.
 - Group sizes, ages, walking speeds and pauses are our estimates. The behavior numbers for Lifelike visitors can be changed; most are also our estimates.
@@ -267,6 +286,6 @@ The file is treated as untrusted. CrowdFlow checks it in your browser and again 
 
 The goal is for building an event to feel like building your own theme park in a game, with numbers you can plan with:
 
-- A heat map of busy areas, a dashboard with charts and side-by-side comparisons
+- A dashboard with charts and side-by-side comparisons
 - Resizing, rotating, undo and zoom in the editor
 - Layout suggestions, more lifelike animation, and more ways to decorate a venue

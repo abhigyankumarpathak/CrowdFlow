@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawPeople, drawVenue } from '../canvas/draw';
+import { drawHeat, heatValues } from '../canvas/heat';
 import { placeLooks, stationCounters } from '../canvas/looks';
 import { objectName, rubberBand, snapInside } from './objects';
 
@@ -8,7 +9,7 @@ import { objectName, rubberBand, snapInside } from './objects';
  * dragging and keyboard focus. `clock.current.ahead` is the playback time
  * since the last simulation step.
  */
-export function FloorPlan({ editable, settings, venue, simulation, playing, clock, selectedId, onSelect, onMove, onDelete, pickedId = null, onPick }) {
+export function FloorPlan({ editable, settings, venue, simulation, playing, clock, selectedId, onSelect, onMove, onDelete, pickedId = null, onPick, heatMode = null }) {
   const canvasRef = useRef(null);
   const boxRef = useRef(null);
   const grab = useRef(null);
@@ -41,6 +42,8 @@ export function FloorPlan({ editable, settings, venue, simulation, playing, cloc
     let frame;
     const paint = () => {
       drawVenue(ctx, shown, names, scale, looks);
+      const heat = heatValues(simulation, heatMode);
+      if (heat) drawHeat(ctx, simulation.heat, heat, scale);
       if (simulation) drawPeople(ctx, simulation, scale, clock.current.ahead, counters, pickedId);
     };
     const loop = () => {

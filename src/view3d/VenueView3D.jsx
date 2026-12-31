@@ -29,11 +29,21 @@ function hasWebGL() {
  * watching and presenting. It never steps the simulation: the editor's
  * playback loop does that, and this only draws what it finds.
  */
-export default function VenueView3D({ settings, venue, simulation, playing, clock, onUnavailable, pickedId = null, onPick }) {
+export default function VenueView3D({
+  settings,
+  venue,
+  simulation,
+  playing,
+  clock,
+  onUnavailable,
+  pickedId = null,
+  onPick,
+  heatMode = null,
+}) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const sceneRef = useRef(null);
-  const live = useRef({ simulation, playing });
+  const live = useRef({ simulation, playing, heatMode });
   const [supported] = useState(hasWebGL);
   const [camera, setCamera] = useState('orbit');
   const names = useMemo(
@@ -45,7 +55,7 @@ export default function VenueView3D({ settings, venue, simulation, playing, cloc
   const looks = useMemo(() => placeLooks(venue, settings.stations), [venue, settings.stations]);
 
   useEffect(() => {
-    live.current = { simulation, playing };
+    live.current = { simulation, playing, heatMode };
   });
 
   // One renderer for as long as the view is open.
@@ -65,8 +75,8 @@ export default function VenueView3D({ settings, venue, simulation, playing, cloc
     observer.observe(boxRef.current);
     let frame;
     const loop = () => {
-      const { simulation: running, playing: moving } = live.current;
-      scene.render(running, clock.current.ahead, moving);
+      const { simulation: running, playing: moving, heatMode: heatShown } = live.current;
+      scene.render(running, clock.current.ahead, moving, heatShown);
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
