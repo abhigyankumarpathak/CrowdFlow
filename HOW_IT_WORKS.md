@@ -170,7 +170,7 @@ Some results surprise people the first time. They come from the example scenario
 
 **About booths**
 
-- **Most people skip most booths.** At the career fair, only 27 to 28% of visitors stop at more than half of the booths. Museum studies find about 30%.
+- **Most people skip most booths.** At the career fair, only about 26% of visitors stop at more than half of the booths. Museum studies find about 30%.
 - **A crowd draws a crowd, until it's too packed.** A few people at a booth make passers-by more likely to look and stop. Past a limit, people avoid it.
 - **Booths right inside the entrance get ignored.** People are still finding their way in the first few meters, so booths within 4 meters of an entrance aren't noticed. This comes from studies of shops, and we haven't checked it for events.
 - **Interest fades.** Each stop makes the next a little less likely, and the chance halves every 90 minutes.

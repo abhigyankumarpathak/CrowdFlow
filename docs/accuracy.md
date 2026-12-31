@@ -2,7 +2,7 @@
 
 CrowdFlow compares plans under stated assumptions. It does not predict exactly what will happen at a real event, and it does not certify that a venue is safe. This page lists what the simulation is checked against, what we measured, and which numbers are only our estimates.
 
-All results below come from the automated tests (`npm test`) or from running the three ready-made scenarios with seeds 1 to 5. Model version 5, 2026-12-31. Version 6 changed only how Lifelike visitors find routes, which makes them faster to simulate; the figures were not rerun.
+All results below come from the automated tests (`npm test`) or from running the three ready-made scenarios with seeds 1 to 5. Model version 6, 2026-12-31. The sensitivity runs in section 5 were made with version 5; version 6 changed only how Lifelike visitors find routes, and the scenario figures moved by less than 1% when rerun.
 
 ## 1. The engine's arithmetic
 
@@ -19,7 +19,27 @@ Tested in `src/sim/simulation.test.js`. The test passes.
 
 **Fair comparisons.** Each group's traits come only from the seed and the group's number, never from staffing. A test checks that two staffing plans with the same seed meet exactly the same people with the same traits.
 
-## 2. Lifelike visitors compared with research
+**Playback never changes results.** Jumping along the progress bar runs the engine in chunks without placing bodies. A test checks that this gives exactly the same positions and results as stepping one at a time (`src/sim/playback.test.js`).
+
+## 2. Capacity by hand for each scenario
+
+A staffed place can serve at most **staff × 3,600 ÷ seconds per person** people an hour. Multiplying by the hours it is open gives the most it can serve in the whole event. If more people need it than that, some cannot finish, however the crowd behaves. These are worked by hand and compared with the simulation with Lifelike visitors off (seeds 1 to 3), so behavior doesn't blur the arithmetic.
+
+| Scenario | Place | Capacity per hour | Hours open | Most it can serve | People who need it | What the simulation shows |
+|---|---|---|---|---|---|---|
+| Food distribution | Check-in, 3 staff × 60 s | 180 | 2 (opens at minute 5 of 125) | 360 | 400 | At least 40 can't finish. The simulation leaves 49 not finished: the 40, plus 9 checked in but still at pickup or walking out at the end. |
+| Food distribution | Pickup, 3 staff × 30 s | 360 | 2 | 720 | About 350 (90%) | Check-in lets through at most 180 an hour, so pickup runs under half full. Average pickup wait: under 10 seconds. |
+| Food distribution | Check-in with 4 staff, pickup with 2 | 240 and 240 | 2 | 480 and 480 | 400 and about 360 | Both can keep up, which is why moving one volunteer helps. Pickup then runs near capacity at the busiest times, so its line grows (8 to 23 people in the comparison). |
+| Career fair | Registration, 2 staff × 30 s | 240 | 3 | 720 | 600, in three waves | Enough over the day, but each wave arrives faster than 240 an hour. Lines build in waves; 30 people are still in line or walking at the end. |
+| Career fair | Information desk, 1 staff × 45 s | 80 | 3 | 240 | About 45 | Far under capacity. Short waits. |
+| Festival | Bag check, 3 staff × 20 s | 540 | 4 | 2,160 | 1,500, steady over 3.6 hours (about 420 an hour) | 77% busy. Short lines. |
+| Festival | Food trucks, 3 staff × 60 s | 180 | 4 | 720 | About 620 | 86% busy, with random arrivals on top. Long lines, which is why the festival's long wait is 71 minutes with Lifelike visitors off. |
+| Festival | Food stand, 3 staff × 60 s | 180 | 4 | 720 | About 400 | 56% busy. Moderate lines. |
+| Festival | Merchandise, 1 staff × 60 s | 60 | 4 | 240 | About 190 | 80% busy. Lines at busy times. |
+
+The simulation never serves more than a place's capacity, and it leaves at least as many people unfinished as the arithmetic says it must. Self-service places work the same way, with spots in place of staff: the festival's west restrooms have 6 spots × 3,600 ÷ 150 s = 144 visits an hour.
+
+## 3. Lifelike visitors compared with research
 
 "Target" is what the source reports. "CrowdFlow" is our result. Where a source was read only in a summary, it is marked **unverified** and the value is treated as our estimate.
 
@@ -32,8 +52,8 @@ Tested in `src/sim/simulation.test.js`. The test passes.
 | Leaving a line is likeliest partway through | Janakiraman, Meyer and Hoch (2011) | Low at first, highest in the middle, low near the front | The hazard peaks in the middle (tested). Food scenario: leaving per minute of waiting peaks between 2 and 20 minutes. | Shape matches. The size is our estimate. |
 | More people behind you, less leaving | Zhou and Soman (2003) | Fewer people leave when many stand behind them | Leaving falls as people behind rise (tested) | Direction matches. The size is our estimate. |
 | Being last makes leaving and switching likelier | Buell (2021), via Harvard Business School summary | About twice as likely. Press coverage reports up to four times; **unverified**. | Twice as likely (`lastPlace` 2) | Matches the summary. The paper was not read. |
-| Switchers lose time | Buell (2021) | About 57 seconds longer on average | Festival: about 6 switches per run. Switchers waited 1.5 to 11 minutes from first joining a line; others waited 1.2 to 1.7. | Too few switches to compare fairly. Switchers had been in unusually long lines. |
-| Share of visitors who stop at more than half the booths | Serrell (1998); pooled reanalysis by Asensio et al. | About 30% ("diligent visitors") | Career fair: 27–28%. Festival: 10%. | Career fair is close. At the festival, many visitors come for food and the stage, not booths. The target comes from museums. |
+| Switchers lose time | Buell (2021) | About 57 seconds longer on average | Festival: about 10 switches per run. Switchers waited 2.9 to 7.8 minutes from first joining a line; others waited 1.1 to 1.4. | Too few switches to compare fairly. Switchers had been in unusually long lines. |
+| Share of visitors who stop at more than half the booths | Serrell (1998); pooled reanalysis by Asensio et al. | About 30% ("diligent visitors") | Career fair: 26%. Festival: 11%. | Career fair is close. At the festival, many visitors come for food and the stage, not booths. The target comes from museums. |
 | Interest falls with each stop and over time | Bitgood, museum fatigue | Fewer and shorter stops later in a visit | Stop chance falls with each stop and halves every 90 minutes (our estimate) | Direction matches. The size is our estimate. |
 | Crowds draw crowds | Milgram, Bickman and Berkowitz (1969) | 1 person looking up: 42% of passers-by look. 15 people: 86% look. | Look chance 1 − 0.64·e^(−0.1·crowd): 42% at 1, 86% at 15 | Fitted to the two published points. Past `crowdLimit` people avoid the booth (our estimate). |
 | Restroom visit length | Rawls (1988), Virginia Tech | Women 153–181 s, men 84–113 s on average | Women 165 s, men 98 s on average, varied per person | Within the measured ranges. |
@@ -42,27 +62,27 @@ Tested in `src/sim/simulation.test.js`. The test passes.
 | The area just inside an entrance | Underhill, Why We Buy, **unverified** | People ignore a 3–5 m "decompression zone" in stores | Booths within 4 m of an entrance are not noticed | Taken from summaries. Not checked for events. |
 | Talks: arriving, leaving early, burst at the end | Brief, our estimate | People gather just before, some leave early, most leave at the end | Festival main stage: 28 people 10 min before, 114 at the start, latecomers until minute 120, 252 → 238 in the last 15 minutes, 0 at the end | Matches the expected shape. No measured target. |
 
-## 3. The three scenarios, Lifelike visitors on and off
+## 4. The three scenarios, Lifelike visitors on and off
 
 Averages over seeds 1 to 5. "Left early" means a person had a reason to leave. "Still there" means inside when the event ended. Both count as not finished.
 
 | Scenario | Lifelike visitors | Finished | Left early | Still there | Median wait | 95th-percentile wait |
 |---|---|---|---|---|---|---|
 | Food distribution (400) | Off | 351 | 0 | 49 | 43.6 min | 58.2 min |
-| Food distribution (400) | On | 293 | 88 | 20 | 22.8 min | 68.1 min |
+| Food distribution (400) | On | 293 | 88 | 19 | 22.8 min | 67.7 min |
 | Campus career fair (600) | Off | 570 | 0 | 30 | 10.3 min | 23.0 min |
-| Campus career fair (600) | On | 579 | 21 | 0 | 5.9 min | 12.7 min |
+| Campus career fair (600) | On | 577 | 22 | 1 | 5.8 min | 12.3 min |
 | Outdoor festival (1,500) | Off | 1,299 | 23 | 178 | 9.3 min | 71.3 min |
-| Outdoor festival (1,500) | On | 1,443 | 57 | 0 | 3.1 min | 24.3 min |
+| Outdoor festival (1,500) | On | 1,444 | 56 | 0 | 3.1 min | 23.7 min |
 
 What this shows:
 
 - **With Lifelike visitors on, waits are shorter but more people leave.** Real visitors skip long lines, come back later or give up, so the median wait falls. Not finished still counts everyone who left.
-- **At the food distribution, demand is higher than check-in can handle.** Three check-in volunteers serve at most 360 people in two hours, and 400 come. With the setting off, 49 people are still in line at the end. With it on, 88 leave and 20 are still there. Seed 1 gives these reasons for leaving: 55 gave up on something they came for, 15 were worn out, 9 were frustrated after long waits and 4 ran out of time. We have no measured target for how many people leave a food line. Treat this as an estimate.
-- **Booth visits at the career fair** average 2.6 of 6 booths per person and 2.2 minutes per stop, and 57% of stops are real engagements. These come from our estimates and the stay set for each booth.
+- **At the food distribution, demand is higher than check-in can handle.** Three check-in volunteers serve at most 360 people in two hours, and 400 come. With the setting off, 49 people are still in line at the end. With it on, 88 leave and 19 are still there. Seed 1 gives these reasons for leaving: 54 gave up on something they came for, 15 were worn out, 8 were frustrated after long waits and 4 ran out of time. We have no measured target for how many people leave a food line. Treat this as an estimate.
+- **Booth visits at the career fair** average 2.5 of 6 booths per person and 2.2 minutes per stop, and 56% of stops are real engagements. These come from our estimates and the stay set for each booth.
 - **The festival** has many optional stops, and visitors skip about 1,200 of them per run. A skipped optional stop does not stop a person from finishing.
 
-## 4. Which settings move the results most
+## 5. Which settings move the results most
 
 Staffing and service times set capacity and matter most, as the benchmark shows. Among the behavior numbers, we changed each one to half and one and a half times its default, one at a time. We used the food distribution and career fair scenarios with Lifelike visitors and needs on, averaged over seeds 1 and 2. The largest effects were:
 
@@ -85,7 +105,7 @@ What this means:
 - **Patience mainly changes how long people wait, not how many finish.** More patient visitors stay in line longer, so the median wait doubles while the share not finished barely moves.
 - With needs off, which is the default, the restroom and energy numbers have no effect.
 
-## 5. What we could not verify
+## 6. What we could not verify
 
 - Hornik (1984), the 36% overestimate: read only in summaries.
 - Buell (2021), four times more quitting and twice as much switching: press coverage only. The HBS summary reports about twice as likely, which we use.
