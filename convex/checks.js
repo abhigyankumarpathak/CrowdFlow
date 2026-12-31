@@ -27,16 +27,45 @@ export function cleanName(name) {
 export function checkSettings(s) {
   inRange(s.attendance, 1, 5000, 'Attendance');
   inRange(s.durationMinutes, 15, 720, 'Duration');
-  inRange(s.totalStaff, 1, 30, 'Staff');
+  inRange(s.totalStaff, 0, 30, 'Staff');
   if (s.patienceMinutes !== undefined) inRange(s.patienceMinutes, 1, 240, 'Patience');
-  inRange(s.stations.length, 1, 3, 'Number of stations');
+  inRange(s.stations.length, 1, 12, 'Number of places');
   inRange(s.customArrivals.length, 0, 48, 'Number of arrival intervals');
   for (const count of s.customArrivals) inRange(count, 0, 5000, 'Arrivals');
+  const ids = new Set();
   for (const station of s.stations) {
-    inRange(station.name.length, 1, 40, 'Station name length');
-    inRange(station.staff, 1, 30, 'Station staff');
-    inRange(station.serviceSeconds, 5, 1800, 'Service time');
+    const kind = station.kind ?? 'staffed';
+    inRange(station.name.length, 1, 40, 'Place name length');
+    if (station.id.length > 64 || ids.has(station.id)) throw new ConvexError('Each place needs its own id.');
+    ids.add(station.id);
+    if (kind === 'staffed') inRange(station.staff, 1, 30, 'Staff at a place');
+    else {
+      if (station.staff !== 0) throw new ConvexError('Only places served by staff can have staff.');
+      inRange(station.spots ?? 0, 1, 2000, 'Spots');
+    }
+    inRange(station.serviceSeconds, 5, kind === 'stay' ? 10800 : 1800, 'Service time');
     inRange(station.visitPercent ?? 100, 1, 100, 'Share of visitors');
+    if (station.category !== undefined && !/^[a-z]{1,20}$/.test(station.category)) {
+      throw new ConvexError('Unknown kind of place.');
+    }
+    if (kind === 'scheduled') {
+      // Times that do not fit the event are shown as problems in the app, so a plan can still be saved while editing.
+      inRange(station.startMinute ?? -1, 0, 720, 'Start time');
+      inRange(station.endMinute ?? -1, 0, 720, 'End time');
+    }
+  }
+  if (s.visitorGroups) {
+    inRange(s.visitorGroups.length, 1, 8, 'Number of visitor groups');
+    for (const group of s.visitorGroups) {
+      inRange(group.name.length, 1, 40, 'Visitor group name length');
+      inRange(group.share, 0, 100, 'Visitor group share');
+      inRange(group.stops.length, 0, 20, 'Number of stops');
+      for (const stop of group.stops) {
+        inRange(stop.percent, 1, 100, 'Share who make a stop');
+        inRange(stop.places.length, 1, 12, 'Places in a stop');
+        for (const id of stop.places) if (!ids.has(id)) throw new ConvexError('A stop names a place that is not in the plan.');
+      }
+    }
   }
 }
 

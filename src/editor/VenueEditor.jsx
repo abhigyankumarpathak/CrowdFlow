@@ -4,6 +4,7 @@ import { ViewSwitch } from '../components/ViewSwitch';
 import { MAX_STATIONS, settingsProblems } from '../sim/settings';
 import { TIME_STEP, createSimulation } from '../sim/simulation';
 import { FloorPlan } from './FloorPlan';
+import { AddPlaceMenu } from './AddPlaceMenu';
 import { PALETTE, addObject, objectName, removeObject } from './objects';
 
 const SPEEDS = [1, 2, 5, 10, 60];
@@ -18,7 +19,7 @@ const clockText = (seconds) => {
 const readOut = (simulation) => ({
   simulation,
   time: simulation.time,
-  lines: simulation.stations.map((s) => s.line.length),
+  lines: simulation.stations.map((s) => (s.kind === 'scheduled' ? s.inside : s.line.length)),
   finished: simulation.people.filter((p) => p.finishedAt !== null).length,
   gaveUp: simulation.people.filter((p) => p.group.gaveUp).length,
 });
@@ -139,20 +140,14 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
       </div>
 
       {building && (
-      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Add to the venue">
-        {PALETTE.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            className="btn"
-            aria-label={`Add ${item.label}`}
-            disabled={item.type === 'station' && settings.stations.length >= MAX_STATIONS}
-            onClick={() => add(item)}
-          >
-            <span aria-hidden="true">+</span> {item.label}
-          </button>
-        ))}
-      </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Add to the venue">
+          <AddPlaceMenu disabled={settings.stations.length >= MAX_STATIONS} onAdd={add} />
+          {PALETTE.map((item) => (
+            <button key={item.key} type="button" className="btn" aria-label={`Add ${item.label}`} onClick={() => add(item)}>
+              <span aria-hidden="true">+</span> {item.label}
+            </button>
+          ))}
+        </div>
       )}
 
       {noWebGL && view === '2d' && (
@@ -258,7 +253,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
         <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
           <Reading label="Event time" value={clockText(now?.time ?? 0)} />
           {settings.stations.map((s, i) => (
-            <Reading key={s.id} label={`In line at ${s.name}`} value={now?.lines[i] ?? 0} />
+            <Reading key={s.id} label={s.kind === 'scheduled' ? `At ${s.name}` : `In line at ${s.name}`} value={now?.lines[i] ?? 0} />
           ))}
           <Reading label="Finished" value={`${now?.finished ?? 0} of ${settings.attendance}`} />
           {settings.patienceMinutes && <Reading label="Gave up" value={now?.gaveUp ?? 0} />}

@@ -6,7 +6,7 @@ export function explain({ current, best, rows, improved, splitsTested }, station
   if (splitsTested === 1) {
     return {
       headline: 'There is only one way to share these staff.',
-      detail: 'Every station needs at least one person. Add staff or remove a station to compare plans.',
+      detail: 'Every place served by staff needs at least one person. Add staff or remove a staffed place to compare plans.',
     };
   }
   if (!improved) {

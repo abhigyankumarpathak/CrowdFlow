@@ -1,3 +1,5 @@
+import { placeColor } from '../sim/places';
+
 /**
  * How the venue and the people look, shared by the top view and the 3D view
  * so both read as the same place. Drawing only: nothing here changes results.
@@ -51,6 +53,31 @@ export function lookOf(id, { older = false, staff = false } = {}) {
   };
 }
 
+/** How each kind of place is built, in both views. Everything else is a counter. */
+const PLACE_STYLE = { booth: 'booth', stage: 'stage', seating: 'area', activity: 'area', restroom: 'room' };
+
+/** The color and shape of every place on the plan, by object id. */
+export function placeLooks(venue, stations) {
+  const looks = new Map();
+  for (const o of venue.objects) {
+    if (o.type !== 'station') continue;
+    const station = stations.find((s) => s.id === o.stationId);
+    looks.set(o.id, {
+      color: placeColor(station),
+      style: PLACE_STYLE[station?.category] ?? 'counter',
+      category: station?.category ?? null,
+    });
+  }
+  return looks;
+}
+
+/** A color mixed with white: 0 keeps it, 1 is white. */
+export function tint(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c) => Math.round(c + (255 - c) * amount);
+  return `rgb(${mix(n >> 16)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
+}
+
 /** The station counter for each of the plan's stations, in the simulation's order. */
 export function stationCounters(venue, stations) {
   return stations.map((s) => venue.objects.find((o) => o.type === 'station' && o.stationId === s.id));
@@ -63,7 +90,7 @@ export function staffSpots(simulation, counters) {
   const spots = [];
   simulation.stations.forEach((station, i) => {
     const object = counters[i];
-    if (!object || !station.network) return;
+    if (!object || !station.network || (station.kind && station.kind !== 'staffed')) return;
     const { out, sideLength } = station.network;
     const along = [Math.abs(out[1]), Math.abs(out[0])];
     const depth = out[0] ? object.w : object.h;

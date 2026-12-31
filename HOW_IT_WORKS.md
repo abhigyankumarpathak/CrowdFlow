@@ -9,7 +9,7 @@ This describes the current prototype. [What comes next](#what-comes-next) lists 
 ## The short version
 
 1. You enter how many people are coming, when they arrive, how many staff you have and how long each person takes to serve.
-2. You place entrances, exits, walls, tables, booths and stations on a floor plan.
+2. You place entrances, exits, walls, tables, displays and the places people visit on a floor plan.
 3. CrowdFlow creates a virtual person for every expected attendee and works out each one's trip through the venue.
 4. It measures the waits and lines.
 5. It repeats the event with your staff shared in different ways, then tells you which way works best.
@@ -50,7 +50,20 @@ Some people come alone and others come together. About half of the arrivals are 
 
 A group stays together. Its members walk side by side at the pace of the slowest person, stand together in line, and wait until everyone has been served before moving on.
 
-### 2. Which stations each person visits
+### 2. Places and which ones each person visits
+
+A place is one of four kinds:
+
+- **Served by staff**, such as check-in or food: a line, staff and a service time. Only these use the staff total.
+- **Self-service**, such as restrooms or a water station: a line and a number of spots, with no staff.
+- **Stay a while**, such as an exhibitor booth or seating: room for a number of people who stay for a time.
+- **Scheduled**, such as a talk on a stage: open between two times, with no line. People who arrive early wait there for it to start, and everyone leaves together when it ends. People who arrive after it ends move on without it.
+
+You add places from the catalog on the floor plan. Their starting numbers are estimates to change, not measurements.
+
+**Visitor paths** are optional. Each visitor group has a share of attendance and its own list of stops. A stop can list several places that do the same job, such as two food stands; people pick the one where the line plus the walk looks quickest. A stop that fewer than 100% of the group make is optional.
+
+Without visitor paths, it works as follows.
 
 For each station, you set the share of visitors who stop there. At 90%, each group has a 90% chance of going, decided at random, so some skip it. At 100%, everyone goes.
 
@@ -165,8 +178,8 @@ The simulation runs in your browser. The database only stores plans, accounts an
 ## What it can't do yet
 
 - People slow down in crowds, but the site doesn't show how crowded each area gets. They can also walk through another station's line.
-- There are up to three stations, and people visit the ones they choose in a set order.
-- People don't pick a station because its line is shorter.
+- A plan has up to 12 places. Without visitor paths, people visit the ones they choose in the order listed.
+- People pick between places that do the same job only when a visitor path lists them as one stop.
 - Group sizes, ages, walking speeds, pauses and the chance of skipping a long line are our estimates. You can't change them yet.
 - The results haven't been compared with real events.
 

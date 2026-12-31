@@ -1,6 +1,6 @@
 import { arrivals } from './arrivals';
 import { normal, variation } from './rng';
-import { chooseStations } from './settings';
+import { choosePath } from './settings';
 import { ROUTE_VARIANTS } from './venue';
 
 /**
@@ -34,12 +34,17 @@ export function createGroups(settings, random, { network, fixedService }) {
   let nextId = 0;
   const each = (make) => settings.stations.map(make);
   return arrivals(settings, random).map(({ time, size }, id) => {
+    // The order of these draws is fixed, so plans from the prototype get the same crowd.
+    const door = network ? network.entrances[Math.floor(random() * network.entrances.length)] : 0;
+    const variant = Math.floor(random() * ROUTE_VARIANTS);
+    const path = choosePath(settings, random);
     const group = {
       id,
       arrival: time,
-      door: network ? network.entrances[Math.floor(random() * network.entrances.length)] : 0,
-      variant: Math.floor(random() * ROUTE_VARIANTS),
-      visits: chooseStations(settings.stations, random), // stations they chose, in order
+      door,
+      variant,
+      visitorGroup: path.visitorGroup,
+      visits: path.stops, // stops they plan to make, in order; each lists places that do the same job
       pauses: each(() =>
         random() < HUMAN.pauseChance
           ? { at: 0.2 + 0.6 * random(), seconds: HUMAN.pauseSeconds * variation(random) }
@@ -61,7 +66,7 @@ export function createGroups(settings, random, { network, fixedService }) {
       unserved: 0, // members still to be served at this station
       gaveUp: false,
     };
-    group.stop = group.visits[0]; // the station they are at or heading to
+    group.stop = group.visits[0]?.options[0] ?? 0; // the place they are at or heading to
     group.members = Array.from({ length: size }, (_, place) => {
       const kind =
         place > 0 && random() < HUMAN.childChance ? 'child' : random() < HUMAN.olderChance ? 'older' : 'adult';
@@ -78,7 +83,10 @@ export function createGroups(settings, random, { network, fixedService }) {
         linePosition: 0,
         shuffling: false,
         server: 0,
-        waited: 0,
+        waited: 0, // seconds in lines before service started
+        inService: 0, // seconds being served by staff
+        atPlaces: 0, // seconds at places without staff: using them, staying or waiting for a session
+        leftAt: null,
         finishedAt: null,
       };
     });

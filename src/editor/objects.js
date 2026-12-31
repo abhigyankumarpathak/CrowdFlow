@@ -1,18 +1,22 @@
+import { CATALOG_ITEMS, isStaffed, newPlace } from '../sim/places';
 import { MAX_STATIONS } from '../sim/settings';
 import { CELL } from '../sim/venue';
 
-/** Everything that can be placed, with its real size in meters. */
+/** The layout pieces nobody visits, with their real size in meters. Places come from the catalog. */
 export const PALETTE = [
   { key: 'entrance', type: 'entrance', label: 'Entrance', w: 2, h: 1.5 },
   { key: 'exit', type: 'exit', label: 'Exit', w: 2, h: 1.5 },
   { key: 'wall-h', type: 'wall', label: 'Wall (across)', w: 4, h: 0.5 },
   { key: 'wall-v', type: 'wall', label: 'Wall (down)', w: 0.5, h: 4 },
   { key: 'table', type: 'table', label: 'Table', w: 2, h: 1 },
-  { key: 'booth', type: 'booth', label: 'Booth', w: 2, h: 2 },
-  { key: 'station', type: 'station', label: 'Registration station', w: 3, h: 1 },
+  { key: 'booth', type: 'booth', label: 'Display', w: 2, h: 2 },
 ];
 
-const NAMES = { entrance: 'Entrance', exit: 'Exit', wall: 'Wall', table: 'Table', booth: 'Booth' };
+/** Catalog places, ready to add like any other piece. */
+export const PLACE_ITEMS = CATALOG_ITEMS.map((item) => ({ ...item, key: `place-${item.category}`, type: 'station' }));
+
+// Older plans called a display a booth; it is still a layout piece nobody visits.
+const NAMES = { entrance: 'Entrance', exit: 'Exit', wall: 'Wall', table: 'Table', booth: 'Display' };
 
 export function objectName(object, venue, stations) {
   if (object.type === 'station') return stations.find((s) => s.id === object.stationId)?.name ?? 'Station';
@@ -39,27 +43,66 @@ export function addObject({ settings, venue }, item) {
   if (item.type !== 'station') return { id, settings, venue: { ...venue, objects: [...venue.objects, object] } };
   if (settings.stations.length >= MAX_STATIONS) return null;
 
-  // Staff the new station from the busiest team, so the total stays the same.
-  const donor = settings.stations.reduce((a, b) => (b.staff > a.staff ? b : a));
-  const canGive = donor.staff > 1;
-  const stations = settings.stations.map((s) => (s === donor && canGive ? { ...s, staff: s.staff - 1 } : s));
-  stations.push({ id, name: `Station ${stations.length + 1}`, staff: 1, serviceSeconds: 30, visitPercent: 70 });
+  const place = newPlace(item, id, placeName(item, settings.stations));
+  let { totalStaff } = settings;
+  let stations = settings.stations;
+  if (isStaffed(place)) {
+    // Staff the new place from the busiest team, so the total stays the same.
+    place.staff = 1;
+    const staffed = stations.filter(isStaffed);
+    const donor = staffed.length ? staffed.reduce((a, b) => (b.staff > a.staff ? b : a)) : null;
+    if (donor && donor.staff > 1) stations = stations.map((s) => (s === donor ? { ...s, staff: s.staff - 1 } : s));
+    else totalStaff += 1;
+  }
+  stations = [...stations, place];
+  const changes = { stations, totalStaff };
+  if (settings.visitorGroups) {
+    // Everyone may stop at a new place, as often as the catalog suggests. Change it per group.
+    changes.visitorGroups = settings.visitorGroups.map((g) => ({
+      ...g,
+      stops: [...g.stops, { places: [id], percent: place.visitPercent ?? 100 }],
+    }));
+  }
   return {
     id,
-    settings: { ...settings, stations, totalStaff: settings.totalStaff + (canGive ? 0 : 1) },
+    settings: { ...settings, ...changes },
     venue: { ...venue, objects: [...venue.objects, { ...object, stationId: id }] },
   };
 }
 
-/** Remove an object. Staff from a removed station join the first one left. */
+/** A name not already used, such as "Restrooms 2". */
+function placeName(item, stations) {
+  const base = item.label ?? 'Station';
+  const used = new Set(stations.map((s) => s.name));
+  if (!used.has(base)) return base;
+  let n = 2;
+  while (used.has(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
+}
+
+/** Remove an object. Staff from a removed place join the first staffed place left, or leave the total. */
 export function removeObject({ settings, venue }, object) {
   const next = { settings, venue: { ...venue, objects: venue.objects.filter((o) => o.id !== object.id) } };
   if (object.type !== 'station') return next;
   const removed = settings.stations.find((s) => s.id === object.stationId);
-  const stations = settings.stations.filter((s) => s !== removed);
+  let stations = settings.stations.filter((s) => s !== removed);
   if (!removed || !stations.length) return next;
-  stations[0] = { ...stations[0], staff: Math.min(30, stations[0].staff + removed.staff) };
-  return { ...next, settings: { ...settings, stations } };
+  let { totalStaff } = settings;
+  if (isStaffed(removed)) {
+    const first = stations.findIndex(isStaffed);
+    if (first >= 0) stations = stations.map((s, i) => (i === first ? { ...s, staff: Math.min(30, s.staff + removed.staff) } : s));
+    else totalStaff -= removed.staff;
+  }
+  const changes = { stations, totalStaff };
+  if (settings.visitorGroups) {
+    changes.visitorGroups = settings.visitorGroups.map((g) => ({
+      ...g,
+      stops: g.stops
+        .map((stop) => ({ ...stop, places: stop.places.filter((pid) => pid !== removed.id) }))
+        .filter((stop) => stop.places.length),
+    }));
+  }
+  return { ...next, settings: { ...settings, ...changes } };
 }
 
 function freeSpot(venue, { w, h }) {

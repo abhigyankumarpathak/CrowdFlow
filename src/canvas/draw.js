@@ -1,6 +1,6 @@
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
-import { ROOM, ROOM_WALL, lookOf, staffSpots, wallStretches } from './looks';
+import { ROOM, ROOM_WALL, lookOf, staffSpots, tint, wallStretches } from './looks';
 
 /** Colors of each kind of object, shared with the 3D view. */
 export const OBJECT_STYLE = {
@@ -77,8 +77,9 @@ function nameTag(ctx, text, x, y, color, scale) {
   ctx.fillText(text, x, y + 0.5);
 }
 
-function drawObject(ctx, object, name, scale) {
+function drawObject(ctx, object, name, scale, look) {
   const style = OBJECT_STYLE[object.type];
+  if (object.type === 'station' && look && look.style !== 'counter') return drawPlace(ctx, object, name, scale, look);
   const [x, y, w, h] = [object.x, object.y, object.w, object.h].map((v) => v * scale);
   const m = (meters) => Math.max(1.5, meters * scale);
 
@@ -102,7 +103,7 @@ function drawObject(ctx, object, name, scale) {
   } else if (object.type === 'station') {
     // The counter with its printed sign, as it looks on the front of the 3D counter.
     raised(ctx, scale, () => {
-      ctx.fillStyle = style.fill;
+      ctx.fillStyle = look?.color ?? style.fill;
       roundRect(ctx, x, y, w, h, m(0.05));
       ctx.fill();
     });
@@ -149,15 +150,72 @@ function drawObject(ctx, object, name, scale) {
   }
 }
 
+/** Places that are not counters: a stand, a stage, an area people use from inside, or a small building. */
+function drawPlace(ctx, object, name, scale, { color, style, category }) {
+  const [x, y, w, h] = [object.x, object.y, object.w, object.h].map((v) => v * scale);
+  const m = (meters) => Math.max(1.5, meters * scale);
+  if (style === 'booth') {
+    ctx.fillStyle = tint(color, 0.85);
+    ctx.fillRect(x, y, w, h);
+    const front = Math.min(0.6, object.h / 2) * scale;
+    raised(ctx, scale, () => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, m(0.1));
+      ctx.fillStyle = tint(color, 0.93);
+      ctx.fillRect(x, y + h - front, w, front);
+    });
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + h - front + 0.5, w - 1, front - 1);
+    nameTag(ctx, name, x + w / 2, y + h / 2 - front / 4, color, scale);
+  } else if (style === 'stage') {
+    raised(ctx, scale * 1.4, () => {
+      ctx.fillStyle = color;
+      roundRect(ctx, x, y, w, h, m(0.08));
+      ctx.fill();
+    });
+    ctx.fillStyle = tint(color, 0.25);
+    ctx.fillRect(x + m(0.25), y + m(0.25), w - m(0.5), h - m(0.5));
+    nameTag(ctx, name, x + w / 2, y + h / 2, color, scale);
+  } else if (style === 'room') {
+    raised(ctx, scale, () => {
+      ctx.fillStyle = tint(color, 0.7);
+      ctx.fillRect(x, y, w, h);
+    });
+    ctx.strokeStyle = color;
+    ctx.lineWidth = m(0.15);
+    ctx.strokeRect(x + ctx.lineWidth / 2, y + ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+    nameTag(ctx, name, x + w / 2, y + h / 2, color, scale);
+  } else {
+    // An area people use from inside, such as seating.
+    ctx.fillStyle = tint(color, 0.82);
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1, scale * 0.05);
+    ctx.setLineDash([m(0.3), m(0.2)]);
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.setLineDash([]);
+    if (category === 'seating') {
+      ctx.fillStyle = tint(color, 0.45);
+      for (let cy = object.y + 0.45; cy < object.y + object.h - 0.3; cy += 0.6) {
+        for (let cx = object.x + 0.45; cx < object.x + object.w - 0.3; cx += 0.6) {
+          ctx.fillRect((cx - 0.17) * scale, (cy - 0.17) * scale, 0.34 * scale, 0.34 * scale);
+        }
+      }
+    }
+    nameTag(ctx, name, x + w / 2, y + h / 2, color, scale);
+  }
+}
+
 let cache = null;
 
 /**
  * Draw the venue. All positions are in meters; `scale` is pixels per meter.
  * The picture is kept and reused until the venue, its names or the size change.
  */
-export function drawVenue(ctx, venue, names, scale) {
+export function drawVenue(ctx, venue, names, scale, looks = new Map()) {
   const { canvas } = ctx;
-  const key = [...names.values()].join('|');
+  const key = [...names.values()].join('|') + [...looks.values()].map((l) => l.color + l.style).join('|');
   if (
     !cache ||
     cache.venue !== venue ||
@@ -171,7 +229,7 @@ export function drawVenue(ctx, venue, names, scale) {
     picture.height = canvas.height;
     const c = picture.getContext('2d');
     c.setTransform(ctx.getTransform());
-    paintVenue(c, venue, names, scale);
+    paintVenue(c, venue, names, scale, looks);
     cache = { venue, key, scale, canvas: picture };
   }
   ctx.save();
@@ -180,7 +238,7 @@ export function drawVenue(ctx, venue, names, scale) {
   ctx.restore();
 }
 
-function paintVenue(ctx, venue, names, scale) {
+function paintVenue(ctx, venue, names, scale, looks) {
   const width = venue.width * scale;
   const height = venue.height * scale;
   ctx.fillStyle = floorPattern(ctx);
@@ -227,7 +285,7 @@ function paintVenue(ctx, venue, names, scale) {
   const order = { entrance: 0, exit: 0, booth: 1, table: 2, wall: 3, station: 4 };
   const objects = [...venue.objects].sort((a, b) => order[a.type] - order[b.type]);
   for (const object of objects) {
-    if (OBJECT_STYLE[object.type]) drawObject(ctx, object, names.get(object.id) ?? '', scale);
+    if (OBJECT_STYLE[object.type]) drawObject(ctx, object, names.get(object.id) ?? '', scale, looks.get(object.id));
   }
 }
 

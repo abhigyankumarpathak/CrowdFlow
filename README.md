@@ -9,7 +9,7 @@ For a plain-language explanation of what the site does and how, read [How CrowdF
 ## What it does
 
 - **Event setup:** attendance, length, arrival pattern, staff, service times and how many visitors use each station
-- **Venue editor:** add, drag and delete entrances, exits, walls, tables, booths and stations
+- **Venue editor:** add, drag and delete entrances, exits, walls, tables and displays, plus places from a catalog: staffed stations, self-service places such as restrooms, places to stay such as booths and seating, and scheduled talks
 - **Simulation:** people arrive alone or in groups, choose stations, walk around obstacles at their own pace, wait in line, get served and leave
 - **3D view:** watch the same simulation in 3D, from an orbiting camera, from overhead or walking through the room. The top view and the 3D view show one run, so they always match
 - **Results:** waits, longest line, people served per hour and people not finished

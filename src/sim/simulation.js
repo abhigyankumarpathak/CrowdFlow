@@ -1,13 +1,24 @@
 import { createBodies } from './bodies';
 import { createGroups } from './people';
 import { createRandom } from './rng';
+import { kindOf, serversOf } from './places';
 import { summarize } from './results';
 import { advance, createCrowd, crowdCell, crowdSpeed, startWalk } from './walking';
 
 /** Fixed time step in seconds. Playback speed never changes it. */
 export const TIME_STEP = 0.5;
 /** Raise this when a change to the model changes results, so saved comparisons are not shown as current. */
-export const MODEL_VERSION = 3;
+export const MODEL_VERSION = 4;
+
+/**
+ * The oldest model whose saved results are still current for this plan.
+ * Version 4 added places without staff and visitor paths; plans that use
+ * neither give exactly the results they gave in version 3.
+ */
+export function oldestCurrentModel(settings) {
+  const newer = settings.visitorGroups?.length || settings.stations.some((s) => kindOf(s) !== 'staffed');
+  return newer ? MODEL_VERSION : 3;
+}
 
 /**
  * Groups arrive, visit the stations they chose in order and leave. A group walks
@@ -24,8 +35,19 @@ export function createSimulation(settings, { seed, network = null, fixedService 
   const groups = createGroups(settings, random, { network, fixedService });
   const people = groups.flatMap((g) => g.members);
   const stations = settings.stations.map((s, i) => ({
+    kind: kindOf(s),
+    category: s.category ?? null,
     line: [],
-    freeAt: new Array(s.staff).fill(0),
+    freeAt: new Array(serversOf(s)).fill(0),
+    // Scheduled places have no line: people gather, the session runs, and everyone leaves when it ends.
+    opensAt: kindOf(s) === 'scheduled' ? s.startMinute * 60 : null,
+    closesAt: kindOf(s) === 'scheduled' ? s.endMinute * 60 : null,
+    inside: 0, // people at a scheduled place now
+    peakInside: 0,
+    attended: 0, // people who went in to a scheduled place
+    missed: 0, // people who reached it after it ended
+    waits: [], // time each person spent in this line, once they left it
+    balked: 0, // groups that saw the line and went elsewhere
     peakLine: 0,
     standing: 0, // line spaces counted as crowded
     seconds: s.serviceSeconds,
@@ -57,8 +79,15 @@ export function createSimulation(settings, { seed, network = null, fixedService 
     walking.push(group);
   }
 
+  function gone(members, at) {
+    for (const p of members) {
+      p.state = 'gone';
+      p.leftAt = at;
+    }
+  }
+
   function leave(group, fromCell, start) {
-    if (!network) return setState(group.members, 'gone');
+    if (!network) return gone(group.members, start);
     setState(group.members, 'leaving');
     const routes = network.exits.map((exit) => network.route(fromCell, exit, group.variant));
     startWalk(
@@ -69,11 +98,43 @@ export function createSimulation(settings, { seed, network = null, fixedService 
     return walking.push(group);
   }
 
-  /** Go to the next chosen station, or home. */
+  /**
+   * Of several places that do the same job, the one that should take least
+   * time: the expected wait in its line plus the walk there. Ties go to the first listed.
+   */
+  function choosePlace(options, fromCell, group) {
+    if (options.length === 1) return options[0];
+    const from = network && network.point(fromCell);
+    let best = options[0];
+    let bestTime = Infinity;
+    for (const i of options) {
+      const station = stations[i];
+      let time = station.closesAt !== null ? 0 : (station.line.length * station.seconds) / station.freeAt.length;
+      if (from) {
+        const [x, y] = network.point(station.network.front);
+        time += Math.hypot(x - from[0], y - from[1]) / group.speed;
+      }
+      if (time < bestTime) [best, bestTime] = [i, time];
+    }
+    return best;
+  }
+
+  /** Go to the next chosen place, or home. */
   function moveOn(group, fromCell, start) {
     if (++group.visited === group.visits.length) return leave(group, fromCell, start);
-    group.stop = group.visits[group.visited];
+    group.stop = choosePlace(group.visits[group.visited].options, fromCell, group);
     return walkToStation(group, fromCell, start);
+  }
+
+  function arrive(group) {
+    if (!group.visits.length) {
+      // Nothing planned: they come in, look around and go.
+      for (const person of group.members) person.finishedAt = group.arrival;
+      leave(group, group.door, group.arrival);
+      return;
+    }
+    group.stop = choosePlace(group.visits[0].options, group.door, group);
+    walkToStation(group, group.door, group.arrival);
   }
 
   /** The cell a group is standing on in a line. */
@@ -85,10 +146,12 @@ export function createSimulation(settings, { seed, network = null, fixedService 
   function joinLine(group) {
     const station = stations[group.stop];
     const { line } = station;
+    if (station.closesAt !== null) return attend(station, group);
     if (impatient && line.length && group.skipsLongLine[group.stop]) {
       const turns = station.together ? line.filter((p) => p.place === 0).length : line.length;
       if ((turns * station.seconds) / station.freeAt.length > group.patience[group.stop]) {
         group.gaveUp = true;
+        station.balked++;
         moveOn(group, lineCell(station, line.length), group.clock);
         return;
       }
@@ -103,11 +166,33 @@ export function createSimulation(settings, { seed, network = null, fixedService 
     }
   }
 
+  /** Join the audience of a scheduled place, or move on if it has already ended. */
+  function attend(station, group) {
+    const at = group.clock;
+    if (at >= station.closesAt) {
+      station.missed += group.members.length;
+      moveOn(group, station.network?.front, at);
+      return;
+    }
+    group.unserved = group.members.length;
+    for (const person of group.members) {
+      person.state = 'served';
+      person.server = station.inside++;
+      person.atPlaces += station.closesAt - at; // including any time before it starts
+    }
+    station.attended += group.members.length;
+    station.peakInside = Math.max(station.peakInside, station.inside);
+    serving.push({ group, members: group.members, until: station.closesAt, station });
+  }
+
   /** Give up while still waiting. Once one member is being served, the whole group stays. */
   function quitLine(station, group, index) {
     const moment = group.joined + group.patience[group.stop];
     group.gaveUp = true;
-    for (const person of group.members) person.waited += moment - group.joined;
+    for (const person of group.members) {
+      person.waited += moment - group.joined;
+      station.waits.push(moment - group.joined);
+    }
     station.line.splice(index, group.members.length);
     leave(group, lineCell(station, index), moment);
   }
@@ -129,8 +214,12 @@ export function createSimulation(settings, { seed, network = null, fixedService 
       group.called = true;
       const members = line.splice(0, station.together ? group.members.length : 1);
       const until = start + members[0].service[group.stop];
+      const staffed = station.kind === 'staffed';
       for (const person of members) {
         person.waited += start - group.joined;
+        if (staffed) person.inService += until - start;
+        else person.atPlaces += until - start;
+        station.waits.push(start - group.joined);
         person.state = 'served';
         person.server = server;
       }
@@ -151,7 +240,8 @@ export function createSimulation(settings, { seed, network = null, fixedService 
     if (!due) return;
     serving = serving.filter((turn) => turn.until > time);
     due.sort((a, b) => a.until - b.until || a.members[0].id - b.members[0].id);
-    for (const { group, members, until } of due) {
+    for (const { group, members, until, station } of due) {
+      if (station) station.inside -= members.length;
       const last = group.visited === group.visits.length - 1;
       for (const person of members) {
         person.state = 'gathering';
@@ -180,7 +270,7 @@ export function createSimulation(settings, { seed, network = null, fixedService 
     arrivals.sort((a, b) => a.clock - b.clock || a.id - b.id);
     for (const group of arrivals) {
       crowd?.move(group, -1);
-      if (group.members[0].state === 'leaving') setState(group.members, 'gone');
+      if (group.members[0].state === 'leaving') gone(group.members, group.clock);
       else joinLine(group);
     }
   }
@@ -189,8 +279,7 @@ export function createSimulation(settings, { seed, network = null, fixedService 
     if (time >= end) return false;
     time = Math.min(end, time + TIME_STEP);
     while (arrived < groups.length && groups[arrived].arrival <= time) {
-      const group = groups[arrived++];
-      walkToStation(group, group.door, group.arrival);
+      arrive(groups[arrived++]);
     }
     finishTurns();
     walk();
@@ -227,7 +316,7 @@ export function createSimulation(settings, { seed, network = null, fixedService 
       drawn = paused;
       drawn?.settle();
     },
-    summary: () => summarize(people, time, end, stations),
+    summary: () => summarize(people, time, end, stations, settings.visitorGroups?.length ?? 1),
   };
   let drawn = bodies && network ? createBodies(simulation) : null;
   return simulation;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawPeople, drawVenue } from '../canvas/draw';
-import { stationCounters } from '../canvas/looks';
+import { placeLooks, stationCounters } from '../canvas/looks';
 import { objectName, rubberBand, snapInside } from './objects';
 
 /**
@@ -37,9 +37,10 @@ export function FloorPlan({ editable, settings, venue, simulation, playing, cloc
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const names = new Map(shown.objects.map((o) => [o.id, objectName(o, shown, settings.stations)]));
     const counters = stationCounters(shown, settings.stations);
+    const looks = placeLooks(shown, settings.stations);
     let frame;
     const paint = () => {
-      drawVenue(ctx, shown, names, scale);
+      drawVenue(ctx, shown, names, scale, looks);
       if (simulation) drawPeople(ctx, simulation, scale, clock.current.ahead, counters);
     };
     const loop = () => {

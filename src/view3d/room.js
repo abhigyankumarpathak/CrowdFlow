@@ -17,12 +17,14 @@ import {
   Vector3,
 } from 'three';
 import { OBJECT_STYLE } from '../canvas/draw';
-import { ROOM, doorGaps, wallStretches } from '../canvas/looks';
+import { ROOM, doorGaps, tint, wallStretches } from '../canvas/looks';
 
 /** The room and its furniture, built from the plan. Meters; the plan's y is z here. */
 
 export const WALL_HEIGHT = 3.2;
 export const HEIGHTS = { wall: 2.4, booth: 2.2, station: 1.05, table: 0.75 };
+/** Heights of places that are not counters, for their labels. */
+const PLACE_HEIGHTS = { booth: 2.2, stage: 0.6, room: 2.3, area: 0.5 };
 const DOOR_HEIGHT = 2.3;
 
 const lit = (color, extra) => new MeshLambertMaterial({ color, ...extra });
@@ -129,7 +131,7 @@ function gridLines(width, depth) {
   return new LineSegments(geometry, new LineBasicMaterial({ color: '#4b4f55', transparent: true, opacity: 0.09 }));
 }
 
-function buildObject(object, style, name, shadow) {
+function buildObject(object, style, name, shadow, look) {
   const { w, h } = object;
   const piece = new Group();
   const fill = lit(style.fill);
@@ -154,11 +156,14 @@ function buildObject(object, style, name, shadow) {
       leg.position.set(sx * (w / 2 - 0.08), HEIGHTS.table / 2, sz * (h / 2 - 0.08));
       piece.add(leg);
     }
+  } else if (object.type === 'station' && look && look.style !== 'counter') {
+    buildPlace(piece, object, look, ground);
   } else if (object.type === 'station') {
     ground(w + 0.9, h + 0.9);
     // The sign goes on the two long sides; the ends and top stay plain.
-    const sign = new MeshBasicMaterial({ map: signTexture(name, style.fill) });
-    const side = lit(style.fill);
+    const color = look?.color ?? style.fill;
+    const sign = new MeshBasicMaterial({ map: signTexture(name, color) });
+    const side = lit(color);
     const top = lit(ROOM.counterTop);
     const faces = w >= h ? [side, side, top, side, sign, sign] : [sign, sign, top, side, side, side];
     const counter = new Mesh(new BoxGeometry(w, HEIGHTS.station, h), faces);
@@ -190,11 +195,48 @@ function buildObject(object, style, name, shadow) {
   return piece;
 }
 
+/** A stand, a stage, a small building such as restrooms, or an area people use from inside. */
+function buildPlace(piece, { w, h }, { color, style, category }, ground) {
+  if (style === 'booth') {
+    ground(w + 0.6, h + 0.6);
+    const front = Math.min(0.6, h / 2);
+    const counter = box(w, 0.95, front, lit(tint(color, 0.85)));
+    counter.position.set(0, 0.475, h / 2 - front / 2);
+    const back = box(w, HEIGHTS.booth, 0.08, lit(color));
+    back.position.set(0, HEIGHTS.booth / 2, -h / 2 + 0.04);
+    piece.add(counter, back, flat(w, h, lit(tint(color, 0.8))));
+  } else if (style === 'stage') {
+    ground(w + 1, h + 1);
+    const platform = box(w, PLACE_HEIGHTS.stage, h, [lit(color), lit(color), lit(tint(color, 0.25)), lit(color), lit(color), lit(color)]);
+    platform.position.y = PLACE_HEIGHTS.stage / 2;
+    const backdrop = box(w, 2.4, 0.1, lit(tint(color, 0.1)));
+    backdrop.position.set(0, PLACE_HEIGHTS.stage + 1.2, -h / 2 + 0.05);
+    piece.add(platform, backdrop);
+  } else if (style === 'room') {
+    ground(w + 0.8, h + 0.8);
+    const walls = box(w, PLACE_HEIGHTS.room, h, [lit(tint(color, 0.6)), lit(tint(color, 0.6)), lit(color), lit(tint(color, 0.6)), lit(tint(color, 0.45)), lit(tint(color, 0.45))]);
+    walls.position.y = PLACE_HEIGHTS.room / 2;
+    piece.add(walls);
+  } else {
+    piece.add(flat(w, h, lit(tint(color, 0.75))));
+    if (category === 'seating') {
+      const seat = lit(tint(color, 0.3));
+      for (let z = -h / 2 + 0.45; z < h / 2 - 0.3; z += 0.6) {
+        for (let x = -w / 2 + 0.45; x < w / 2 - 0.3; x += 0.6) {
+          const chair = box(0.36, 0.45, 0.36, seat);
+          chair.position.set(x, 0.225, z);
+          piece.add(chair);
+        }
+      }
+    }
+  }
+}
+
 /**
  * The room, with each outer wall in its own group so the walls nearest the
  * camera can be lowered to show the inside, like a dollhouse.
  */
-export function buildRoom(venue, names, shadow) {
+export function buildRoom(venue, names, shadow, looks = new Map()) {
   const { width, height } = venue;
   const root = new Group();
 
@@ -256,10 +298,12 @@ export function buildRoom(venue, names, shadow) {
     const style = OBJECT_STYLE_3D[object.type];
     if (!style) continue;
     const name = names.get(object.id) ?? '';
-    root.add(buildObject(object, style, name, shadow));
+    const look = looks.get(object.id);
+    root.add(buildObject(object, style, name, shadow, look));
     if (object.type === 'wall' || object.type === 'table') continue;
-    const label = makeLabel(name, { color: style.text });
-    label.position.set(object.x + object.w / 2, (HEIGHTS[object.type] ?? DOOR_HEIGHT) + 0.6, object.y + object.h / 2);
+    const label = makeLabel(name, { color: look?.color ?? style.text });
+    const top = (look && PLACE_HEIGHTS[look.style]) ?? HEIGHTS[object.type] ?? DOOR_HEIGHT;
+    label.position.set(object.x + object.w / 2, top + 0.6, object.y + object.h / 2);
     labels.push(label);
     root.add(label);
   }

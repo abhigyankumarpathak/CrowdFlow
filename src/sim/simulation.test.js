@@ -126,7 +126,7 @@ describe('differences between people', () => {
     const plan = settingsWith(3, 3, { attendance: 5000 });
     plan.stations[0].visitPercent = 60;
     plan.stations[1].visitPercent = 50;
-    const visits = crowd(plan).map((p) => p.group.visits.join());
+    const visits = crowd(plan).map((p) => p.group.visits.map((stop) => stop.options[0]).join());
     expect(new Set(visits)).toEqual(new Set(['0', '1', '0,1']));
     // A group that would skip both goes to one, so the true shares are a little higher.
     const share = (i) => visits.filter((v) => v.includes(i)).length / 5000;

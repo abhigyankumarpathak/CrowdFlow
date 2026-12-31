@@ -6,6 +6,8 @@ const PERSONAL_SPACE = 0.44; // meters between the middles of two adults
 const STEP_SECONDS = 0.5;
 const CATCH_UP = 1.7; // how much faster than normal someone walks to rejoin their place
 const TOO_FAR = 2.5; // meters behind before someone is put straight back in place
+/** Places people use from inside rather than from the front. */
+const INSIDE = new Set(['seating', 'activity', 'restroom']);
 
 /** Side and back positions, in meters, for the members of a walking group. */
 const FORMATIONS = [
@@ -80,6 +82,10 @@ export function createBodies(simulation) {
     }
     const [fx, fy] = network.point(front);
     const along = [Math.abs(out[1]), Math.abs(out[0])];
+    if (person.state === 'served' && station.kind !== 'staffed') {
+      const spot = placeSpot(station, person.server, person.look);
+      if (spot) return spot;
+    }
     const count = station.freeAt.length;
     let shift = (person.server - (count - 1) / 2) * Math.min(0.7, sideLength / count);
     let away = 0;
@@ -92,6 +98,37 @@ export function createBodies(simulation) {
     return {
       x: fx + along[0] * shift + out[0] * away + wobble[0] * 0.5,
       y: fy + along[1] * shift + out[1] * away + wobble[1] * 0.5,
+      face: [-out[0], -out[1]],
+      moving: false,
+    };
+  }
+
+  /**
+   * Where someone stands at a place without staff. Areas such as seating are
+   * used from inside; at a stage the audience stands in rows in front of it.
+   */
+  function placeSpot(station, index, look) {
+    const { front, out, sideLength, object } = station.network;
+    const jitter = (look - 0.5) * 0.16;
+    if (INSIDE.has(station.category)) {
+      const columns = Math.max(1, Math.floor((object.w - 0.3) / 0.6));
+      const rows = Math.max(1, Math.floor((object.h - 0.3) / 0.6));
+      const n = index % (columns * rows);
+      const x = object.x + (object.w - (columns - 1) * 0.6) / 2 + (n % columns) * 0.6 + jitter;
+      const y = object.y + (object.h - (rows - 1) * 0.6) / 2 + Math.floor(n / columns) * 0.6 - jitter;
+      const toward = network.point(front);
+      return { x, y, face: [toward[0] - x, toward[1] - y], moving: false, inside: true };
+    }
+    if (station.freeAt.length <= 4 && station.kind !== 'scheduled') return null;
+    const [fx, fy] = network.point(front);
+    const along = [Math.abs(out[1]), Math.abs(out[0])];
+    const columns = Math.max(2, Math.floor((sideLength + 1) / 0.55));
+    const row = Math.floor(index / columns) % 12;
+    const shift = ((index % columns) - (columns - 1) / 2) * 0.55 + (row % 2) * 0.27;
+    const away = 0.4 + row * 0.55;
+    return {
+      x: fx + along[0] * shift + out[0] * away + jitter,
+      y: fy + along[1] * shift + out[1] * away,
       face: [-out[0], -out[1]],
       moving: false,
     };
@@ -152,7 +189,8 @@ export function createBodies(simulation) {
         }
       }
     }
-    for (const { person, push } of goals) {
+    for (const { person, push, goal } of goals) {
+      if (goal.inside) continue;
       const size = Math.hypot(...push);
       const share = size > 0.3 ? 0.3 / size : 1;
       moveBody(person.body, push[0] * share, push[1] * share);
@@ -194,7 +232,10 @@ export function createBodies(simulation) {
         }
         // Covering only part of a gap each step makes people start and stop gently.
         const share = Math.min(0.6, (person.speed * CATCH_UP * seconds) / Math.max(distance, 1e-6));
-        moveBody(body, dx * share, dy * share);
+        if (goal.inside) {
+          body.x += dx * share;
+          body.y += dy * share;
+        } else moveBody(body, dx * share, dy * share);
       }
       keepApart(goals);
       for (const { person, goal } of goals) turn(person.body, goal);

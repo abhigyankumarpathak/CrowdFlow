@@ -91,3 +91,35 @@ body {
     outline: 2px solid #1d1d1f;
   }
 }
+
+/* Popovers grow from the control that opened them. */
+.popover {
+  transform-origin: top left;
+  animation: popover-in 220ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+.menu-item {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.menu-item:hover {
+  background: #f5f5f7;
+}
+.menu-item:active {
+  background: #e5e5ea;
+}
+@media (prefers-reduced-motion: reduce) {
+  .popover {
+    animation: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .popover {
+    border-color: #404040;
+  }
+}

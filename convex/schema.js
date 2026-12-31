@@ -9,16 +9,34 @@ export const settingsValidator = v.object({
   customArrivals: v.array(v.number()),
   totalStaff: v.number(),
   patienceMinutes: v.optional(v.number()), // Average wait before giving up. Missing means nobody does.
-  // Attendees visit the stations they choose in this order.
+  // Places people visit. Without visitor groups, attendees visit the ones they choose in this order.
   stations: v.array(
     v.object({
       id: v.string(),
       name: v.string(),
-      staff: v.number(),
-      serviceSeconds: v.number(),
+      staff: v.number(), // 0 for places not served by staff
+      serviceSeconds: v.number(), // per visitor, per use, or the length of a stay
       groupsTogether: v.optional(v.boolean()), // Serve a whole group in one turn.
       visitPercent: v.optional(v.number()), // Missing on older plans, where everyone visits.
+      // Missing on older plans, which are all staffed stations.
+      kind: v.optional(v.union(v.literal('staffed'), v.literal('self'), v.literal('stay'), v.literal('scheduled'))),
+      category: v.optional(v.string()),
+      spots: v.optional(v.number()), // people served or held at once, for places without staff
+      startMinute: v.optional(v.number()), // scheduled places only
+      endMinute: v.optional(v.number()),
     }),
+  ),
+  // Groups of visitors with their own paths. Missing means one path for everyone.
+  visitorGroups: v.optional(
+    v.array(
+      v.object({
+        id: v.string(),
+        name: v.string(),
+        share: v.number(), // percent of attendance
+        // Each stop lists places that do the same job; people pick one.
+        stops: v.array(v.object({ places: v.array(v.string()), percent: v.number() })),
+      }),
+    ),
   ),
 });
 
@@ -66,6 +84,8 @@ export const comparisonValidator = v.object({
   best: planResult,
   rows: v.array(planResult),
   improved: v.boolean(),
+  splitsPossible: v.optional(v.number()), // Missing on runs that tried every split.
+  search: v.optional(v.union(v.literal('every'), v.literal('quick'), v.literal('staged'))),
   headline: v.string(),
   detail: v.string(),
 });

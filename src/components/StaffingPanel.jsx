@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatCount, formatWait } from '../lib/format';
 import { same } from '../lib/same';
-import { compareStaffing } from '../sim/compare';
+import { compareStaffing, countSplits } from '../sim/compare';
 import { explain } from '../sim/recommend';
+import { isStaffed } from '../sim/places';
 import { settingsProblems } from '../sim/settings';
-import { MODEL_VERSION } from '../sim/simulation';
+import { MODEL_VERSION, oldestCurrentModel } from '../sim/simulation';
 
 const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
 
@@ -17,10 +18,12 @@ export function StaffingPanel({ settings, venue, network, saved, onSave }) {
 
   const ready = network.problems.length === 0 && settingsProblems(settings).length === 0;
   const samePlan = (run) => Boolean(run) && same(run.settings, settings) && same(run.venue, venue);
-  const matches = (run) => samePlan(run) && run.model === MODEL_VERSION;
+  const matches = (run) => samePlan(run) && run.model >= oldestCurrentModel(settings) && run.model <= MODEL_VERSION;
   const latest = [local, saved].find(matches) ?? local ?? saved ?? null;
   const upToDate = matches(latest);
   const running = progress !== null && progress.settings === settings && progress.venue === venue;
+  const staffed = settings.stations.filter(isStaffed);
+  const possible = countSplits(settings.totalStaff, staffed.length);
 
   // Stop work on a plan that has since changed or been closed.
   useEffect(
@@ -57,10 +60,14 @@ export function StaffingPanel({ settings, venue, network, saved, onSave }) {
             How should you share your {settings.totalStaff} staff?
           </h2>
           <p className="text-sm text-neutral-600">
-            Tests every way to split the same staff between {listFormat.format(settings.stations.map((s) => s.name))}.
+            {staffed.length === 0
+              ? 'None of your places is served by staff, so there is nothing to share.'
+              : possible <= 500
+                ? `Tests every way to split the same staff between ${listFormat.format(staffed.map((s) => s.name))}.`
+                : `There are ${possible.toLocaleString()} ways to split the same staff between ${listFormat.format(staffed.map((s) => s.name))}. Searches them in stages, one move at a time.`}
           </p>
         </div>
-        <button type="button" className="btn btn-primary" disabled={!ready || running} onClick={compare}>
+        <button type="button" className="btn btn-primary" disabled={!ready || running || staffed.length === 0} onClick={compare}>
           {running ? `Comparing… ${Math.round(progress.share * 100)}%` : 'Compare staffing'}
         </button>
       </div>
@@ -79,8 +86,10 @@ export function StaffingPanel({ settings, venue, network, saved, onSave }) {
   );
 }
 
-function Comparison({ comparison, stations, showGaveUp }) {
-  const { headline, detail, rows, current, best, improved, trials, splitsTested } = comparison;
+function Comparison({ comparison, stations: all, showGaveUp }) {
+  const { headline, detail, rows, current, best, improved, trials, splitsTested, search } = comparison;
+  const columns = all.flatMap((s, i) => (isStaffed(s) ? [i] : []));
+  const stations = columns.map((i) => all[i]);
   const isSame = (a, b) => same(a.staff, b.staff);
   return (
     <>
@@ -90,7 +99,8 @@ function Comparison({ comparison, stations, showGaveUp }) {
         <table className="w-full text-left text-sm tabular-nums">
           <caption className="pb-2 text-left text-neutral-600">
             Averages from {trials} simulated events per row. Every row faces the same arrivals.
-            {rows.length < splitsTested && ` ${splitsTested} splits were tested; these are the strongest and yours.`}
+            {rows.length < splitsTested &&
+              ` ${splitsTested.toLocaleString()} splits were tested${search === 'staged' ? ' in stages' : ''}; these are the strongest and yours.`}
           </caption>
           <thead>
             <tr className="border-b border-neutral-400">
@@ -123,9 +133,9 @@ function Comparison({ comparison, stations, showGaveUp }) {
                   key={row.staff.join('-')}
                   className={`border-b border-neutral-200 ${isBest ? 'bg-green-50' : ''} ${marks ? 'font-semibold' : ''}`}
                 >
-                  {row.staff.map((n, i) => (
-                    <td key={stations[i].id} className="py-2 pr-4">
-                      {n}
+                  {columns.map((index) => (
+                    <td key={all[index].id} className="py-2 pr-4">
+                      {row.staff[index]}
                     </td>
                   ))}
                   <td className="py-2 pr-4">{formatWait(row.medianWait)}</td>

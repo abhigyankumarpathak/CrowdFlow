@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { stationCounters } from '../canvas/looks';
+import { placeLooks, stationCounters } from '../canvas/looks';
 import { objectName } from '../editor/objects';
 import { createScene } from './scene';
 
@@ -42,6 +42,7 @@ export default function VenueView3D({ settings, venue, simulation, playing, cloc
   );
   // The counter for each station, in the simulation's station order, so staff stand behind the right one.
   const counters = useMemo(() => stationCounters(venue, settings.stations), [venue, settings.stations]);
+  const looks = useMemo(() => placeLooks(venue, settings.stations), [venue, settings.stations]);
 
   useEffect(() => {
     live.current = { simulation, playing };
@@ -79,8 +80,8 @@ export default function VenueView3D({ settings, venue, simulation, playing, cloc
 
   const venueSize = `${venue.width}x${venue.height}`;
   useEffect(() => {
-    sceneRef.current?.setVenue(venue, names, counters);
-  }, [venue, names, counters]);
+    sceneRef.current?.setVenue(venue, names, counters, looks);
+  }, [venue, names, counters, looks]);
 
   useEffect(() => {
     sceneRef.current?.setMode(camera);

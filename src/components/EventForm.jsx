@@ -1,8 +1,10 @@
 import { ARRIVAL_PATTERNS, evenCounts, intervalMinutes, resizeCounts } from '../sim/arrivals';
-import { RANGES, capacityPerHour, settingsProblems, turnsPerHour } from '../sim/settings';
-import { NumberField } from './NumberField';
+import { isStaffed } from '../sim/places';
+import { RANGES, settingsProblems } from '../sim/settings';
 import { CheckField } from './CheckField';
-import { TextField } from './TextField';
+import { NumberField } from './NumberField';
+import { PlaceFields } from './PlaceFields';
+import { VisitorGroupsForm } from './VisitorGroupsForm';
 
 const HINTS = {
   steady: 'People arrive evenly. Arrivals stop for the last 10% of the event.',
@@ -40,10 +42,6 @@ export function EventForm({ settings, onChange }) {
     const next = { ...settings, patienceMinutes: 20 };
     if (!on) delete next.patienceMinutes;
     onChange(next);
-  }
-
-  function setStation(index, changes) {
-    set({ stations: settings.stations.map((s, i) => (i === index ? { ...s, ...changes } : s)) });
   }
 
   return (
@@ -121,61 +119,40 @@ export function EventForm({ settings, onChange }) {
         />
       )}
 
-      <h2 className="border-t border-neutral-200 pt-4 text-lg font-semibold">Staff</h2>
-      <NumberField
-        label="Total staff"
-        value={settings.totalStaff}
-        range={RANGES.totalStaff}
-        onChange={(totalStaff) => set({ totalStaff })}
-      />
+      <h2 className="border-t border-neutral-200 pt-4 text-lg font-semibold">Places and staff</h2>
+      {settings.stations.some(isStaffed) ? (
+        <NumberField
+          label="Total staff"
+          value={settings.totalStaff}
+          range={RANGES.totalStaff}
+          hint="Only places served by staff use the staff total."
+          onChange={(totalStaff) => set({ totalStaff })}
+        />
+      ) : (
+        <p className="text-sm text-neutral-700">None of these places needs staff.</p>
+      )}
       {settings.stations.map((station, i) => (
-        <fieldset key={station.id} className="rounded-lg border border-neutral-200 p-3">
-          <legend className="px-1 text-sm text-neutral-600">Stop {i + 1}</legend>
-          <TextField
-            label="Station name"
-            value={station.name}
-            maxLength={40}
-            onChange={(name) => setStation(i, { name })}
-            emptyMessage="Enter a name for this station."
-          />
-          <div className="mt-2 grid grid-cols-2 gap-3">
-            <NumberField
-              compact
-              label="Staff"
-              value={station.staff}
-              range={RANGES.staff}
-              onChange={(staff) => setStation(i, { staff })}
-            />
-            <NumberField
-              compact
-              label={station.groupsTogether ? 'Seconds per group' : 'Seconds per visitor'}
-              value={station.serviceSeconds}
-              range={RANGES.serviceSeconds}
-              onChange={(serviceSeconds) => setStation(i, { serviceSeconds })}
-            />
-          </div>
-          {settings.stations.length > 1 && (
-            <NumberField
-              compact
-              label="Visitors who stop here (%)"
-              value={station.visitPercent ?? 100}
-              range={RANGES.visitPercent}
-              hint={(station.visitPercent ?? 100) < 100 ? 'Each group decides at random.' : 'Everyone stops here.'}
-              onChange={(visitPercent) => setStation(i, { visitPercent })}
-            />
-          )}
-          <CheckField
-            label="Serve families and groups together"
-            checked={Boolean(station.groupsTogether)}
-            onChange={(groupsTogether) => setStation(i, { groupsTogether })}
-          />
-          <p className="mt-1 text-sm text-neutral-600">
-            {station.groupsTogether
-              ? `Serves up to ${Math.round(turnsPerHour(station)).toLocaleString()} groups per hour, or about ${Math.round(capacityPerHour(station)).toLocaleString()} people`
-              : `Serves up to ${Math.round(capacityPerHour(station)).toLocaleString()} people per hour`}
-          </p>
-        </fieldset>
+        <PlaceFields
+          key={station.id}
+          station={station}
+          index={i}
+          settings={settings}
+          onChange={(next) => set({ stations: settings.stations.map((s, j) => (j === i ? next : s)) })}
+        />
       ))}
+      <p className="text-sm text-neutral-600">Add or remove places on the floor plan.</p>
+
+      <details className="group rounded-lg border border-neutral-200" open={Boolean(settings.visitorGroups?.length)}>
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between px-3 text-sm font-medium select-none">
+          Visitor paths
+          <span className="text-neutral-500 transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true">
+            ›
+          </span>
+        </summary>
+        <div className="border-t border-neutral-200 p-3">
+          <VisitorGroupsForm settings={settings} onChange={onChange} />
+        </div>
+      </details>
       {problems.length > 0 && (
         <ul role="alert" className="grid gap-1 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
           {problems.map((p) => (

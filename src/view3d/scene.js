@@ -198,7 +198,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
 
   // ---- content ----
 
-  function setVenue(venue, names, stations) {
+  function setVenue(venue, names, stations, looks) {
     if (room) {
       scene.remove(room.root);
       disposeTree(room.root);
@@ -209,7 +209,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
     const entrance = venue.objects.find((o) => o.type === 'entrance');
     doorway = entrance && { x: entrance.x + entrance.w / 2, z: entrance.y + entrance.h / 2 };
     const shadow = new MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false });
-    room = buildRoom(venue, names, shadow);
+    room = buildRoom(venue, names, shadow, looks);
     scene.add(room.root);
     room.ceiling.visible = mode === 'walk';
     for (const label of room.labels) label.visible = mode !== 'walk';

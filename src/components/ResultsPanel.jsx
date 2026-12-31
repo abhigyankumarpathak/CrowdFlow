@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { formatCount, formatWait } from '../lib/format';
+import { kindOf } from '../sim/places';
 import { arrivalsPerHour, limitingStation, settingsProblems } from '../sim/settings';
 import { runSimulation } from '../sim/simulation';
 
@@ -10,7 +11,10 @@ export function ResultsPanel({ settings, network, seed }) {
       network.problems.length || settingsProblems(settings).length ? null : runSimulation(settings, { seed, network }),
     [settings, network, seed],
   );
-  const limit = limitingStation(settings.stations);
+  const { stations } = settings;
+  const limit = limitingStation(stations, settings);
+  const paced = stations.filter((s) => kindOf(s) !== 'scheduled');
+  const total = result ? result.finished + result.unfinished : 0;
 
   return (
     <section className="panel" aria-labelledby="results-heading">
@@ -20,17 +24,17 @@ export function ResultsPanel({ settings, network, seed }) {
       {result ? (
         <>
           <p className="text-sm text-neutral-600">
-            From the simulated event shown above, start to finish. Waits add up time in line at every station.
+            From the simulated event shown above, start to finish. Waits add up time in line at every place.
           </p>
           <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Card label="Average wait" value={formatWait(result.meanWait)} />
             <Card label="Middle wait" note="Half wait less than this" value={formatWait(result.medianWait)} />
             <Card label="Long wait" note="19 out of 20 wait less than this" value={formatWait(result.p95Wait)} />
-            <Card label="Longest line" note="People waiting at one station" value={formatCount(result.peakQueue)} />
+            <Card label="Longest line" note="People waiting at one place" value={formatCount(result.peakQueue)} />
             <Card label="Finished per hour" value={formatCount(result.perHour)} />
             <Card
               label="Not finished"
-              note={`Of ${formatCount(result.finished + result.unfinished)} people, when the event ends`}
+              note={`Of ${formatCount(total)} people: ${formatCount(result.leftEarly)} left early, ${formatCount(result.stillThere)} still there at the end`}
               value={formatCount(result.unfinished)}
             />
             {settings.patienceMinutes && (
@@ -41,25 +45,119 @@ export function ResultsPanel({ settings, network, seed }) {
               />
             )}
           </dl>
-          <p className="mt-3">
-            {limit ? (
-              <>
-                <strong className="font-semibold">{limit.name} limits the whole event.</strong> It can keep up with{' '}
-                {formatCount(arrivalsPerHour(limit, settings.stations))} people arriving per hour.
-              </>
-            ) : (
-              <>
-                <strong className="font-semibold">No single station limits the event.</strong> The slowest ones can each
-                keep up with {formatCount(Math.min(...settings.stations.map((s) => arrivalsPerHour(s, settings.stations))))}{' '}
-                people arriving per hour.
-              </>
-            )}
-          </p>
+          {paced.length > 0 && (
+            <p className="mt-3">
+              {limit ? (
+                <>
+                  <strong className="font-semibold">{limit.name} limits the whole event.</strong> It can keep up with{' '}
+                  {formatCount(arrivalsPerHour(limit, stations, settings))} people arriving per hour.
+                </>
+              ) : (
+                <>
+                  <strong className="font-semibold">No single place limits the event.</strong> The slowest ones can each
+                  keep up with {formatCount(Math.min(...paced.map((s) => arrivalsPerHour(s, stations, settings))))} people
+                  arriving per hour.
+                </>
+              )}
+            </p>
+          )}
+
+          <TimeSpent spent={result.timeSpent} />
+
+          {stations.length > 1 && (
+            <Table
+              caption="By place"
+              headers={['Place', 'Visits', 'Average wait', 'Long wait (19 in 20)', 'Longest line']}
+              rows={stations.map((s, i) => {
+                const p = result.places[i];
+                if (kindOf(s) === 'scheduled') {
+                  return [s.name, formatCount(p.visits), 'No line', '—', `${formatCount(p.peakInside)} at once`];
+                }
+                return [s.name, formatCount(p.visits), formatWait(p.meanWait), formatWait(p.p95Wait), formatCount(p.peakLine)];
+              })}
+            />
+          )}
+          {settings.visitorGroups?.length > 1 && (
+            <Table
+              caption="By visitor group"
+              headers={['Group', 'People', 'Middle wait', 'Long wait (19 in 20)', 'Not finished']}
+              rows={settings.visitorGroups.map((g, i) => {
+                const r = result.groups[i];
+                return [g.name, formatCount(r.people), formatWait(r.medianWait), formatWait(r.p95Wait), formatCount(r.unfinished)];
+              })}
+            />
+          )}
         </>
       ) : (
         <p className="mt-1 text-sm text-neutral-700">Fix the problems shown in red to see results.</p>
       )}
     </section>
+  );
+}
+
+/** Where an average visitor's time went: lines, being served, at other places, and walking. */
+function TimeSpent({ spent }) {
+  const parts = [
+    ['In lines', spent.waited, '#c2410c'],
+    ['Being served', spent.inService, '#15803d'],
+    ['At booths, restrooms and talks', spent.atPlaces, '#7c3aed'],
+    ['Walking and looking around', spent.walking, '#2563eb'],
+  ].filter(([, seconds]) => seconds >= 1);
+  const sum = parts.reduce((s, [, v]) => s + v, 0);
+  if (!sum) return null;
+  return (
+    <figure className="mt-4">
+      <figcaption className="text-sm font-medium">Where an average visitor’s time went</figcaption>
+      <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-neutral-100" aria-hidden="true">
+        {parts.map(([label, seconds, color]) => (
+          <span key={label} style={{ width: `${(seconds / sum) * 100}%`, background: color }} />
+        ))}
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
+        {parts.map(([label, seconds, color]) => (
+          <li key={label} className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-sm" style={{ background: color }} aria-hidden="true" />
+            {label}: <strong className="font-semibold">{formatWait(seconds)}</strong>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
+function Table({ caption, headers, rows }) {
+  return (
+    <div className="mt-4 overflow-x-auto">
+      <table className="w-full text-left text-sm tabular-nums">
+        <caption className="pb-2 text-left font-medium">{caption}</caption>
+        <thead>
+          <tr className="border-b border-neutral-400">
+            {headers.map((h) => (
+              <th key={h} scope="col" className="py-2 pr-4 font-semibold">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i} className="border-b border-neutral-200">
+              {row.map((cell, j) =>
+                j === 0 ? (
+                  <th key={j} scope="row" className="py-2 pr-4 font-medium">
+                    {cell}
+                  </th>
+                ) : (
+                  <td key={j} className="py-2 pr-4">
+                    {cell}
+                  </td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
