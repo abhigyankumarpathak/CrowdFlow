@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from 'convex/react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { api } from '../../convex/_generated/api';
 import { AccountLink } from '../components/AccountLink';
 import { EventSummary } from '../components/EventSummary';
@@ -9,6 +9,7 @@ import { StaffingPanel } from '../components/StaffingPanel';
 import { VenueEditor } from '../editor/VenueEditor';
 import { SEED } from '../lib/defaults';
 import { navigate } from '../lib/router';
+import { currentComparison } from '../lib/runs';
 import { useAction } from '../lib/useAction';
 import { useStable } from '../lib/useStable';
 import { buildVenue } from '../sim/venue';
@@ -37,6 +38,7 @@ export function SharedPage({ token, workspaceId }) {
 function SharedPlan({ shared, token, workspaceId }) {
   const copyPlan = useMutation(api.sharing.copy);
   const { busy, error, run } = useAction();
+  const [localRun, setLocalRun] = useState(null);
   const settings = useStable(shared.settings);
   const venue = useStable(shared.venue);
   const network = useMemo(
@@ -70,9 +72,23 @@ function SharedPlan({ shared, token, workspaceId }) {
       <main className="mx-auto grid max-w-screen-2xl grid-cols-1 gap-4 p-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <EventSummary settings={settings} />
         <div className="grid grid-cols-1 content-start gap-4">
-          <StaffingPanel settings={settings} venue={venue} network={network} saved={shared.run} />
+          <StaffingPanel
+            settings={settings}
+            venue={venue}
+            network={network}
+            saved={shared.run}
+            local={localRun}
+            onLocal={setLocalRun}
+          />
           <VenueEditor settings={settings} venue={venue} network={network} seed={SEED} />
-          <ResultsPanel settings={settings} network={network} seed={SEED} />
+          <ResultsPanel
+            name={shared.name}
+            settings={settings}
+            venue={venue}
+            network={network}
+            seed={SEED}
+            comparison={currentComparison(localRun, shared.run, settings, venue)}
+          />
         </div>
       </main>
     </>

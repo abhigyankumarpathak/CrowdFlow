@@ -11,6 +11,7 @@ import { VenueEditor } from '../editor/VenueEditor';
 import { addAnother } from '../editor/objects';
 import { SEED } from '../lib/defaults';
 import { usePlanDraft } from '../lib/usePlanDraft';
+import { currentComparison } from '../lib/runs';
 import { buildVenue } from '../sim/venue';
 
 export function PlanPage({ workspaceId, planId }) {
@@ -41,6 +42,7 @@ export function PlanPage({ workspaceId, planId }) {
 function PlanWorkspace({ plan, workspaceId }) {
   const { draft, change, status, retry } = usePlanDraft(workspaceId, plan);
   const [sharing, setSharing] = useState(false);
+  const [localRun, setLocalRun] = useState(null);
   const target = { workspaceId, planId: plan._id };
   const saved = useQuery(api.runs.latest, target);
   const saveRun = useMutation(api.runs.save);
@@ -80,10 +82,19 @@ function PlanWorkspace({ plan, workspaceId }) {
             venue={venue}
             network={network}
             saved={saved}
+            local={localRun}
+            onLocal={setLocalRun}
             onSave={(run) => saveRun({ ...target, seed: SEED, ...run })}
           />
           <VenueEditor settings={settings} venue={venue} network={network} seed={SEED} onChange={change} />
-          <ResultsPanel settings={settings} network={network} seed={SEED} />
+          <ResultsPanel
+            name={draft.name}
+            settings={settings}
+            venue={venue}
+            network={network}
+            seed={SEED}
+            comparison={currentComparison(localRun, saved, settings, venue)}
+          />
         </div>
       </main>
     </>

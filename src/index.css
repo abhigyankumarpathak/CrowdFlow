@@ -155,3 +155,116 @@ body {
   cursor: not-allowed;
   opacity: 0.6;
 }
+
+/* The printable results summary: hidden on screen, the only thing printed while it is on the page. */
+.print-summary {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: #fff;
+  }
+  body:has(> .print-summary) > #root {
+    display: none;
+  }
+  .print-summary {
+    display: block;
+    color: #000;
+    font: 10pt/1.4 system-ui, sans-serif;
+  }
+  .print-summary h1,
+  .print-summary h2 {
+    font-weight: 600;
+  }
+  .print-summary h1 {
+    margin: 0.1rem 0 0.25rem;
+    font-size: 20pt;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .print-summary h2 {
+    margin: 0 0 0.35rem;
+    font-size: 12pt;
+    letter-spacing: -0.01em;
+  }
+  .print-summary section,
+  .print-summary footer {
+    margin-top: 1rem;
+    break-inside: avoid;
+  }
+  .print-summary p {
+    margin: 0.2rem 0;
+  }
+  .print-kicker,
+  .print-small {
+    color: #444;
+    font-size: 8.5pt;
+  }
+  .print-answer {
+    font-size: 14pt;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .print-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.4rem;
+    margin: 0;
+  }
+  .print-cards > div {
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    padding: 0.4rem 0.6rem;
+  }
+  .print-cards dt {
+    font-size: 8.5pt;
+    color: #333;
+  }
+  .print-cards dd {
+    margin: 0;
+  }
+  .print-value {
+    font-size: 15pt;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .print-two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  .print-venue {
+    width: 100%;
+    height: auto;
+    border: 1px solid #ccc;
+  }
+  .print-summary table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+    font-variant-numeric: tabular-nums;
+  }
+  .print-summary caption {
+    text-align: left;
+    color: #444;
+    font-size: 8.5pt;
+    padding-bottom: 0.2rem;
+  }
+  .print-summary th,
+  .print-summary td {
+    text-align: left;
+    padding: 0.2rem 0.4rem 0.2rem 0;
+    border-bottom: 1px solid #ddd;
+    vertical-align: top;
+  }
+  .print-summary th {
+    border-bottom-color: #888;
+  }
+  .print-summary footer {
+    border-top: 1px solid #888;
+    padding-top: 0.5rem;
+  }
+}

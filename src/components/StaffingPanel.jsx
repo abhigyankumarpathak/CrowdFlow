@@ -5,22 +5,24 @@ import { compareStaffing, countSplits } from '../sim/compare';
 import { explain } from '../sim/recommend';
 import { isStaffed } from '../sim/places';
 import { settingsProblems } from '../sim/settings';
-import { MODEL_VERSION, oldestCurrentModel } from '../sim/simulation';
+import { MODEL_VERSION } from '../sim/simulation';
+import { forPlan, isCurrent, latestRun } from '../lib/runs';
 
 const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
 
-/** `saved` is the last stored comparison. Without `onSave`, new ones stay on this screen. */
-export function StaffingPanel({ settings, venue, network, saved, onSave }) {
-  const [local, setLocal] = useState(null);
+/**
+ * `saved` is the last stored comparison and `local` the last one made on this
+ * screen, kept by the page so the downloads can include it. Without `onSave`,
+ * new ones stay on this screen.
+ */
+export function StaffingPanel({ settings, venue, network, saved, local, onLocal, onSave }) {
   const [progress, setProgress] = useState(null);
   const [notSaved, setNotSaved] = useState(false);
   const job = useRef(0);
 
   const ready = network.problems.length === 0 && settingsProblems(settings).length === 0;
-  const samePlan = (run) => Boolean(run) && same(run.settings, settings) && same(run.venue, venue);
-  const matches = (run) => samePlan(run) && run.model >= oldestCurrentModel(settings) && run.model <= MODEL_VERSION;
-  const latest = [local, saved].find(matches) ?? local ?? saved ?? null;
-  const upToDate = matches(latest);
+  const latest = latestRun(local, saved, settings, venue);
+  const upToDate = isCurrent(latest, settings, venue);
   const running = progress !== null && progress.settings === settings && progress.venue === venue;
   const staffed = settings.stations.filter(isStaffed);
   const possible = countSplits(settings.totalStaff, staffed.length);
@@ -44,7 +46,7 @@ export function StaffingPanel({ settings, venue, network, saved, onSave }) {
     if (!result || id !== job.current) return;
     setProgress(null);
     const run = { model: MODEL_VERSION, settings, venue, comparison: { ...result, ...explain(result, settings.stations) } };
-    setLocal(run);
+    onLocal(run);
     try {
       await onSave?.(run);
     } catch {
@@ -75,7 +77,7 @@ export function StaffingPanel({ settings, venue, network, saved, onSave }) {
         {!ready && <p className="mt-2 text-sm text-neutral-700">Fix the problems shown in red first.</p>}
         {latest && !upToDate && !running && ready && (
           <p className="mt-2 text-sm text-neutral-700">
-            {samePlan(latest) ? 'The simulation has been improved' : 'The plan has changed'} since the last comparison.
+            {forPlan(latest, settings, venue) ? 'The simulation has been improved' : 'The plan has changed'} since the last comparison.
             Compare again for a new answer.
           </p>
         )}

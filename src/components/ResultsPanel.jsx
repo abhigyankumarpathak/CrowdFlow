@@ -1,12 +1,18 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { formatCount, formatWait } from '../lib/format';
+import { downloadText } from '../lib/download';
+import { fileName, resultsRows, toCsv } from '../lib/exportResults';
 import { BehaviorResults } from './BehaviorResults';
+import { PrintSummary } from './PrintSummary';
 import { kindOf } from '../sim/places';
 import { arrivalsPerHour, limitingStation, settingsProblems } from '../sim/settings';
-import { runSimulation } from '../sim/simulation';
+import { MODEL_VERSION, runSimulation } from '../sim/simulation';
 
-/** Results for the whole simulated event, without waiting for playback. */
-export function ResultsPanel({ settings, network, seed }) {
+/**
+ * Results for the whole simulated event, without waiting for playback, with
+ * downloads. `comparison` is the up-to-date staffing comparison, if any.
+ */
+export function ResultsPanel({ name, settings, venue, network, seed, comparison = null }) {
   const result = useMemo(
     () =>
       network.problems.length || settingsProblems(settings).length ? null : runSimulation(settings, { seed, network }),
@@ -16,14 +22,46 @@ export function ResultsPanel({ settings, network, seed }) {
   const limit = limitingStation(stations, settings);
   const paced = stations.filter((s) => kindOf(s) !== 'scheduled');
   const total = result ? result.finished + result.unfinished : 0;
+  const [saved, setSaved] = useState(null);
+
+  function downloadSpreadsheet() {
+    const rows = resultsRows({ name, settings, result, seed, model: MODEL_VERSION, comparison });
+    const file = fileName(name, 'results.csv');
+    downloadText(file, toCsv(rows), 'text/csv;charset=utf-8');
+    setSaved(file);
+  }
 
   return (
     <section className="panel" aria-labelledby="results-heading">
-      <h2 id="results-heading" className="text-lg font-semibold">
-        Results for this plan
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="results-heading" className="text-lg font-semibold">
+          Results for this plan
+        </h2>
+        {result && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Download results">
+            <button type="button" className="btn" onClick={downloadSpreadsheet}>
+              <DownloadIcon /> Download spreadsheet
+            </button>
+            <button type="button" className="btn" onClick={() => window.print()}>
+              <PrintIcon /> Print or save as PDF
+            </button>
+          </div>
+        )}
+      </div>
+      <p role="status" className="text-sm text-neutral-600 empty:hidden">
+        {saved && `Saved ${saved} to your downloads. It includes ${comparison ? 'the staffing comparison and ' : ''}every result below.`}
+      </p>
       {result ? (
         <>
+          <PrintSummary
+            name={name}
+            settings={settings}
+            venue={venue}
+            result={result}
+            comparison={comparison}
+            seed={seed}
+            model={MODEL_VERSION}
+          />
           <p className="text-sm text-neutral-600">
             From the simulated event shown above, start to finish. Waits add up time in line at every place.
           </p>
@@ -173,5 +211,21 @@ function Card({ label, note, value }) {
       <dd className="text-2xl font-semibold tracking-tight tabular-nums">{value}</dd>
       {note && <dd className="text-sm text-neutral-600">{note}</dd>}
     </div>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function PrintIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M6 7V3h8v4M6 14H4V8h12v6h-2M6 11h8v6H6z" strokeLinejoin="round" />
+    </svg>
   );
 }

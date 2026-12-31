@@ -1,29 +1,14 @@
 import { formatCount } from '../lib/format';
+import { LEAVE_REASONS as REASONS } from '../lib/labels';
+import { behaviorTotals } from '../lib/behaviorTotals';
 
 const percent = (part, whole) => (whole > 0 ? `${Math.round((100 * part) / whole)}%` : '—');
-
-const REASONS = {
-  done: 'Did everything they meant to',
-  'out of time': 'Ran out of time',
-  'worn out': 'Worn out',
-  'frustrated after long waits': 'Frustrated after long waits',
-  'gave up on something they came for': 'Gave up on something they came for',
-};
 
 /** What Lifelike visitors did: lines they skipped or left, booths, skipped plans and why people left. */
 export function BehaviorResults({ result, stations }) {
   const life = result.lifelike;
-  const totals = life.places.reduce(
-    (t, p) => ({ arrived: t.arrived + p.joined + p.balked, balked: t.balked + p.balked, reneged: t.reneged + p.reneged, switched: t.switched + p.switched }),
-    { arrived: 0, balked: 0, reneged: 0, switched: 0 },
-  );
-  const joined = totals.arrived - totals.balked;
-  // Share leaving a line, by how long they had waited, over every place.
-  const byWait = life.places[0].byWait.map((_, b) => {
-    const reached = life.places.reduce((s, p) => s + p.byWait[b].reached, 0);
-    const left = life.places.reduce((s, p) => s + p.byWait[b].left, 0);
-    return { from: life.places[0].byWait[b].from, to: life.places[0].byWait[b + 1]?.from, reached, left };
-  });
+  const totals = behaviorTotals(life);
+  const { joined, byWait } = totals;
   const reasons = Object.entries(life.reasons).sort((a, b) => b[1] - a[1]);
   const lined = stations.map((s, i) => ({ s, p: life.places[i] })).filter(({ p }) => p.joined + p.balked > 0);
 
