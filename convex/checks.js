@@ -84,10 +84,22 @@ export function checkVenue(venue) {
   inRange(venue.width, 5, 200, 'Venue width');
   inRange(venue.height, 5, 200, 'Venue height');
   inRange(venue.objects.length, 0, LIMITS.objects, 'Number of objects');
+  const ids = new Set();
   for (const o of venue.objects) {
+    if (o.id.length > 64 || ids.has(o.id)) throw new ConvexError('Each object needs its own id.');
+    ids.add(o.id);
+    if (o.stationId !== undefined && o.stationId.length > 64) throw new ConvexError('Invalid place on the floor plan.');
     inRange(o.w, 0.5, 200, 'Object width');
     inRange(o.h, 0.5, 200, 'Object height');
     inRange(o.x, 0, venue.width, 'Object position');
     inRange(o.y, 0, venue.height, 'Object position');
+  }
+}
+
+/** A new plan must be whole: every place on the floor plan is one of the plan's places. */
+export function checkPlanMatches(settings, venue) {
+  const places = new Set(settings.stations.map((s) => s.id));
+  for (const o of venue.objects) {
+    if (o.type === 'station' && !places.has(o.stationId)) throw new ConvexError('A place on the floor plan is missing from the plan.');
   }
 }

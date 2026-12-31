@@ -22,6 +22,7 @@ This describes the site as it is now. [What comes next](#what-comes-next) lists 
 |---|---|
 | Event setup | Start from a ready-made scenario (food distribution, campus career fair, outdoor festival) or an empty room, then set attendance, event length, how people arrive, total staff, and each place's staff, service time and share of visitors |
 | Venue editor | Add, drag and delete objects. Change the floor plan's size from 10 to 150 meters on each side |
+| Import from a picture | Copy our prompt into an AI chat you already use, attach a photo, sketch or floor plan, and bring back the file it writes. CrowdFlow checks the file, shows a preview, and lets you set the real width before you save. [More below](#import-from-a-picture) |
 | Simulation | Watch the crowd with play, pause, reset and skip to end. Pick 1×, 5×, 10× or 60×, or type any speed from 0.1× to 1,000×. Drag the progress bar to jump to any moment, forward or back |
 | Follow a person | Click anyone to see their traits, what they're trying to do and their last five decisions |
 | 3D view | Watch the same run in 3D from an orbiting camera, from overhead, or walking through the room at eye level. Staff stand behind each station. Editing stays in the top view |
@@ -238,6 +239,20 @@ Access is checked on the server for every request, not just hidden on the page.
 
 The simulation runs in your browser. The database only stores plans, accounts and staffing comparisons.
 
+## Import from a picture
+
+Drawing a venue by hand takes time, so you can start from a picture instead:
+
+1. Choose **Import from a picture** on the plans page or above a venue, then **Copy prompt**.
+2. Paste the prompt into an AI chat you already use, such as Claude, ChatGPT or Gemini, and attach a photo, a screenshot or a floor plan. If the chat asks for a real measurement, such as the width of the room, give it one: sizes decide how far people walk.
+3. Bring the file back: drop it in, choose it, or paste the reply.
+
+**CrowdFlow never receives your picture and never calls an AI service.** The picture only goes to the chat you choose, so avoid pictures that show faces or private details. CrowdFlow only reads the small text file the chat writes.
+
+The file is treated as untrusted. CrowdFlow checks it in your browser and again when the plan is saved. It also explains anything it can't use, with a request you can paste back into the chat to fix it. Pieces that stick out of the room are pulled inside, and names are cleaned up. Before you save, the preview shows the venue, anything missing (such as an exit), the chat's notes about its guesses and the real width, which rescales everything.
+
+**The result is a starting point to check, not an exact copy.** The chat guesses sizes and positions, and it never guesses staff, service times or attendance; places start with one staff member and typical service times. You can create a new plan from the file or replace the venue of the plan you're in, and undo that right away.
+
 ## What it can't do yet
 
 - People slow down in crowds, but the site doesn't show how crowded each area gets yet. With Lifelike visitors off, they can walk through another station's line; with it on, they go around other lines when there's another way.
@@ -254,5 +269,4 @@ The goal is for building an event to feel like building your own theme park in a
 
 - A heat map of busy areas, a dashboard with charts and side-by-side comparisons
 - Resizing, rotating, undo and zoom in the editor
-- Making a venue from a picture
 - Layout suggestions, more lifelike animation, and more ways to decorate a venue

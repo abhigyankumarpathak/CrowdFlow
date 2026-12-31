@@ -1,9 +1,11 @@
 import { useMutation, useQuery } from 'convex/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../convex/_generated/api';
 import { AppHeader } from '../components/AppHeader';
 import { Link } from '../components/Link';
 import { AddToAccount } from '../components/SharePanel';
+import { ImportDialog } from '../components/ImportDialog';
+import { VENUE_FILE } from '../lib/venueFile';
 import { VenueThumb } from '../components/VenueThumb';
 import { messageOf } from '../lib/errors';
 import { SCENARIOS, blankEvent } from '../lib/scenarios';
@@ -31,6 +33,34 @@ export function PlansPage({ workspaceId }) {
   const createPlan = useMutation(api.plans.create);
   const [creating, setCreating] = useState(null);
   const [error, setError] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [dropped, setDropped] = useState('');
+
+  // Dropping a venue file anywhere on the page opens the import with it.
+  useEffect(() => {
+    const over = (e) => {
+      if ([...e.dataTransfer.types].includes('Files')) e.preventDefault();
+    };
+    const drop = async (e) => {
+      const file = e.dataTransfer.files[0];
+      if (!file) return;
+      e.preventDefault();
+      // One byte past the limit is enough for the check to say the file is too large.
+      setDropped(await file.slice(0, VENUE_FILE.maxBytes + 1).text());
+      setImporting(true);
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('drop', drop);
+    };
+  }, []);
+
+  async function createImported(plan) {
+    const id = await createPlan({ workspaceId, ...plan });
+    navigate(`/plan/${id}`);
+  }
 
   const total = plans ? plans.account.length + plans.shared.length + plans.browser.length : 0;
 
@@ -105,12 +135,19 @@ export function PlansPage({ workspaceId }) {
 
         {total > 0 && yours}
         <section className="mt-12" aria-labelledby="examples-heading">
-          <h2 id="examples-heading" className="text-2xl font-semibold">
-            Start a new plan
-          </h2>
-          <p className="mt-1 text-neutral-600">
-            Build your own, or open an example and change anything. Examples are estimated layouts, not real venues.
-          </p>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="examples-heading" className="text-2xl font-semibold">
+                Start a new plan
+              </h2>
+              <p className="mt-1 text-neutral-600">
+                Build your own, or open an example and change anything. Examples are estimated layouts, not real venues.
+              </p>
+            </div>
+            <button type="button" className="btn" onClick={() => setImporting(true)}>
+              <PictureIcon /> Import from a picture
+            </button>
+          </div>
           <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[OWN, ...SCENARIOS].map((scenario) => (
               <li key={scenario.key}>
@@ -128,7 +165,26 @@ export function PlansPage({ workspaceId }) {
         {plans === undefined && <p className="mt-8 text-neutral-700">Loading your plans…</p>}
         {total === 0 && yours}
       </main>
+      <ImportDialog
+        open={importing}
+        initialText={dropped}
+        onClose={() => {
+          setImporting(false);
+          setDropped('');
+        }}
+        onCreate={createImported}
+      />
     </>
+  );
+}
+
+function PictureIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <rect x="2.5" y="4" width="15" height="12" rx="2" />
+      <circle cx="7" cy="8.5" r="1.5" />
+      <path d="m3 14 4.5-4 3.5 3 2.5-2 3.5 3" strokeLinejoin="round" />
+    </svg>
   );
 }
 

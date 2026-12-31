@@ -2,6 +2,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { useMemo, useState } from 'react';
 import { api } from '../../convex/_generated/api';
 import { EventForm } from '../components/EventForm';
+import { ImportDialog } from '../components/ImportDialog';
 import { Link } from '../components/Link';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { PlanHeader } from '../components/PlanHeader';
@@ -13,6 +14,7 @@ import { addAnother } from '../editor/objects';
 import { SEED } from '../lib/defaults';
 import { usePlanDraft } from '../lib/usePlanDraft';
 import { currentComparison } from '../lib/runs';
+import { navigate } from '../lib/router';
 import { buildVenue } from '../sim/venue';
 
 export function PlanPage({ workspaceId, planId }) {
@@ -44,6 +46,9 @@ function PlanWorkspace({ plan, workspaceId }) {
   const { draft, change, status, retry } = usePlanDraft(workspaceId, plan);
   const [sharing, setSharing] = useState(false);
   const [localRun, setLocalRun] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [undo, setUndo] = useState(null); // the plan before its venue was replaced
+  const createPlan = useMutation(api.plans.create);
   const target = { workspaceId, planId: plan._id };
   const saved = useQuery(api.runs.latest, target);
   const saveRun = useMutation(api.runs.save);
@@ -87,7 +92,14 @@ function PlanWorkspace({ plan, workspaceId }) {
             onLocal={setLocalRun}
             onSave={(run) => saveRun({ ...target, seed: SEED, ...run })}
           />
-          <VenueEditor settings={settings} venue={venue} network={network} seed={SEED} onChange={change} />
+          <VenueEditor
+            settings={settings}
+            venue={venue}
+            network={network}
+            seed={SEED}
+            onChange={change}
+            onImport={() => setImporting(true)}
+          />
           <ResultsPanel
             name={draft.name}
             settings={settings}
@@ -98,6 +110,49 @@ function PlanWorkspace({ plan, workspaceId }) {
           />
         </div>
       </main>
+      <ImportDialog
+        open={importing}
+        base={settings}
+        onClose={() => setImporting(false)}
+        onCreate={async (imported) => {
+          const id = await createPlan({ workspaceId, ...imported });
+          setImporting(false);
+          navigate(`/plan/${id}`);
+        }}
+        onReplace={(imported) => {
+          // Keep this plan's event settings; take the places, staff and paths from the picture.
+          const next = { ...settings, ...imported.settings };
+          if (!imported.settings.visitorGroups) delete next.visitorGroups;
+          setUndo({ settings, venue });
+          change({ settings: next, venue: imported.venue });
+          setImporting(false);
+        }}
+      />
+      {undo && (
+        <UndoBar
+          message="The venue was replaced with the one from your picture."
+          onUndo={() => {
+            change(undo);
+            setUndo(null);
+          }}
+          onDismiss={() => setUndo(null)}
+        />
+      )}
     </>
+  );
+}
+
+/** A floating bar offering to take back a big change, instead of asking first. */
+function UndoBar({ message, onUndo, onDismiss }) {
+  return (
+    <div role="status" className="chrome fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-wrap items-center gap-3 rounded-xl px-4 py-2.5">
+      <span className="text-sm">{message}</span>
+      <button type="button" className="btn btn-primary" onClick={onUndo}>
+        Undo
+      </button>
+      <button type="button" className="btn" onClick={onDismiss}>
+        Keep it
+      </button>
+    </div>
   );
 }

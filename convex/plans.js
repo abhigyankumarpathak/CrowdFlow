@@ -1,7 +1,7 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query } from './_generated/server';
 import { currentUserId, membership, planAccess, requirePlan, requireUser, usernameOf } from './access';
-import { LIMITS, checkSettings, checkVenue, checkWorkspaceId, cleanName } from './checks';
+import { LIMITS, checkPlanMatches, checkSettings, checkVenue, checkWorkspaceId, cleanName } from './checks';
 import { settingsValidator, venueValidator } from './schema';
 
 const target = { workspaceId: v.string(), planId: v.string() };
@@ -83,7 +83,11 @@ export async function insertPlan(ctx, workspaceId, { name, settings, venue }) {
 
 export const create = mutation({
   args: { workspaceId: v.string(), name: v.string(), settings: settingsValidator, venue: venueValidator },
-  handler: (ctx, { workspaceId, ...plan }) => insertPlan(ctx, workspaceId, plan),
+  handler: (ctx, { workspaceId, ...plan }) => {
+    // New plans, including imported ones, must be whole. Copies of saved plans are taken as they are.
+    checkPlanMatches(plan.settings, plan.venue);
+    return insertPlan(ctx, workspaceId, plan);
+  },
 });
 
 export const update = mutation({

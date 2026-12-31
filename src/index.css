@@ -395,3 +395,38 @@ h2 {
     animation: none;
   }
 }
+
+/* Modal sheets: a dimming scrim behind, growing in from the middle, leaving the same way. */
+.sheet {
+  margin: auto;
+  max-height: 90vh;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.25);
+}
+.sheet[open] {
+  animation: sheet-in 260ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0.35);
+  animation: scrim-in 260ms ease-out;
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(8px);
+  }
+}
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open] {
+    animation: scrim-in 150ms ease-out;
+  }
+}
+@media (prefers-contrast: more) {
+  .sheet {
+    border-color: var(--color-neutral-700);
+  }
+}

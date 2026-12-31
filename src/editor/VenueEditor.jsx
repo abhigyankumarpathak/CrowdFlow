@@ -15,7 +15,7 @@ import { usePlayback } from './usePlayback';
 const VenueView3D = lazy(() => import('../view3d/VenueView3D'));
 
 /** Leave out `onChange` to show the venue and simulation without editing. */
-export function VenueEditor({ settings, venue, network, seed, onChange }) {
+export function VenueEditor({ settings, venue, network, seed, onChange, onImport = null }) {
   const editable = Boolean(onChange);
   const [selectedId, setSelectedId] = useState(null);
   const [run, setRun] = useState(0);
@@ -87,7 +87,14 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
           Venue
         </h2>
         {editable ? (
-          <VenueSize venue={venue} onResize={(width, height) => onChange({ venue: resizeVenue(venue, width, height) })} />
+          <div className="flex flex-wrap items-center gap-2">
+            {onImport && (
+              <button type="button" className="btn" onClick={onImport}>
+                Import from a picture
+              </button>
+            )}
+            <VenueSize venue={venue} onResize={(width, height) => onChange({ venue: resizeVenue(venue, width, height) })} />
+          </div>
         ) : (
           <p className="text-sm text-neutral-600">
             {venue.width} × {venue.height} meters. Each square is 1 meter.
