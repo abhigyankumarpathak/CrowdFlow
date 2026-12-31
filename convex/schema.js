@@ -44,6 +44,7 @@ export const venueValidator = v.object({
   // All lengths are in meters.
   width: v.number(),
   height: v.number(),
+  outdoor: v.optional(v.boolean()), // grass and a fence instead of a floor and walls
   objects: v.array(
     v.object({
       id: v.string(),

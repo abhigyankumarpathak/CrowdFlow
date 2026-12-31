@@ -36,14 +36,49 @@ export function rubberBand(value, max, dimension) {
   return value > max ? max + resist(value - max) : value;
 }
 
+/**
+ * Kinds of place where a second one is another of the same, such as a second
+ * check-in desk: people use whichever looks quicker, not both. A second booth
+ * or stage is a different place to visit.
+ */
+const SAME_JOB = new Set(['registration', 'security', 'tickets', 'food', 'pickup', 'info', 'merch', 'firstaid', 'restroom', 'water']);
+
+/** One visitor group that follows the plan as it is: the places in order, with their shares. */
+export function groupsFromStations(stations) {
+  return [
+    {
+      id: crypto.randomUUID(),
+      name: 'Everyone',
+      share: 100,
+      stops: stations.map((s) => ({ places: [s.id], percent: s.visitPercent ?? 100 })),
+    },
+  ];
+}
+
+/** Wherever a visitor path stops at `originalId`, let people use `newId` instead. */
+function besideOriginal(settings, originalId, newId) {
+  const groups = settings.visitorGroups?.length
+    ? settings.visitorGroups
+    : groupsFromStations(settings.stations.filter((s) => s.id !== newId));
+  return groups.map((g) => ({
+    ...g,
+    stops: g.stops.map((stop) => (stop.places.includes(originalId) ? { ...stop, places: [...stop.places, newId] } : stop)),
+  }));
+}
+
 /** Add an object near the middle, on a spot nothing else is using. */
-export function addObject({ settings, venue }, item) {
+export function addObject({ settings, venue }, item, { copyOf = null, near = null } = {}) {
   const id = crypto.randomUUID();
-  const object = { id, type: item.type, w: item.w, h: item.h, ...freeSpot(venue, item) };
+  const object = { id, type: item.type, w: item.w, h: item.h, ...freeSpot(venue, item, near) };
   if (item.type !== 'station') return { id, settings, venue: { ...venue, objects: [...venue.objects, object] } };
   if (settings.stations.length >= MAX_STATIONS) return null;
 
-  const place = newPlace(item, id, placeName(item, settings.stations));
+  const original =
+    (copyOf && settings.stations.find((s) => s.id === copyOf)) ??
+    (SAME_JOB.has(item.category) ? settings.stations.find((s) => s.category === item.category) : null);
+  const place = copyOf && original
+    ? { ...original, id, name: placeName({ label: original.name }, settings.stations) }
+    : newPlace(item, id, placeName(item, settings.stations));
   let { totalStaff } = settings;
   let stations = settings.stations;
   if (isStaffed(place)) {
@@ -54,9 +89,14 @@ export function addObject({ settings, venue }, item) {
     if (donor && donor.staff > 1) stations = stations.map((s) => (s === donor ? { ...s, staff: s.staff - 1 } : s));
     else totalStaff += 1;
   }
-  stations = [...stations, place];
+  // Another of the same is listed right after the first.
+  const at = original ? stations.findIndex((s) => s.id === original.id) + 1 : stations.length;
+  stations = [...stations.slice(0, at), place, ...stations.slice(at)];
   const changes = { stations, totalStaff };
-  if (settings.visitorGroups) {
+  if (original) {
+    // Another of the same: people use whichever looks quicker.
+    changes.visitorGroups = besideOriginal({ ...settings, stations }, original.id, id);
+  } else if (settings.visitorGroups) {
     // Everyone may stop at a new place, as often as the catalog suggests. Change it per group.
     changes.visitorGroups = settings.visitorGroups.map((g) => ({
       ...g,
@@ -70,9 +110,17 @@ export function addObject({ settings, venue }, item) {
   };
 }
 
+/** Another place just like `stationId`, beside it on the floor plan, that people can use instead. */
+export function addAnother(plan, stationId) {
+  const object = plan.venue.objects.find((o) => o.type === 'station' && o.stationId === stationId);
+  if (!object) return null;
+  const item = { type: 'station', w: object.w, h: object.h };
+  return addObject(plan, item, { copyOf: stationId, near: { x: object.x, y: object.y } });
+}
+
 /** A name not already used, such as "Restrooms 2". */
 function placeName(item, stations) {
-  const base = item.label ?? 'Station';
+  const base = (item.label ?? 'Station').replace(/ \d+$/, '');
   const used = new Set(stations.map((s) => s.name));
   if (!used.has(base)) return base;
   let n = 2;
@@ -105,15 +153,18 @@ export function removeObject({ settings, venue }, object) {
   return { ...next, settings: { ...settings, ...changes } };
 }
 
-function freeSpot(venue, { w, h }) {
+/** The free spot closest to `near`, or to the middle. Leaves a meter around other objects when it can. */
+function freeSpot(venue, { w, h }, near = null) {
+  const gap = near ? 1 : 0;
   const overlaps = (x, y) =>
-    venue.objects.some((o) => x < o.x + o.w && x + w > o.x && y < o.y + o.h && y + h > o.y);
-  const cx = (venue.width - w) / 2;
-  const cy = (venue.height - h) / 2;
+    venue.objects.some((o) => x < o.x + o.w + gap && x + w + gap > o.x && y < o.y + o.h + gap && y + h + gap > o.y);
+  const cx = near ? near.x : (venue.width - w) / 2;
+  const cy = near ? near.y : (venue.height - h) / 2;
   let best = null;
   for (let x = 0; x <= venue.width - w; x += CELL) {
     for (let y = 0; y <= venue.height - h; y += CELL) {
-      const distance = Math.hypot(x - cx, y - cy);
+      // Beside something means in the same row first, so a second desk lines up with the first.
+      const distance = Math.hypot(x - cx, (y - cy) * (near ? 3 : 1));
       if ((!best || distance < best.distance) && !overlaps(x, y)) best = { x, y, distance };
     }
   }

@@ -9,13 +9,20 @@ import { TextField } from './TextField';
  * The settings of one place. Which fields appear depends on the kind of place:
  * only places served by staff have staff.
  */
-export function PlaceFields({ station, index, settings, onChange }) {
+export function PlaceFields({ station, index, settings, onChange, onAddAnother }) {
   const kind = kindOf(station);
   const item = categoryItem(station.category);
   const fresh = item ? defaultsFor(station) : null;
   const changed = fresh && !same(fresh, { ...station, staff: fresh.staff });
   const showPercent = settings.stations.length > 1 && !settings.visitorGroups?.length;
   const set = (changes) => onChange({ ...station, ...changes });
+  // Places people use instead of this one, because a visitor path lists them as one stop.
+  const names = new Map(settings.stations.map((s) => [s.id, s.name]));
+  const sameJob = new Set();
+  for (const g of settings.visitorGroups ?? []) {
+    for (const stop of g.stops) if (stop.places.includes(station.id)) for (const id of stop.places) sameJob.add(id);
+  }
+  sameJob.delete(station.id);
 
   return (
     <fieldset className="rounded-lg border border-neutral-200 p-3">
@@ -106,11 +113,23 @@ export function PlaceFields({ station, index, settings, onChange }) {
         />
       )}
       <p className="mt-1 text-sm text-neutral-600">{capacityText(station, kind)}</p>
-      {changed && (
-        <button type="button" className="btn mt-2 min-h-9 px-3" onClick={() => onChange(fresh)}>
-          Reset to default
-        </button>
+      {sameJob.size > 0 && (
+        <p className="mt-1 text-sm text-neutral-700">
+          People use this or {[...sameJob].map((id) => names.get(id)).join(' or ')}, whichever looks quicker.
+        </p>
       )}
+      <div className="mt-2 flex flex-wrap gap-2">
+        {onAddAnother && kind !== 'scheduled' && (
+          <button type="button" className="btn min-h-9 px-3" disabled={settings.stations.length >= 12} onClick={() => onAddAnother(station.id)}>
+            <span aria-hidden="true">+</span> Add another {station.name.replace(/ \d+$/, '')}
+          </button>
+        )}
+        {changed && (
+          <button type="button" className="btn min-h-9 px-3" onClick={() => onChange(fresh)}>
+            Reset to default
+          </button>
+        )}
+      </div>
     </fieldset>
   );
 }

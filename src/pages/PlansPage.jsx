@@ -4,8 +4,8 @@ import { api } from '../../convex/_generated/api';
 import { AccountLink } from '../components/AccountLink';
 import { Link } from '../components/Link';
 import { AddToAccount } from '../components/SharePanel';
-import { exampleSettings, exampleVenue } from '../lib/defaults';
 import { messageOf } from '../lib/errors';
+import { SCENARIOS } from '../lib/scenarios';
 import { navigate } from '../lib/router';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -13,25 +13,20 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 export function PlansPage({ workspaceId }) {
   const plans = useQuery(api.plans.list, { workspaceId });
   const createPlan = useMutation(api.plans.create);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(null);
   const [error, setError] = useState('');
 
   const total = plans ? plans.account.length + plans.shared.length + plans.browser.length : 0;
 
-  async function create() {
-    setCreating(true);
+  async function create(scenario) {
+    setCreating(scenario.key);
     setError('');
     try {
-      const id = await createPlan({
-        workspaceId,
-        name: 'Food distribution',
-        settings: exampleSettings(),
-        venue: exampleVenue(),
-      });
+      const id = await createPlan({ workspaceId, ...scenario.make() });
       navigate(`/plan/${id}`);
     } catch (e) {
       setError(messageOf(e, 'The plan could not be created. Check your connection.'));
-      setCreating(false);
+      setCreating(null);
     }
   }
 
@@ -43,11 +38,31 @@ export function PlansPage({ workspaceId }) {
       </div>
       <h1 className="mt-1 text-4xl leading-tight font-semibold tracking-tight">Your event plans</h1>
       <p className="mt-2 max-w-prose text-neutral-700">
-        See where lines will form, and how to share your staff between stations, before the doors open.
+        See where lines will form, and how to share your staff, before the doors open.
       </p>
-      <button type="button" className="btn btn-primary mt-6" disabled={creating} onClick={create}>
-        {creating ? 'Creating plan…' : 'New plan from food distribution example'}
-      </button>
+      <section className="mt-6" aria-labelledby="examples-heading">
+        <h2 id="examples-heading" className="text-lg font-semibold">
+          Start a new plan from an example
+        </h2>
+        <p className="text-sm text-neutral-600">Each example is an estimate to change, not a real venue.</p>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-3">
+          {SCENARIOS.map((scenario) => (
+            <li key={scenario.key}>
+              <button
+                type="button"
+                className="scenario-card flex h-full w-full flex-col items-start gap-1 rounded-xl border border-neutral-200 bg-white p-4 text-left disabled:opacity-60"
+                disabled={creating !== null}
+                onClick={() => create(scenario)}
+              >
+                <span className="font-semibold text-blue-800">
+                  {creating === scenario.key ? 'Creating plan…' : scenario.title}
+                </span>
+                <span className="text-sm text-neutral-700">{scenario.summary}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
       {error && (
         <p role="alert" className="mt-3 text-red-800">
           {error}
@@ -56,7 +71,7 @@ export function PlansPage({ workspaceId }) {
 
       {plans === undefined && <p className="mt-8 text-neutral-700">Loading your plans…</p>}
       {plans && !total && (
-        <p className="panel mt-8 text-neutral-700">No plans yet. The example gives you a working plan to change.</p>
+        <p className="panel mt-8 text-neutral-700">No plans yet. Each example gives you a working plan to change.</p>
       )}
       {plans && (
         <>

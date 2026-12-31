@@ -65,6 +65,7 @@ export function createGroups(settings, random, { network, fixedService }) {
       called: false, // whether any member has reached the front of the current line
       unserved: 0, // members still to be served at this station
       gaveUp: false,
+      missedRequired: false, // reached a session everyone in the group meant to attend after it ended
     };
     group.stop = group.visits[0]?.options[0] ?? 0; // the place they are at or heading to
     group.members = Array.from({ length: size }, (_, place) => {

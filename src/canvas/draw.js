@@ -1,6 +1,6 @@
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
-import { ROOM, ROOM_WALL, lookOf, staffSpots, tint, wallStretches } from './looks';
+import { OUTDOOR, ROOM, ROOM_WALL, lookOf, staffSpots, tint, wallStretches } from './looks';
 
 /** Colors of each kind of object, shared with the 3D view. */
 export const OBJECT_STYLE = {
@@ -26,22 +26,25 @@ export const SHOWN_AS = { gathering: 'walking' };
 const FONT = 'system-ui, sans-serif';
 const SHADOW = 'rgba(20, 24, 28, 0.28)';
 
-let speckle = null;
-/** The same speckled floor as the 3D view, as a repeating pattern. */
-function floorPattern(ctx) {
-  if (!speckle) {
-    speckle = document.createElement('canvas');
+const speckles = {};
+/** The same speckled floor, or grass, as the 3D view, as a repeating pattern. */
+function floorPattern(ctx, outdoor) {
+  const key = outdoor ? 'grass' : 'floor';
+  if (!speckles[key]) {
+    const speckle = document.createElement('canvas');
     speckle.width = speckle.height = 128;
     const c = speckle.getContext('2d');
-    c.fillStyle = ROOM.floorFromAbove;
+    c.fillStyle = outdoor ? OUTDOOR.groundFromAbove : ROOM.floorFromAbove;
     c.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 650; i++) {
+    for (let i = 0; i < (outdoor ? 1400 : 650); i++) {
       const v = Math.sin(i * 91.7) * 43758.5453;
-      c.fillStyle = i % 2 ? 'rgba(70,58,44,0.08)' : 'rgba(255,250,240,0.22)';
-      c.fillRect((i * 37.3) % 128, ((v - Math.floor(v)) * 128 * 7.1) % 128, 1.5, 1.5);
+      if (outdoor) c.fillStyle = i % 3 ? 'rgba(52,84,36,0.13)' : 'rgba(235,245,210,0.2)';
+      else c.fillStyle = i % 2 ? 'rgba(70,58,44,0.08)' : 'rgba(255,250,240,0.22)';
+      c.fillRect((i * 37.3) % 128, ((v - Math.floor(v)) * 128 * 7.1) % 128, outdoor ? 1 : 1.5, outdoor ? 2.5 : 1.5);
     }
+    speckles[key] = speckle;
   }
-  return ctx.createPattern(speckle, 'repeat');
+  return ctx.createPattern(speckles[key], 'repeat');
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -241,7 +244,7 @@ export function drawVenue(ctx, venue, names, scale, looks = new Map()) {
 function paintVenue(ctx, venue, names, scale, looks) {
   const width = venue.width * scale;
   const height = venue.height * scale;
-  ctx.fillStyle = floorPattern(ctx);
+  ctx.fillStyle = floorPattern(ctx, venue.outdoor);
   ctx.fillRect(0, 0, width, height);
 
   ctx.strokeStyle = ROOM.grid;
@@ -268,6 +271,20 @@ function paintVenue(ctx, venue, names, scale, looks) {
   for (const [side, place] of Object.entries(sides)) {
     for (const [a, b] of wallStretches(venue, side)) {
       const [x, y, w, h] = place(a * scale, b * scale);
+      if (venue.outdoor) {
+        // A fence: a rail with posts every 2.5 meters.
+        const across = side === 'top' || side === 'bottom';
+        const rail = Math.max(2, t * 0.45);
+        ctx.fillStyle = OUTDOOR.fence;
+        if (across) ctx.fillRect(x, y + (h - rail) / 2, w, rail);
+        else ctx.fillRect(x + (w - rail) / 2, y, rail, h);
+        ctx.fillStyle = OUTDOOR.fenceTop;
+        for (let d = 0; d <= (across ? w : h); d += 2.5 * scale) {
+          if (across) ctx.fillRect(x + d - rail, y, rail * 2, h);
+          else ctx.fillRect(x, y + d - rail, w, rail * 2);
+        }
+        continue;
+      }
       ctx.fillStyle = ROOM.wall;
       ctx.fillRect(x, y, w, h);
       ctx.fillStyle = ROOM.trim;

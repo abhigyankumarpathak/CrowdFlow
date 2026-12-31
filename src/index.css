@@ -123,3 +123,24 @@ body {
     border-color: #404040;
   }
 }
+
+.scenario-card {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 100ms ease-out, border-color 150ms ease-out;
+}
+.scenario-card:hover:not(:disabled) {
+  border-color: #93c5fd;
+}
+.scenario-card:active:not(:disabled) {
+  transform: scale(0.98);
+  background: #f5f5f7;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scenario-card {
+    transition: none;
+  }
+  .scenario-card:active:not(:disabled) {
+    transform: none;
+  }
+}

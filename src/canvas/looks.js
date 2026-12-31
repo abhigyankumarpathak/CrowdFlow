@@ -19,6 +19,15 @@ export const ROOM = {
   sign: '#f5d28a', // the small accent line on station signs
 };
 
+/** An outdoor venue: grass inside a low fence. */
+export const OUTDOOR = {
+  outside: '#c9d3bd',
+  ground: '#9cb77f',
+  groundFromAbove: '#a9c28c',
+  fence: '#7a6a55',
+  fenceTop: '#5c4f3f',
+};
+
 /** Thickness of the outer walls, in meters. */
 export const ROOM_WALL = 0.2;
 /** How close an entrance or exit must be to an edge to open the outer wall there. */

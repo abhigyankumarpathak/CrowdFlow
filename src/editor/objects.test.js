@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { exampleSettings, exampleVenue } from '../lib/defaults';
 import { settingsProblems } from '../sim/settings';
 import { buildVenue } from '../sim/venue';
-import { PALETTE, PLACE_ITEMS, addObject, removeObject, snapInside } from './objects';
+import { PALETTE, PLACE_ITEMS, addAnother, addObject, removeObject, snapInside } from './objects';
+import { runSimulation } from '../sim/simulation';
 
 const plan = () => ({ settings: exampleSettings(), venue: exampleVenue() });
 const item = (key) => PALETTE.find((p) => p.key === key) ?? PLACE_ITEMS.find((p) => p.category === key);
@@ -45,6 +46,29 @@ describe('venue editing', () => {
     const object = added.venue.objects.find((o) => o.id === added.id);
     const removed = removeObject(added, object);
     expect(removed.settings.visitorGroups[0].stops).toHaveLength(1);
+  });
+
+  it('adds a second check-in that people use instead of the first, not as well', () => {
+    const next = addAnother(plan(), 'check-in');
+    const [first, second] = next.settings.stations;
+    expect(second).toMatchObject({ name: 'Check-in 2', staff: 1, serviceSeconds: first.serviceSeconds });
+    expect(next.settings.totalStaff).toBe(6);
+    expect(next.settings.visitorGroups[0].stops.map((s) => s.places)).toEqual([['check-in', second.id], ['pickup']]);
+    expect(settingsProblems(next.settings)).toEqual([]);
+    const network = buildVenue(next.venue, next.settings.stations);
+    expect(network.problems).toEqual([]);
+    const result = runSimulation(next.settings, { seed: 1, network });
+    expect(result.places[0].visits + result.places[1].visits).toBe(400);
+    expect(result.places[1].visits).toBeGreaterThan(50);
+    const [a, b] = next.venue.objects.filter((o) => o.type === 'station').slice(0, 1).concat(next.venue.objects.slice(-1));
+    expect(b.y).toBe(a.y);
+  });
+
+  it('treats a second pickup from the catalog as another of the same', () => {
+    let next = addObject(plan(), item('pickup'));
+    next = addAnother(next, 'pickup');
+    const stops = next.settings.visitorGroups[0].stops.map((s) => s.places.length);
+    expect(stops).toEqual([1, 3]);
   });
 
   it('removes the staff of the last staffed place from the total', () => {

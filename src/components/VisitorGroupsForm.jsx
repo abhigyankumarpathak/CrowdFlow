@@ -1,18 +1,7 @@
+import { groupsFromStations } from '../editor/objects';
 import { MAX_STOPS, MAX_VISITOR_GROUPS, RANGES } from '../sim/settings';
 import { NumberField } from './NumberField';
 import { TextField } from './TextField';
-
-/** Start from the plan as it is: one group, stopping where the shares say. */
-function groupsFromStations(stations) {
-  return [
-    {
-      id: crypto.randomUUID(),
-      name: 'Everyone',
-      share: 100,
-      stops: stations.map((s) => ({ places: [s.id], percent: s.visitPercent ?? 100 })),
-    },
-  ];
-}
 
 /**
  * Different kinds of visitors, each with its own path. A stop can list several

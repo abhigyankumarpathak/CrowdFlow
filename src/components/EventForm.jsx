@@ -15,7 +15,7 @@ const HINTS = {
 
 const clock = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 
-export function EventForm({ settings, onChange }) {
+export function EventForm({ settings, onChange, onAddAnother }) {
   const custom = settings.arrivalPattern === 'custom';
   const problems = settingsProblems(settings);
   const step = intervalMinutes(settings.durationMinutes);
@@ -137,10 +137,14 @@ export function EventForm({ settings, onChange }) {
           station={station}
           index={i}
           settings={settings}
+          onAddAnother={onAddAnother}
           onChange={(next) => set({ stations: settings.stations.map((s, j) => (j === i ? next : s)) })}
         />
       ))}
-      <p className="text-sm text-neutral-600">Add or remove places on the floor plan.</p>
+      <p className="text-sm text-neutral-600">
+        Add or remove places on the floor plan. A second check-in, pickup or food stand works alongside the first: people
+        use whichever looks quicker.
+      </p>
 
       <details className="group rounded-lg border border-neutral-200" open={Boolean(settings.visitorGroups?.length)}>
         <summary className="flex min-h-11 cursor-pointer items-center justify-between px-3 text-sm font-medium select-none">

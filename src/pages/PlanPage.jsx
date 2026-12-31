@@ -8,6 +8,7 @@ import { ResultsPanel } from '../components/ResultsPanel';
 import { SharePanel } from '../components/SharePanel';
 import { StaffingPanel } from '../components/StaffingPanel';
 import { VenueEditor } from '../editor/VenueEditor';
+import { addAnother } from '../editor/objects';
 import { SEED } from '../lib/defaults';
 import { usePlanDraft } from '../lib/usePlanDraft';
 import { buildVenue } from '../sim/venue';
@@ -62,7 +63,14 @@ function PlanWorkspace({ plan, workspaceId }) {
             <SharePanel plan={plan} workspaceId={workspaceId} />
           </div>
         )}
-        <EventForm settings={settings} onChange={(next) => change({ settings: next })} />
+        <EventForm
+          settings={settings}
+          onChange={(next) => change({ settings: next })}
+          onAddAnother={(stationId) => {
+            const next = addAnother({ settings, venue }, stationId);
+            if (next) change({ settings: next.settings, venue: next.venue });
+          }}
+        />
         <div className="grid grid-cols-1 content-start gap-4">
           <StaffingPanel
             settings={settings}

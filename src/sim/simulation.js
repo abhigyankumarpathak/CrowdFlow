@@ -171,6 +171,8 @@ export function createSimulation(settings, { seed, network = null, fixedService 
     const at = group.clock;
     if (at >= station.closesAt) {
       station.missed += group.members.length;
+      // Missing an optional session is fine; missing one everyone in the group meant to attend is not.
+      if (group.visits[group.visited]?.required) group.missedRequired = true;
       moveOn(group, station.network?.front, at);
       return;
     }
@@ -245,7 +247,7 @@ export function createSimulation(settings, { seed, network = null, fixedService 
       const last = group.visited === group.visits.length - 1;
       for (const person of members) {
         person.state = 'gathering';
-        if (last && !group.gaveUp) person.finishedAt = until;
+        if (last && !group.gaveUp && !group.missedRequired) person.finishedAt = until;
       }
       group.unserved -= members.length;
       if (group.unserved === 0) {

@@ -17,7 +17,7 @@ import {
   Vector3,
 } from 'three';
 import { OBJECT_STYLE } from '../canvas/draw';
-import { ROOM, doorGaps, tint, wallStretches } from '../canvas/looks';
+import { OUTDOOR, ROOM, doorGaps, tint, wallStretches } from '../canvas/looks';
 
 /** The room and its furniture, built from the plan. Meters; the plan's y is z here. */
 
@@ -51,17 +51,18 @@ function canvasTexture(width, height, paint) {
 }
 
 /** Repeatable speckled floor. A fixed pattern, not random, so it looks the same every time. */
-function floorTexture() {
+function floorTexture(outdoor) {
   const texture = canvasTexture(256, 256, (c, w, h) => {
-    c.fillStyle = ROOM.floor;
+    c.fillStyle = outdoor ? OUTDOOR.ground : ROOM.floor;
     c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < (outdoor ? 5200 : 2600); i++) {
       const v = Math.sin(i * 91.7) * 43758.5453;
       const r = v - Math.floor(v);
       const x = (i * 37.3) % w;
       const y = (r * h * 7.1) % h;
-      c.fillStyle = i % 2 ? 'rgba(70,58,44,0.07)' : 'rgba(255,250,240,0.18)';
-      c.fillRect(x, y, 2, 2);
+      if (outdoor) c.fillStyle = i % 3 ? 'rgba(52,84,36,0.16)' : 'rgba(235,245,210,0.22)';
+      else c.fillStyle = i % 2 ? 'rgba(70,58,44,0.07)' : 'rgba(255,250,240,0.18)';
+      c.fillRect(x, y, outdoor ? 1.5 : 2, outdoor ? 4 : 2);
     }
   });
   texture.wrapS = texture.wrapT = RepeatWrapping;
@@ -240,13 +241,16 @@ export function buildRoom(venue, names, shadow, looks = new Map()) {
   const { width, height } = venue;
   const root = new Group();
 
-  const floorMap = floorTexture();
+  const { outdoor } = venue;
+  const floorMap = floorTexture(outdoor);
   floorMap.repeat.set(width / 6, height / 6);
   const floor = flat(width, height, lit('#ffffff', { map: floorMap }), 0);
   floor.position.set(width / 2, 0, height / 2);
-  const outside = flat(400, 400, lit(ROOM.outside), -0.02);
+  const outside = flat(400, 400, lit(outdoor ? OUTDOOR.outside : ROOM.outside), -0.02);
   outside.position.set(width / 2, -0.02, height / 2);
   root.add(outside, floor, gridLines(width, height));
+  // Outdoors, a low fence stands in for the walls; there is no ceiling or wall over the gates.
+  const wallHeight = outdoor ? 1.1 : WALL_HEIGHT;
 
   // Far, near, left and right walls, with the outward direction of each.
   const sides = [
@@ -257,8 +261,8 @@ export function buildRoom(venue, names, shadow, looks = new Map()) {
   ].map((side) => {
     const tall = new Group();
     const low = new Group();
-    const paint = lit(ROOM.wall);
-    const trim = lit(ROOM.trim);
+    const paint = lit(outdoor ? OUTDOOR.fence : ROOM.wall);
+    const trim = lit(outdoor ? OUTDOOR.fenceTop : ROOM.trim);
     // Stretches that reach a corner run on past it, so the corners close.
     const stretches = wallStretches(venue, side.name).map(([a, b]) => [
       a <= 0 ? -0.2 : a,
@@ -266,8 +270,21 @@ export function buildRoom(venue, names, shadow, looks = new Map()) {
     ]);
     for (const [a, b] of stretches) {
       const [x, z, w, d] = side.place(a, b);
-      const wall = box(w, WALL_HEIGHT, d, paint);
-      wall.position.set(x, WALL_HEIGHT / 2, z);
+      const wall = outdoor ? box(w, 0.12, d * 0.4, paint) : box(w, wallHeight, d, paint);
+      wall.position.set(x, outdoor ? 0.95 : wallHeight / 2, z);
+      if (outdoor) {
+        const lower = box(w, 0.1, d * 0.4, paint);
+        lower.position.set(x, 0.45, z);
+        tall.add(lower);
+        const along = w > d ? 'x' : 'z';
+        const long = Math.max(w, d);
+        for (let p = -long / 2; p <= long / 2 + 0.01; p += 2.5) {
+          const post = box(0.12, wallHeight, 0.12, trim);
+          post.position.set(x, wallHeight / 2, z);
+          post.position[along] += p;
+          tall.add(post);
+        }
+      }
       const base = box(w + 0.02, 0.12, d + 0.02, trim);
       base.position.set(x, 0.06, z);
       tall.add(wall, base);
@@ -276,7 +293,7 @@ export function buildRoom(venue, names, shadow, looks = new Map()) {
       low.add(curb);
     }
     // Over each doorway, the wall continues above the door.
-    for (const [a, b] of doorGaps(venue, side.name)) {
+    for (const [a, b] of outdoor ? [] : doorGaps(venue, side.name)) {
       const [x, z, w, d] = side.place(a, b);
       const header = box(w, WALL_HEIGHT - DOOR_HEIGHT, d, paint);
       header.position.set(x, (WALL_HEIGHT + DOOR_HEIGHT) / 2, z);
@@ -291,7 +308,7 @@ export function buildRoom(venue, names, shadow, looks = new Map()) {
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.set(width / 2, WALL_HEIGHT, height / 2);
   ceiling.visible = false;
-  root.add(ceiling);
+  if (!outdoor) root.add(ceiling);
 
   const labels = [];
   for (const object of venue.objects) {
