@@ -83,6 +83,9 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
   }
   const crowding = crowdingArea(grid);
   const cache = new Map();
+  // Lifelike visitors (who also avoid lines) take good routes rather than the very shortest, found much faster.
+  // Everyone else keeps the shortest route, so older plans give the same results.
+  const greed = avoidLines ? 1.4 : 1;
   return {
     problems: [],
     outdoor: Boolean(venue.outdoor),
@@ -95,7 +98,7 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
       const key = (from * cols * rows + to) * ROUTE_VARIANTS + variant;
       let route = cache.get(key);
       if (!route) {
-        route = measure(findPath(grid, from, to, costs[variant]), cols);
+        route = measure(findPath(grid, from, to, costs[variant], greed), cols);
         route.crowdCells = route.points.map(([x, y]) => crowding.cellAt(x, y));
         cache.set(key, route);
       }

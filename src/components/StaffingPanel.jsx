@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { formatCount, formatWait } from '../lib/format';
 import { same } from '../lib/same';
 import { compareStaffing, countSplits } from '../sim/compare';
@@ -91,70 +91,79 @@ function Comparison({ comparison, stations: all, showGaveUp }) {
   const columns = all.flatMap((s, i) => (isStaffed(s) ? [i] : []));
   const stations = columns.map((i) => all[i]);
   const isSame = (a, b) => same(a.staff, b.staff);
+  const [open, setOpen] = useState(true);
+  const tableId = useId();
   return (
     <>
-      <p className="mt-4 text-2xl leading-tight font-semibold tracking-tight">{headline}</p>
-      <p className="mt-1 max-w-prose">{detail}</p>
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-left text-sm tabular-nums">
-          <caption className="pb-2 text-left text-neutral-600">
-            Averages from {trials} simulated events per row. Every row faces the same arrivals.
-            {rows.length < splitsTested &&
-              ` ${splitsTested.toLocaleString()} splits were tested${search === 'staged' ? ' in stages' : ''}; these are the strongest and yours.`}
-          </caption>
-          <thead>
-            <tr className="border-b border-neutral-400">
-              {stations.map((s) => (
-                <th key={s.id} scope="col" className="py-2 pr-4 font-semibold">
-                  {s.name}
-                </th>
-              ))}
-              {[
-                'Middle wait',
-                'Long wait (19 in 20)',
-                'Longest line',
-                'Finished per hour',
-                'Not finished',
-                ...(showGaveUp ? ['Gave up'] : []),
-                'Plan',
-              ].map((h) => (
-                <th key={h} scope="col" className="py-2 pr-4 font-semibold">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const isBest = isSame(row, best);
-              const marks = [isBest && 'Best', isSame(row, current) && 'Your plan'].filter(Boolean).join(', ');
-              return (
-                <tr
-                  key={row.staff.join('-')}
-                  className={`border-b border-neutral-200 ${isBest ? 'bg-green-50' : ''} ${marks ? 'font-semibold' : ''}`}
-                >
-                  {columns.map((index) => (
-                    <td key={all[index].id} className="py-2 pr-4">
-                      {row.staff[index]}
-                    </td>
-                  ))}
-                  <td className="py-2 pr-4">{formatWait(row.medianWait)}</td>
-                  <td className="py-2 pr-4">{formatWait(row.p95Wait)}</td>
-                  <td className="py-2 pr-4">{formatCount(row.peakQueue)}</td>
-                  <td className="py-2 pr-4">{formatCount(row.perHour)}</td>
-                  <td className="py-2 pr-4">{formatCount(row.unfinished)}</td>
-                  {showGaveUp && <td className="py-2 pr-4">{formatCount(row.gaveUp)}</td>}
-                  <td className="py-2 pr-4">{marks}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-prose text-2xl leading-tight font-semibold tracking-tight">{headline}</p>
+        <button type="button" className="btn" aria-expanded={open} aria-controls={tableId} onClick={() => setOpen(!open)}>
+          {open ? 'Hide details' : `Show details (${rows.length} ${rows.length === 1 ? 'plan' : 'plans'})`}
+        </button>
       </div>
-      <p className="mt-3 text-sm text-neutral-600">
-        {improved && 'The best plan was checked again with new arrivals. '}
-        These are estimates that depend on the numbers you entered. They do not show that a venue is safe.
-      </p>
+      <div id={tableId} hidden={!open}>
+        <p className="mt-1 max-w-prose">{detail}</p>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-sm tabular-nums">
+            <caption className="pb-2 text-left text-neutral-600">
+              Averages from {trials} simulated events per row. Every row faces the same arrivals.
+              {rows.length < splitsTested &&
+                ` ${splitsTested.toLocaleString()} splits were tested${search === 'staged' ? ' in stages' : ''}; these are the strongest and yours.`}
+            </caption>
+            <thead>
+              <tr className="border-b border-neutral-400">
+                {stations.map((s) => (
+                  <th key={s.id} scope="col" className="py-2 pr-4 font-semibold">
+                    {s.name}
+                  </th>
+                ))}
+                {[
+                  'Middle wait',
+                  'Long wait (19 in 20)',
+                  'Longest line',
+                  'Finished per hour',
+                  'Not finished',
+                  ...(showGaveUp ? ['Gave up'] : []),
+                  'Plan',
+                ].map((h) => (
+                  <th key={h} scope="col" className="py-2 pr-4 font-semibold">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const isBest = isSame(row, best);
+                const marks = [isBest && 'Best', isSame(row, current) && 'Your plan'].filter(Boolean).join(', ');
+                return (
+                  <tr
+                    key={row.staff.join('-')}
+                    className={`border-b border-neutral-200 ${isBest ? 'bg-green-50' : ''} ${marks ? 'font-semibold' : ''}`}
+                  >
+                    {columns.map((index) => (
+                      <td key={all[index].id} className="py-2 pr-4">
+                        {row.staff[index]}
+                      </td>
+                    ))}
+                    <td className="py-2 pr-4">{formatWait(row.medianWait)}</td>
+                    <td className="py-2 pr-4">{formatWait(row.p95Wait)}</td>
+                    <td className="py-2 pr-4">{formatCount(row.peakQueue)}</td>
+                    <td className="py-2 pr-4">{formatCount(row.perHour)}</td>
+                    <td className="py-2 pr-4">{formatCount(row.unfinished)}</td>
+                    {showGaveUp && <td className="py-2 pr-4">{formatCount(row.gaveUp)}</td>}
+                    <td className="py-2 pr-4">{marks}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-sm text-neutral-600">
+          {improved && 'The best plan was checked again with new arrivals. '}
+          These are estimates that depend on the numbers you entered. They do not show that a venue is safe.
+        </p>
+      </div>
     </>
   );
 }

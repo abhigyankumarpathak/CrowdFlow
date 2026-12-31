@@ -3,9 +3,9 @@ import { checkSettings, checkVenue } from '../../convex/checks';
 import { settingsProblems } from '../sim/settings';
 import { createSimulation } from '../sim/simulation';
 import { buildVenue } from '../sim/venue';
-import { SCENARIOS } from './scenarios';
+import { SCENARIOS, blankEvent } from './scenarios';
 
-describe.each(SCENARIOS)('the $title scenario', ({ make }) => {
+describe.each([...SCENARIOS, { title: 'blank event', make: blankEvent }])('the $title scenario', ({ make }) => {
   const { settings, venue } = make();
 
   it('is a valid plan the database accepts', () => {

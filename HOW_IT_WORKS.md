@@ -107,9 +107,9 @@ Normally each person takes one turn. For each station, you can choose **Serve fa
 
 After their last station, people walk to the exit. Every person ends in exactly one of three ways: **finished**, **left early** (with a reason) or **still there** when the event ended. Not finished means left early plus still there, and that number is always shown.
 
-### 7. Lifelike visitors (optional)
+### 7. Lifelike visitors
 
-Turn on **Lifelike visitors** under Visitors for people who act more like real visitors. It is off by default, and with it off the results are exactly the same as before. With it on:
+**Lifelike visitors**, in the Visitors section, makes people act more like real visitors. New plans start with it on, along with restrooms, hunger, thirst and tiredness. Turn it off for the simplest model, where everyone follows their path and waits their turn; plans saved before it existed stay off and give exactly the results they always gave. With it on:
 
 - **People judge lines by what they can see.** They count the people in line, guess how long it will take (usually too long) and compare that with how long they're willing to wait. The longer a line looks, the likelier they skip it.
 - **Patience depends on what's at the end.** Someone who needs food at a distribution waits far longer than someone at a festival booth. Waiting alone, or in a line that has stopped moving, uses up patience faster.

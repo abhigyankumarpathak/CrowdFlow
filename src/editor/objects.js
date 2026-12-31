@@ -170,3 +170,25 @@ function freeSpot(venue, { w, h }, near = null) {
   }
   return best ? { x: best.x, y: best.y } : { x: 0, y: 0 };
 }
+
+/** Smallest and largest venue, in meters. */
+export const VENUE_SIZE = [10, 150];
+
+/**
+ * The venue at a new size. Anything against the right or bottom wall, such as
+ * a door, stays against it; everything else stays where it is, moved in just
+ * enough to fit inside. Long walls are shortened to fit.
+ */
+export function resizeVenue(venue, width, height) {
+  const edge = 0.01;
+  const objects = venue.objects.map((o) => {
+    const w = Math.min(o.w, width);
+    const h = Math.min(o.h, height);
+    let x = o.x + o.w >= venue.width - edge && o.x > edge ? width - w : o.x;
+    let y = o.y + o.h >= venue.height - edge && o.y > edge ? height - h : o.y;
+    x = Math.min(Math.max(0, x), width - w);
+    y = Math.min(Math.max(0, y), height - h);
+    return x === o.x && y === o.y && w === o.w && h === o.h ? o : { ...o, x, y, w, h };
+  });
+  return { ...venue, width, height, objects };
+}

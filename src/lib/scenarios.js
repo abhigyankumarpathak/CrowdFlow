@@ -12,6 +12,12 @@ const door = (type, n, x, y, w, h) => ({ id: `${type}-${n}`, type, x, y, w, h })
 const piece = (type, n, x, y, w, h) => ({ id: `${type}-${n}`, type, x, y, w, h });
 const stop = (places, percent = 100) => ({ places: [].concat(places), percent });
 
+/**
+ * New plans start with Lifelike visitors and needs on (user decision 2026-12-31). Plans saved before then have
+ * neither setting, so they keep giving the results they always gave.
+ */
+const LIFELIKE = { lifelike: true, needs: true };
+
 /** A food distribution: check in, then pick up supplies. The question CrowdFlow answers first. */
 function foodDistribution() {
   const settings = exampleSettings();
@@ -21,7 +27,8 @@ function foodDistribution() {
   // for the usual two hours.
   settings.opensAtMinute = 5;
   settings.durationMinutes = 125;
-  settings.crowd = 'needs'; // used when Lifelike visitors is on
+  settings.crowd = 'needs';
+  Object.assign(settings, LIFELIKE);
   settings.stations = [
     { ...settings.stations[0] },
     { ...settings.stations[1] },
@@ -54,7 +61,8 @@ function careerFair() {
   const boothIds = booths.map((_, i) => `employer-${i + 1}`);
   const settings = {
     attendance: 600,
-    crowd: 'students', // used when Lifelike visitors is on
+    crowd: 'students',
+    ...LIFELIKE,
     durationMinutes: 180,
     arrivalPattern: 'waves',
     customArrivals: [],
@@ -117,7 +125,8 @@ function careerFair() {
 function festival() {
   const settings = {
     attendance: 1500,
-    crowd: 'browsers', // used when Lifelike visitors is on
+    crowd: 'browsers',
+    ...LIFELIKE,
     durationMinutes: 240,
     arrivalPattern: 'steady',
     customArrivals: [],
@@ -219,3 +228,29 @@ export const SCENARIOS = [
     make: festival,
   },
 ];
+
+/**
+ * An empty room to build your own event in: a door in, a door out and one
+ * place, since every plan needs at least one. Change the size, add places and
+ * set your own numbers.
+ */
+export function blankEvent() {
+  const checkIn = place('registration', 'check-in', 'Check-in', { staff: 2 });
+  return {
+    name: 'My event',
+    settings: {
+      attendance: 200,
+      durationMinutes: 120,
+      arrivalPattern: 'steady',
+      customArrivals: [],
+      totalStaff: 2,
+      stations: [checkIn],
+      ...LIFELIKE,
+    },
+    venue: {
+      width: 30,
+      height: 20,
+      objects: [door('entrance', 1, 0, 9, 2, 1.5), door('exit', 1, 28, 9, 2, 1.5), at('check-in', 8, 9, 3, 1)],
+    },
+  };
+}

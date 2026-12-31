@@ -2,7 +2,7 @@
 
 CrowdFlow compares plans under stated assumptions. It does not predict exactly what will happen at a real event, and it does not certify that a venue is safe. This page lists what the simulation is checked against, what we measured, and which numbers are only our estimates.
 
-All results below come from the automated tests (`npm test`) or from running the three ready-made scenarios with seeds 1 to 5. Model version 5, 2026-12-31.
+All results below come from the automated tests (`npm test`) or from running the three ready-made scenarios with seeds 1 to 5. Model version 5, 2026-12-31. Version 6 changed only how Lifelike visitors find routes, which makes them faster to simulate; the figures were not rerun.
 
 ## 1. The engine's arithmetic
 

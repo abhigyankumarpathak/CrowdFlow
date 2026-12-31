@@ -6,7 +6,9 @@ import { TIME_STEP, createSimulation } from '../sim/simulation';
 import { FloorPlan } from './FloorPlan';
 import { PersonPanel } from '../components/PersonPanel';
 import { AddPlaceMenu } from './AddPlaceMenu';
-import { PALETTE, addObject, objectName, removeObject } from './objects';
+import { PALETTE, addAnother, addObject, objectName, removeObject, resizeVenue } from './objects';
+import { PlaceFields } from '../components/PlaceFields';
+import { VenueSize } from './VenueSize';
 
 const SPEEDS = [1, 2, 5, 10, 60];
 // Three.js loads only when someone opens the 3D view.
@@ -120,6 +122,13 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
   const pickedPerson = pickedId === null ? null : (simulation?.people.find((p) => p.id === pickedId) ?? null);
   const pick = useCallback((id) => setPicked(id === null ? null : { simulation, id }), [simulation]);
 
+  // The place picked on the floor plan, so its settings show right under it.
+  const selectedPlace = (() => {
+    if (selected?.type !== 'station') return null;
+    const index = settings.stations.findIndex((s) => s.id === selected.stationId);
+    return index < 0 ? null : { station: settings.stations[index], index };
+  })();
+
   const isLastStation = (object) => object?.type === 'station' && settings.stations.length === 1;
 
   return (
@@ -128,9 +137,13 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
         <h2 id="venue-heading" className="text-lg font-semibold">
           Venue
         </h2>
-        <p className="text-sm text-neutral-600">
-          {venue.width} × {venue.height} meters. Each square is 1 meter.
-        </p>
+        {editable ? (
+          <VenueSize venue={venue} onResize={(width, height) => onChange({ venue: resizeVenue(venue, width, height) })} />
+        ) : (
+          <p className="text-sm text-neutral-600">
+            {venue.width} × {venue.height} meters. Each square is 1 meter.
+          </p>
+        )}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -222,6 +235,33 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
           </button>
         )}
       </div>
+
+      {building && selectedPlace && (
+        <section className="mt-3 rounded-lg border border-neutral-300 bg-white p-3" aria-label={`Settings for ${selectedPlace.station.name}`}>
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-base font-semibold">{selectedPlace.station.name || 'Place'}</h3>
+            <button type="button" className="btn" onClick={() => setSelectedId(null)}>
+              Done
+            </button>
+          </div>
+          <div className="mt-2">
+            <PlaceFields
+              station={selectedPlace.station}
+              index={selectedPlace.index}
+              settings={settings}
+              onAddAnother={(stationId) => {
+                const next = addAnother({ settings, venue }, stationId);
+                if (next) onChange({ venue: next.venue, settings: next.settings });
+              }}
+              onChange={(station) =>
+                onChange({
+                  settings: { ...settings, stations: settings.stations.map((s, j) => (j === selectedPlace.index ? station : s)) },
+                })
+              }
+            />
+          </div>
+        </section>
+      )}
 
       {pickedPerson && (
         <PersonPanel person={pickedPerson} simulation={simulation} settings={settings} onClose={() => setPicked(null)} />

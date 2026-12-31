@@ -15,19 +15,36 @@ const STEPS = [
  * `costs`, at least 1 per cell, makes some cells less attractive to walk on.
  * Returns the list of cells from start to goal, or null when there is no route.
  */
-export function findPath({ cols, rows, blocked }, start, goal, costs = null) {
+// Work space reused between searches on the same grid, so a search allocates nothing.
+const spaces = new WeakMap();
+function spaceFor(grid, size) {
+  let space = spaces.get(grid);
+  if (!space || space.cost.length !== size) {
+    space = { cost: new Float64Array(size), from: new Int32Array(size), done: new Uint8Array(size), heap: createHeap(size) };
+    spaces.set(grid, space);
+  }
+  return space;
+}
+
+/**
+ * `greed` above 1 searches toward the goal more eagerly: much faster, with routes
+ * at most that many times longer than the shortest. 1 gives the shortest route.
+ */
+export function findPath(grid, start, goal, costs = null, greed = 1) {
+  const { cols, rows, blocked } = grid;
   if (blocked[start] || blocked[goal]) return null;
   const goalCol = goal % cols;
   const goalRow = Math.floor(goal / cols);
   const estimate = (col, row) => {
     const dx = Math.abs(col - goalCol);
     const dy = Math.abs(row - goalRow);
-    return Math.max(dx, dy) + (DIAGONAL - 1) * Math.min(dx, dy);
+    return greed * (Math.max(dx, dy) + (DIAGONAL - 1) * Math.min(dx, dy));
   };
-  const cost = new Float64Array(cols * rows).fill(Infinity);
-  const from = new Int32Array(cols * rows).fill(-1);
-  const done = new Uint8Array(cols * rows);
-  const heap = [];
+  const { cost, from, done, heap } = spaceFor(grid, cols * rows);
+  cost.fill(Infinity);
+  from.fill(-1);
+  done.fill(0);
+  heap.length = 0;
   cost[start] = 0;
   push(heap, estimate(start % cols, Math.floor(start / cols)), start);
 
@@ -63,30 +80,59 @@ function trace(from, goal) {
   return path.reverse();
 }
 
-function push(heap, priority, cell) {
-  let i = heap.length;
-  heap.push([priority, cell]);
+/** A binary heap of cells by priority, in typed arrays. It orders ties exactly as the earlier array heap did. */
+function createHeap(size) {
+  const capacity = size * 8 + 16; // each cell can be pushed once per neighbor
+  return { priority: new Float64Array(capacity), cell: new Int32Array(capacity), length: 0 };
+}
+
+function grow(heap) {
+  const priority = new Float64Array(heap.priority.length * 2);
+  const cell = new Int32Array(heap.cell.length * 2);
+  priority.set(heap.priority);
+  cell.set(heap.cell);
+  heap.priority = priority;
+  heap.cell = cell;
+}
+
+function push(heap, value, item) {
+  if (heap.length === heap.priority.length) grow(heap);
+  const { priority, cell } = heap;
+  let i = heap.length++;
+  priority[i] = value;
+  cell[i] = item;
   while (i > 0) {
     const parent = (i - 1) >> 1;
-    if (heap[parent][0] <= heap[i][0]) break;
-    [heap[parent], heap[i]] = [heap[i], heap[parent]];
+    if (priority[parent] <= priority[i]) break;
+    swap(priority, cell, parent, i);
     i = parent;
   }
 }
 
+function swap(priority, cell, a, b) {
+  const p = priority[a];
+  priority[a] = priority[b];
+  priority[b] = p;
+  const c = cell[a];
+  cell[a] = cell[b];
+  cell[b] = c;
+}
+
 function pop(heap) {
-  const top = heap[0][1];
-  const last = heap.pop();
+  const { priority, cell } = heap;
+  const top = cell[0];
+  heap.length--;
   if (heap.length) {
-    heap[0] = last;
+    priority[0] = priority[heap.length];
+    cell[0] = cell[heap.length];
     let i = 0;
     for (;;) {
       const left = 2 * i + 1;
       let small = i;
-      if (left < heap.length && heap[left][0] < heap[small][0]) small = left;
-      if (left + 1 < heap.length && heap[left + 1][0] < heap[small][0]) small = left + 1;
+      if (left < heap.length && priority[left] < priority[small]) small = left;
+      if (left + 1 < heap.length && priority[left + 1] < priority[small]) small = left + 1;
       if (small === i) break;
-      [heap[small], heap[i]] = [heap[i], heap[small]];
+      swap(priority, cell, small, i);
       i = small;
     }
   }

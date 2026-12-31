@@ -6,6 +6,7 @@ import { createRandom } from './rng';
 import { kindOf, serversOf } from './places';
 import { summarize } from './results';
 import { advance, createCrowd, crowdCell, crowdSpeed, startWalk } from './walking';
+import { ROUTE_VARIANTS } from './venue';
 
 /** What time at a place without staff counts as, in the results. Anything else counts as booths. */
 const USE = { seating: 'resting', restroom: 'comfort', water: 'comfort' };
@@ -13,14 +14,15 @@ const USE = { seating: 'resting', restroom: 'comfort', water: 'comfort' };
 /** Fixed time step in seconds. Playback speed never changes it. */
 export const TIME_STEP = 0.5;
 /** Raise this when a change to the model changes results, so saved comparisons are not shown as current. */
-export const MODEL_VERSION = 5;
+export const MODEL_VERSION = 6;
 
 /**
  * The oldest model whose saved results are still current for this plan.
  * Version 4 added places without staff and visitor paths; plans that use
  * neither give exactly the results they gave in version 3. Version 5 changed
  * only Lifelike visitors (switching counts the walk; people who are leaving
- * because they're done may stop at a booth on the way out).
+ * because they're done may stop at a booth on the way out). Version 6 changed
+ * only Lifelike visitors' routes (found faster, rerouted only around crowds).
  */
 export function oldestCurrentModel(settings) {
   if (settings.lifelike) return MODEL_VERSION;
@@ -86,16 +88,28 @@ export function createSimulation(settings, { seed, network = null, fixedService 
   /** Walk to `group.stop`. Lifelike visitors take the least crowded of their usual routes. */
   function walkTo(group, fromCell, start) {
     if (network && crowd && !group.isParty) {
-      const { line, network: place } = stations[group.stop];
-      const target = place.slots[Math.min(line.length, place.slots.length - 1)];
-      let best = group.variant;
-      let bestCost = Infinity;
-      for (let v = 0; v < 6; v++) {
+      // Score the routes to the front of the line: those repeat, so they stay remembered, unlike routes to
+      // wherever the back of the line happens to be.
+      const target = stations[group.stop].network.slots[0];
+      const costOf = (v) => {
         const route = network.route(fromCell, target, v);
+        // The last few meters run through the line itself, which is crowded whichever way people come.
         let packed = 0;
-        for (const c of route.crowdCells) packed += crowd.densityAt(c);
-        const cost = route.length + 2 * packed;
-        if (cost < bestCost) [best, bestCost] = [v, cost];
+        const { crowdCells, distances, length } = route;
+        for (let k = 0; k < crowdCells.length && distances[k] < length - 4; k++) packed += crowd.densityAt(crowdCells[k]);
+        return { cost: length + 2 * packed, packed };
+      };
+      // Only look for another way when the usual route is crowded: about one person per square meter over a
+      // couple of meters of it.
+      const usual = costOf(group.variant);
+      let best = group.variant;
+      let bestCost = usual.cost;
+      if (usual.packed > 2) {
+        for (let v = 0; v < ROUTE_VARIANTS; v++) {
+          if (v === group.variant) continue;
+          const { cost } = costOf(v);
+          if (cost < bestCost) [best, bestCost] = [v, cost];
+        }
       }
       group.variant = best;
     }

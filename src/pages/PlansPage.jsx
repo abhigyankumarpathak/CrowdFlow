@@ -5,7 +5,14 @@ import { AccountLink } from '../components/AccountLink';
 import { Link } from '../components/Link';
 import { AddToAccount } from '../components/SharePanel';
 import { messageOf } from '../lib/errors';
-import { SCENARIOS } from '../lib/scenarios';
+import { SCENARIOS, blankEvent } from '../lib/scenarios';
+
+const OWN = {
+  key: 'own',
+  title: 'Your own event',
+  summary: 'An empty room with a door in, a door out and a check-in. Set the size and add your own places.',
+  make: blankEvent,
+};
 import { navigate } from '../lib/router';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -42,11 +49,14 @@ export function PlansPage({ workspaceId }) {
       </p>
       <section className="mt-6" aria-labelledby="examples-heading">
         <h2 id="examples-heading" className="text-lg font-semibold">
-          Start a new plan from an example
+          Start a new plan
         </h2>
-        <p className="text-sm text-neutral-600">Each example is an estimate to change, not a real venue.</p>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-3">
-          {SCENARIOS.map((scenario) => (
+        <p className="text-sm text-neutral-600">
+          Build your own, or start from an example and change anything, including the venue size. Examples are
+          estimates, not real venues.
+        </p>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          {[OWN, ...SCENARIOS].map((scenario) => (
             <li key={scenario.key}>
               <button
                 type="button"

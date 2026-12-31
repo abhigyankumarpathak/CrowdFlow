@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exampleSettings, exampleVenue } from '../lib/defaults';
 import { settingsProblems } from '../sim/settings';
 import { buildVenue } from '../sim/venue';
-import { PALETTE, PLACE_ITEMS, addAnother, addObject, removeObject, snapInside } from './objects';
+import { PALETTE, PLACE_ITEMS, addAnother, addObject, removeObject, resizeVenue, snapInside } from './objects';
 import { runSimulation } from '../sim/simulation';
 
 const plan = () => ({ settings: exampleSettings(), venue: exampleVenue() });
@@ -90,5 +90,30 @@ describe('venue editing', () => {
   it('snaps to the grid and stays inside the venue', () => {
     const table = { w: 2, h: 1, x: 40, y: 3.3 };
     expect(snapInside(table, exampleVenue())).toMatchObject({ x: 28, y: 3.5 });
+  });
+});
+
+describe('resizing the venue', () => {
+  it('keeps doors on their walls and everything inside', () => {
+    const venue = exampleVenue();
+    const bigger = resizeVenue(venue, 50, 30);
+    const exit = bigger.objects.find((o) => o.type === 'exit');
+    expect(exit.x + exit.w).toBe(50); // still on the right wall
+    expect(exit.y + exit.h).toBe(17.5); // not on the bottom wall, so it stays put
+    const entrance = bigger.objects.find((o) => o.type === 'entrance');
+    expect(entrance.x).toBe(0);
+    const smaller = resizeVenue(venue, 12, 10);
+    for (const o of smaller.objects) {
+      expect(o.x).toBeGreaterThanOrEqual(0);
+      expect(o.y).toBeGreaterThanOrEqual(0);
+      expect(o.x + o.w).toBeLessThanOrEqual(12);
+      expect(o.y + o.h).toBeLessThanOrEqual(10);
+    }
+  });
+
+  it('leaves the plan unchanged at the same size', () => {
+    const venue = exampleVenue();
+    const same = resizeVenue(venue, venue.width, venue.height);
+    same.objects.forEach((o, i) => expect(o).toBe(venue.objects[i]));
   });
 });

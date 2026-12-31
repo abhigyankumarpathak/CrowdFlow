@@ -101,3 +101,18 @@ export function defaultsFor(station) {
   const fresh = newPlace(item, station.id, station.name);
   return { ...fresh, staff: isStaffed(fresh) ? Math.max(1, station.staff) : 0 };
 }
+
+const clockOf = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+
+/** One short line about a place, for lists: who serves it and how long people take. */
+export function placeSummary(station) {
+  const kind = kindOf(station);
+  const spots = station.spots ?? 1;
+  if (kind === 'staffed') {
+    return `${station.staff} staff · ${station.serviceSeconds} s per ${station.groupsTogether ? 'group' : 'visitor'}`;
+  }
+  if (kind === 'self') return `${spots} at once · ${station.serviceSeconds} s each`;
+  if (kind === 'stay') return `Room for ${spots} · about ${Math.max(1, Math.round(station.serviceSeconds / 60))} min`;
+  if (kind === 'scheduled') return `${clockOf(station.startMinute ?? 0)} to ${clockOf(station.endMinute ?? 0)} · room for ${spots}`;
+  return '';
+}

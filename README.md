@@ -55,7 +55,7 @@ Checks: `npm test`, `npm run lint` and `npm run build`.
 - People slow down in crowded areas, using Weidmann's relation between crowding and walking speed.
 - Each station can serve people one at a time or a whole group in one turn.
 - Giving up on long lines is optional and off at first. People who give up count as not finished.
-- **Lifelike visitors** (optional, off by default) gives each group its own traits and its own random stream from the seed. People judge lines by how they look, leave lines partway, switch lines, visit booths, skip optional stops, and can need restrooms, food and rest. Every behavior number has a default, a range and a source in `src/sim/behavior.js`. With it off, results are identical to before. See `docs/accuracy.md`.
+- **Lifelike visitors** (on for new plans, and can be turned off) gives each group its own traits and its own random stream from the seed. People judge lines by how they look, leave lines partway, switch lines, visit booths, skip optional stops, and can need restrooms, food and rest. Every behavior number has a default, a range and a source in `src/sim/behavior.js`. Plans without the setting, such as older saved plans and the benchmark, are off and give results identical to before. See `docs/accuracy.md`.
 - Every person ends as finished, left early (with a reason) or still there.
 - All randomness comes from a seed, so the same plan always gives the same result.
 - Service times vary around the average you enter.
