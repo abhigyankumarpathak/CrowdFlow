@@ -64,6 +64,7 @@ function raised(ctx, scale, paint) {
 
 /** A white name tag, like the labels floating in the 3D view. */
 function nameTag(ctx, text, x, y, color, scale) {
+  if (!text) return; // Small previews leave names out.
   const size = Math.max(10, Math.min(14, scale * 0.42));
   ctx.font = `600 ${size}px ${FONT}`;
   const width = ctx.measureText(text).width + size;

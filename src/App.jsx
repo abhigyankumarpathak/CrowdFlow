@@ -1,5 +1,6 @@
 import { useConvexAuth } from 'convex/react';
 import { useState } from 'react';
+import { LoadingScreen } from './components/LoadingScreen';
 import { usePath } from './lib/router';
 import { getWorkspaceId } from './lib/workspace';
 import { AccountPage } from './pages/AccountPage';
@@ -12,7 +13,7 @@ export function App() {
   const path = usePath();
   const { isLoading } = useConvexAuth();
   const [workspaceId] = useState(getWorkspaceId);
-  if (isLoading) return <p className="p-6 text-neutral-700">Loading…</p>;
+  if (isLoading) return <LoadingScreen />;
 
   const [, page, id] = path.split('/');
   if (page === 'sign-in') return <SignInPage />;

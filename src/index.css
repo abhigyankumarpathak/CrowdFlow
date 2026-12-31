@@ -1,14 +1,73 @@
 @import 'tailwindcss';
 
+/*
+ * Design tokens. The page, its surfaces, text and the accent, in light and
+ * dark. Components use Tailwind's neutral, blue, red and green scales; in dark
+ * mode those scales are redefined below, so every panel, field and message
+ * follows without its own dark rules. The floor plan keeps its own colors, like
+ * a printed map.
+ */
+@theme {
+  --color-page: #f5f5f7;
+  --color-ink: #1d1d1f;
+  --color-accent: #1d4ed8;
+  --color-accent-pressed: #1e3a8a;
+  --color-on-accent: #ffffff;
+  --color-chrome: rgb(255 255 255 / 0.72);
+  --color-chrome-edge: rgb(0 0 0 / 0.08);
+}
+
 :root {
   font: 100%/1.5 system-ui, sans-serif;
-  color-scheme: light;
+  color-scheme: light dark;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-page: #000000;
+    --color-ink: #f5f5f7;
+    --color-accent: #2563eb;
+    --color-accent-pressed: #1d4ed8;
+    --color-chrome: rgb(28 28 30 / 0.72);
+    --color-chrome-edge: rgb(255 255 255 / 0.1);
+    /* Surfaces and text: the neutral scale runs the other way. */
+    --color-white: #1c1c1e;
+    --color-neutral-50: #232325;
+    --color-neutral-100: #2c2c2e;
+    --color-neutral-200: #3a3a3c;
+    --color-neutral-300: #48484a;
+    --color-neutral-400: #636366;
+    --color-neutral-500: #8e8e93;
+    --color-neutral-600: #aeaeb2;
+    --color-neutral-700: #c7c7cc;
+    --color-neutral-800: #d8d8dc;
+    --color-neutral-900: #f2f2f7;
+    /* Tints become dark washes, and dark text colors become light. */
+    --color-blue-50: #0f1e3d;
+    --color-blue-800: #93c5fd;
+    --color-red-50: #3a1214;
+    --color-red-300: #7f1d1d;
+    --color-red-800: #fca5a5;
+    --color-red-900: #fecaca;
+    --color-green-50: #0b2a17;
+    --color-green-800: #86efac;
+  }
 }
 
 body {
   margin: 0;
-  background: #f5f5f7;
-  color: #1d1d1f;
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+/* Large headings get tight tracking and leading; body text stays near zero. */
+h1 {
+  letter-spacing: -0.022em;
+  line-height: 1.1;
+}
+h2 {
+  letter-spacing: -0.012em;
 }
 
 @layer components {
@@ -25,17 +84,25 @@ body {
     @apply cursor-not-allowed text-neutral-500 opacity-60;
   }
   .btn-primary {
-    @apply border-blue-700 bg-blue-700 text-white;
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
   }
   .btn-primary:active:not(:disabled) {
-    @apply bg-blue-900;
+    background: var(--color-accent-pressed);
   }
   .btn-primary:disabled {
-    @apply text-white;
+    color: var(--color-on-accent);
   }
   .btn-on,
   .btn-on:active:not(:disabled) {
     @apply border-neutral-900 bg-neutral-900 text-white;
+  }
+  /* A choice that is on and can't be turned off (the last one left) still looks on. */
+  .btn-on:disabled {
+    @apply text-white;
+    cursor: default;
+    opacity: 1;
   }
   .field {
     @apply min-h-10 w-full rounded-lg border border-neutral-400 bg-white px-3 text-base;
@@ -85,10 +152,10 @@ body {
 }
 @media (prefers-contrast: more) {
   .view-switch {
-    outline: 1px solid #404040;
+    outline: 1px solid var(--color-neutral-700);
   }
   .view-switch-thumb {
-    outline: 2px solid #1d1d1f;
+    outline: 2px solid var(--color-ink);
   }
 }
 
@@ -108,10 +175,10 @@ body {
   touch-action: manipulation;
 }
 .menu-item:hover {
-  background: #f5f5f7;
+  background: var(--color-neutral-100);
 }
 .menu-item:active {
-  background: #e5e5ea;
+  background: var(--color-neutral-200);
 }
 @media (prefers-reduced-motion: reduce) {
   .popover {
@@ -120,7 +187,7 @@ body {
 }
 @media (prefers-contrast: more) {
   .popover {
-    border-color: #404040;
+    border-color: var(--color-neutral-700);
   }
 }
 
@@ -130,11 +197,11 @@ body {
   transition: transform 100ms ease-out, border-color 150ms ease-out;
 }
 .scenario-card:hover:not(:disabled) {
-  border-color: #93c5fd;
+  border-color: var(--color-accent);
 }
 .scenario-card:active:not(:disabled) {
   transform: scale(0.98);
-  background: #f5f5f7;
+  background: var(--color-neutral-100);
 }
 @media (prefers-reduced-motion: reduce) {
   .scenario-card {
@@ -266,5 +333,65 @@ body {
   .print-summary footer {
     border-top: 1px solid #888;
     padding-top: 0.5rem;
+  }
+}
+
+/*
+ * Translucent header: content scrolls under it. Only one such layer is ever
+ * stacked. Solid when people ask for less transparency or more contrast.
+ */
+.chrome {
+  background: var(--color-chrome);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 1px 0 var(--color-chrome-edge);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .chrome {
+    background: var(--color-white);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .chrome {
+    background: var(--color-white);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 1px 0 var(--color-neutral-700);
+  }
+  .panel {
+    border-color: var(--color-neutral-700);
+  }
+  .btn {
+    border-color: var(--color-neutral-700);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .view-switch-thumb {
+    background: #636366;
+  }
+}
+
+/* The brand mark's dots move along the path once when the page opens, unless motion is reduced. */
+.brand-dot {
+  animation: brand-flow 900ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+.brand-dot:nth-child(2) {
+  animation-delay: 60ms;
+}
+.brand-dot:nth-child(3) {
+  animation-delay: 120ms;
+}
+@keyframes brand-flow {
+  from {
+    transform: translateX(-6px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-dot {
+    animation: none;
   }
 }

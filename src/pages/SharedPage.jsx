@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from 'convex/react';
 import { useMemo, useState } from 'react';
 import { api } from '../../convex/_generated/api';
-import { AccountLink } from '../components/AccountLink';
+import { AppHeader } from '../components/AppHeader';
 import { EventSummary } from '../components/EventSummary';
 import { Link } from '../components/Link';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { ResultsPanel } from '../components/ResultsPanel';
 import { StaffingPanel } from '../components/StaffingPanel';
 import { VenueEditor } from '../editor/VenueEditor';
@@ -20,7 +21,7 @@ const VALID_LINK = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export function SharedPage({ token, workspaceId }) {
   const valid = VALID_LINK.test(token);
   const shared = useQuery(api.sharing.view, valid ? { token } : 'skip');
-  if (valid && shared === undefined) return <p className="p-6 text-neutral-700">Loading plan…</p>;
+  if (valid && shared === undefined) return <LoadingScreen label="Loading plan…" />;
   if (!shared) {
     return (
       <main className="mx-auto max-w-xl p-6">
@@ -48,27 +49,27 @@ function SharedPlan({ shared, token, workspaceId }) {
 
   return (
     <>
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-neutral-200 bg-white px-4 py-3">
-        <Link to="/" className="font-semibold text-blue-800">
-          CrowdFlow
-        </Link>
+      <AppHeader
+        compactBrand
+        end={
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => run(async () => navigate(`/plan/${await copyPlan({ workspaceId, token })}`))}
+          >
+            Save my own copy
+          </button>
+        }
+      >
         <div className="min-w-48 flex-1">
           <h1 className="text-lg font-semibold break-words">{shared.name}</h1>
           <p className="text-sm text-neutral-600">Shared plan. View only.</p>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={busy}
-          onClick={() => run(async () => navigate(`/plan/${await copyPlan({ workspaceId, token })}`))}
-        >
-          Save my own copy
-        </button>
-        <AccountLink />
-        <p role="alert" className="w-full text-sm text-red-800 empty:hidden">
-          {error}
-        </p>
-      </header>
+      </AppHeader>
+      <p role="alert" className="mx-auto max-w-screen-2xl px-4 pt-2 text-sm text-red-800 empty:hidden">
+        {error}
+      </p>
       <main className="mx-auto grid max-w-screen-2xl grid-cols-1 gap-4 p-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <EventSummary settings={settings} />
         <div className="grid grid-cols-1 content-start gap-4">

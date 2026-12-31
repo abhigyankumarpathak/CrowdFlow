@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from 'convex/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api } from '../../convex/_generated/api';
-import { AccountLink } from '../components/AccountLink';
+import { AppHeader } from '../components/AppHeader';
 import { Link } from '../components/Link';
 import { AddToAccount } from '../components/SharePanel';
+import { VenueThumb } from '../components/VenueThumb';
 import { messageOf } from '../lib/errors';
 import { SCENARIOS, blankEvent } from '../lib/scenarios';
 
@@ -11,9 +12,17 @@ const OWN = {
   key: 'own',
   title: 'Your own event',
   summary: 'An empty room with a door in, a door out and a check-in. Set the size and add your own places.',
+  facts: 'Start from scratch',
   make: blankEvent,
 };
 import { navigate } from '../lib/router';
+
+const lengthText = (minutes) => {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return `${rest} min`;
+  return rest ? `${hours} hr ${rest} min` : `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+};
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -37,72 +46,114 @@ export function PlansPage({ workspaceId }) {
     }
   }
 
-  return (
-    <main className="mx-auto max-w-3xl px-4 py-10">
-      <div className="flex items-center justify-between gap-4">
-        <p className="font-semibold text-blue-800">CrowdFlow</p>
-        <AccountLink />
-      </div>
-      <h1 className="mt-1 text-4xl leading-tight font-semibold tracking-tight">Your event plans</h1>
-      <p className="mt-2 max-w-prose text-neutral-700">
-        See where lines will form, and how to share your staff, before the doors open.
-      </p>
-      <section className="mt-6" aria-labelledby="examples-heading">
-        <h2 id="examples-heading" className="text-lg font-semibold">
-          Start a new plan
-        </h2>
-        <p className="text-sm text-neutral-600">
-          Build your own, or start from an example and change anything, including the venue size. Examples are
-          estimates, not real venues.
-        </p>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          {[OWN, ...SCENARIOS].map((scenario) => (
-            <li key={scenario.key}>
-              <button
-                type="button"
-                className="scenario-card flex h-full w-full flex-col items-start gap-1 rounded-xl border border-neutral-200 bg-white p-4 text-left disabled:opacity-60"
-                disabled={creating !== null}
-                onClick={() => create(scenario)}
-              >
-                <span className="font-semibold text-blue-800">
-                  {creating === scenario.key ? 'Creating plan…' : scenario.title}
-                </span>
-                <span className="text-sm text-neutral-700">{scenario.summary}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {error && (
-        <p role="alert" className="mt-3 text-red-800">
-          {error}
-        </p>
-      )}
-
-      {plans === undefined && <p className="mt-8 text-neutral-700">Loading your plans…</p>}
-      {plans && !total && (
+  const yours = plans && (
+    <>
+      {!total && (
         <p className="panel mt-8 text-neutral-700">No plans yet. Each example gives you a working plan to change.</p>
       )}
-      {plans && (
-        <>
-          <PlanList title="In your account" plans={plans.account} workspaceId={workspaceId} />
-          <PlanList title="Shared with you" plans={plans.shared} workspaceId={workspaceId} shared />
-          <PlanList
-            title={plans.signedIn ? 'Only in this browser' : 'In this browser'}
-            plans={plans.browser}
-            workspaceId={workspaceId}
-          >
-            {plans.signedIn && <AddToAccount workspaceId={workspaceId} />}
-          </PlanList>
-          {!plans.signedIn && (
-            <p className="mt-8 max-w-prose text-sm text-neutral-600">
-              Without an account, plans stay in this browser, and clearing its data removes your access to them. Create an
-              account to open them on other devices and share them.
-            </p>
-          )}
-        </>
+      <PlanList title="In your account" plans={plans.account} workspaceId={workspaceId} />
+      <PlanList title="Shared with you" plans={plans.shared} workspaceId={workspaceId} shared />
+      <PlanList
+        title={plans.signedIn ? 'Only in this browser' : 'In this browser'}
+        plans={plans.browser}
+        workspaceId={workspaceId}
+      >
+        {plans.signedIn && <AddToAccount workspaceId={workspaceId} />}
+      </PlanList>
+      {!plans.signedIn && (
+        <p className="mt-8 max-w-prose text-sm text-neutral-600">
+          Without an account, plans stay in this browser, and clearing its data removes your access to them. Create an
+          account to open them on other devices and share them.
+        </p>
       )}
-    </main>
+    </>
+  );
+
+  return (
+    <>
+      <AppHeader />
+      <main className="mx-auto max-w-5xl px-4 pt-10 pb-16">
+        <section aria-labelledby="intro-heading" className="max-w-3xl">
+          <h1 id="intro-heading" className="text-4xl font-semibold sm:text-5xl">
+            See where lines will form before the doors open.
+          </h1>
+          <p className="mt-4 text-lg text-neutral-700">
+            Describe your event, draw the venue and watch a simulated crowd move through it, from above or in 3D.
+            CrowdFlow compares every way to share the staff you already have and shows what each one trades off.
+          </p>
+          <ol className="mt-6 grid gap-3 text-sm sm:grid-cols-3">
+            {[
+              ['Describe your event', 'How many people, when they come and how many staff you have.'],
+              ['Draw the venue', 'Doors, tables and the places people visit, at real size.'],
+              ['Compare plans', 'Waits, lines and who doesn’t finish, for each way to share your staff.'],
+            ].map(([title, text], i) => (
+              <li key={title} className="flex gap-3">
+                <span
+                  className="grid size-7 shrink-0 place-items-center rounded-full bg-neutral-200 text-sm font-semibold"
+                  aria-hidden="true"
+                >
+                  {i + 1}
+                </span>
+                <span>
+                  <strong className="block font-semibold">{title}</strong>
+                  <span className="text-neutral-600">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {total > 0 && yours}
+        <section className="mt-12" aria-labelledby="examples-heading">
+          <h2 id="examples-heading" className="text-2xl font-semibold">
+            Start a new plan
+          </h2>
+          <p className="mt-1 text-neutral-600">
+            Build your own, or open an example and change anything. Examples are estimated layouts, not real venues.
+          </p>
+          <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[OWN, ...SCENARIOS].map((scenario) => (
+              <li key={scenario.key}>
+                <ScenarioCard scenario={scenario} creating={creating} onCreate={create} />
+              </li>
+            ))}
+          </ul>
+        </section>
+        {error && (
+          <p role="alert" className="mt-3 text-red-800">
+            {error}
+          </p>
+        )}
+
+        {plans === undefined && <p className="mt-8 text-neutral-700">Loading your plans…</p>}
+        {total === 0 && yours}
+      </main>
+    </>
+  );
+}
+
+/** One way to start: a drawing of its venue, what it is and its size. */
+function ScenarioCard({ scenario, creating, onCreate }) {
+  const sample = useMemo(() => scenario.make(), [scenario]);
+  const { settings, venue } = sample;
+  const busy = creating === scenario.key;
+  return (
+    <button
+      type="button"
+      className="scenario-card flex h-full w-full flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left disabled:opacity-60"
+      disabled={creating !== null}
+      onClick={() => onCreate(scenario)}
+    >
+      <VenueThumb venue={venue} stations={settings.stations} />
+      <span className="flex flex-1 flex-col gap-1 px-1 pb-1">
+        <span className="font-semibold">{busy ? 'Creating plan…' : scenario.title}</span>
+        <span className="text-sm text-neutral-700">{scenario.summary}</span>
+        <span className="mt-auto pt-1 text-sm text-neutral-500">
+          {scenario.facts ??
+            `${settings.attendance.toLocaleString()} people · ${settings.totalStaff} staff · ${lengthText(settings.durationMinutes)}`}
+        </span>
+      </span>
+    </button>
   );
 }
 

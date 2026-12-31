@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { api } from '../../convex/_generated/api';
 import { EventForm } from '../components/EventForm';
 import { Link } from '../components/Link';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { PlanHeader } from '../components/PlanHeader';
 import { ResultsPanel } from '../components/ResultsPanel';
 import { SharePanel } from '../components/SharePanel';
@@ -17,7 +18,7 @@ import { buildVenue } from '../sim/venue';
 export function PlanPage({ workspaceId, planId }) {
   const plan = useQuery(api.plans.get, { workspaceId, planId });
 
-  if (plan === undefined) return <p className="p-6 text-neutral-700">Loading plan…</p>;
+  if (plan === undefined) return <LoadingScreen label="Loading plan…" />;
   if (plan === null) {
     return (
       <main className="mx-auto max-w-xl p-6">

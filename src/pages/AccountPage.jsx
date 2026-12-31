@@ -2,7 +2,9 @@ import { useAuthActions } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
 import { api } from '../../convex/_generated/api';
+import { AppHeader } from '../components/AppHeader';
 import { Link } from '../components/Link';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { describeAuthError } from '../lib/passwordErrors';
 import { navigate } from '../lib/router';
 
@@ -10,36 +12,39 @@ export function AccountPage() {
   const me = useQuery(api.users.me);
   const { signOut } = useAuthActions();
 
-  if (me === undefined) return <p className="p-6 text-neutral-700">Loading…</p>;
+  if (me === undefined) return <LoadingScreen />;
   return (
-    <main className="mx-auto max-w-md px-4 py-10">
-      <Link to="/" className="btn">
-        <span aria-hidden="true">‹</span> All plans
-      </Link>
-      <h1 className="mt-6 text-3xl leading-tight font-semibold tracking-tight">Your account</h1>
-      {me ? (
-        <>
-          <p className="mt-2 break-words">
-            Signed in as <strong className="font-semibold">{me.username}</strong>
-          </p>
-          <button
-            type="button"
-            className="btn mt-4"
-            onClick={async () => {
-              await signOut();
-              navigate('/');
-            }}
-          >
-            Sign out
-          </button>
-          <ChangePassword username={me.username} />
-        </>
-      ) : (
-        <Link to="/sign-in" className="btn btn-primary mt-4">
-          Sign in
+    <>
+      <AppHeader account={false} />
+      <main className="mx-auto max-w-md px-4 py-8">
+        <Link to="/" className="btn">
+          <span aria-hidden="true">‹</span> All plans
         </Link>
-      )}
-    </main>
+        <h1 className="mt-6 text-3xl leading-tight font-semibold tracking-tight">Your account</h1>
+        {me ? (
+          <>
+            <p className="mt-2 break-words">
+              Signed in as <strong className="font-semibold">{me.username}</strong>
+            </p>
+            <button
+              type="button"
+              className="btn mt-4"
+              onClick={async () => {
+                await signOut();
+                navigate('/');
+              }}
+            >
+              Sign out
+            </button>
+            <ChangePassword username={me.username} />
+          </>
+        ) : (
+          <Link to="/sign-in" className="btn btn-primary mt-4">
+            Sign in
+          </Link>
+        )}
+      </main>
+    </>
   );
 }
 

@@ -131,7 +131,35 @@ export function ResultsPanel({ name, settings, venue, network, seed, comparison 
       ) : (
         <p className="mt-1 text-sm text-neutral-700">Fix the problems shown in red to see results.</p>
       )}
+      <AboutResults />
     </section>
+  );
+}
+
+/** What the numbers are, what they rest on and what they can't say. */
+function AboutResults() {
+  return (
+    <details className="about mt-5 border-t border-neutral-200 pt-3">
+      <summary className="cursor-pointer font-medium">About the results</summary>
+      <div className="mt-2 grid max-w-prose gap-2 text-sm text-neutral-700">
+        <p>
+          CrowdFlow simulates your event from the numbers and layout you enter. It compares plans under the assumptions
+          below. It doesn’t predict exactly what will happen, and it doesn’t show that a venue is safe or that injuries
+          won’t happen.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>People arrive in the pattern you chose, alone or in groups of up to four, with a mix of ages.</li>
+          <li>Service times vary around the averages you entered.</li>
+          <li>People walk a short open route, slow down in crowded areas and don’t push past each other.</li>
+          <li>
+            With Lifelike visitors on, behavior numbers come from published research where we found it and our own
+            estimates elsewhere. Each one is listed under Behavior numbers.
+          </li>
+          <li>Emergency exits are drawn only. Evacuations aren’t simulated.</li>
+        </ul>
+        <p>Always follow your venue’s rules and the local fire code. Example layouts are estimates, not real venues.</p>
+      </div>
+    </details>
   );
 }
 
