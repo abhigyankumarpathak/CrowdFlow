@@ -1,7 +1,7 @@
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
 
-const OBJECT_STYLE = {
+export const OBJECT_STYLE = {
   entrance: { fill: '#dcfce7', stroke: '#15803d', text: '#14532d' },
   exit: { fill: '#fee2e2', stroke: '#b91c1c', text: '#7f1d1d' },
   wall: { fill: '#404040', stroke: '#404040', text: null },
@@ -50,10 +50,10 @@ export function drawVenue(ctx, venue, names, scale) {
   }
 }
 
-const HAIR = ['#1c1917', '#3b2a20', '#5b4030', '#8a6a48', '#57534e'];
-const GRAY_HAIR = '#a8a29e';
+export const HAIR = ['#1c1917', '#3b2a20', '#5b4030', '#8a6a48', '#57534e'];
+export const GRAY_HAIR = '#a8a29e';
 /** What people look like they are doing. Someone waiting for their group is about to walk. */
-const SHOWN_AS = { gathering: 'walking' };
+export const SHOWN_AS = { gathering: 'walking' };
 
 /**
  * Draw everyone inside, seen from above. `ahead` is the time in seconds since

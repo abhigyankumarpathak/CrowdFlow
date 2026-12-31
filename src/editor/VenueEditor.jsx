@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PERSON_COLORS } from '../canvas/draw';
 import { MAX_STATIONS, settingsProblems } from '../sim/settings';
 import { TIME_STEP, createSimulation } from '../sim/simulation';
@@ -6,6 +6,13 @@ import { FloorPlan } from './FloorPlan';
 import { PALETTE, addObject, objectName, removeObject } from './objects';
 
 const SPEEDS = [1, 2, 5, 10, 60];
+const VIEWS = [
+  { key: '2d', label: 'Top view' },
+  { key: '3d', label: '3D view' },
+];
+
+// Three.js loads only when someone opens the 3D view.
+const VenueView3D = lazy(() => import('../view3d/VenueView3D'));
 
 const clockText = (seconds) => {
   const s = Math.floor(seconds);
@@ -28,7 +35,14 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
   const [speed, setSpeed] = useState(10);
   const [playingFor, setPlayingFor] = useState(null);
   const [reading, setReading] = useState(null);
+  const [view, setView] = useState('2d');
   const clock = useRef({ ahead: 0 });
+  const [noWebGL, setNoWebGL] = useState(false);
+  const backToTop = useCallback(() => {
+    setView('2d');
+    setNoWebGL(true);
+  }, []);
+  const building = editable && view === '2d';
 
   const ready = network.problems.length === 0 && settingsProblems(settings).length === 0;
   // A new simulation starts whenever the plan changes or Reset is pressed.
@@ -110,12 +124,29 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
         <h2 id="venue-heading" className="text-lg font-semibold">
           Venue
         </h2>
-        <p className="text-sm text-neutral-600">
-          {venue.width} × {venue.height} meters. Each square is 1 meter.{editable && ' Drag objects to move them.'}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-neutral-600">
+            {venue.width} × {venue.height} meters. Each square is 1 meter.
+            {building && ' Drag objects to move them.'}
+            {editable && view === '3d' && ' Switch to the top view to edit.'}
+          </p>
+          <div className="flex gap-1" role="group" aria-label="View">
+            {VIEWS.map(({ key, label }) => (
+              <button
+                key={key}
+                type="button"
+                className={`btn px-3 ${key === view ? 'btn-on' : ''}`}
+                aria-pressed={key === view}
+                onClick={() => setView(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {editable && (
+      {building && (
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Add to the venue">
         {PALETTE.map((item) => (
           <button
@@ -132,7 +163,30 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
       </div>
       )}
 
+      {noWebGL && view === '2d' && (
+        <p role="status" className="mt-3 text-sm text-neutral-700">
+          The 3D view couldn’t start in this browser, so you’re seeing the top view. It shows the same simulation.
+        </p>
+      )}
       <div className="mt-3">
+        {view === '3d' ? (
+          <Suspense
+            fallback={
+              <p className="grid min-h-72 place-items-center rounded-lg border border-neutral-300 bg-neutral-50 text-sm">
+                Loading the 3D view…
+              </p>
+            }
+          >
+            <VenueView3D
+              settings={settings}
+              venue={venue}
+              simulation={simulation}
+              playing={playing}
+              clock={clock}
+              onUnavailable={backToTop}
+            />
+          </Suspense>
+        ) : (
         <FloorPlan
           editable={editable}
           settings={settings}
@@ -147,6 +201,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
             onChange({ venue: { ...venue, objects: venue.objects.map((o) => (o.id === moved.id ? moved : o)) } })
           }
         />
+        )}
       </div>
 
       <div className="mt-2 flex min-h-10 flex-wrap items-center justify-between gap-2">
@@ -158,7 +213,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
             </li>
           ))}
         </ul>
-        {editable && selected && (
+        {building && selected && (
           <button
             type="button"
             className="btn text-red-800"
