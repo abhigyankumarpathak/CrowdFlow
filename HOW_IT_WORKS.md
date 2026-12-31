@@ -4,7 +4,7 @@ CrowdFlow helps event organizers plan staff and layout before the doors open. Yo
 
 **Try it:** https://crowdflow-wil6.onrender.com. You don't need an account.
 
-This describes the current prototype. [What comes next](#what-comes-next) lists what isn't built yet.
+This describes the site as it is now. [What comes next](#what-comes-next) lists what isn't built yet.
 
 ## The short version
 
@@ -20,9 +20,10 @@ This describes the current prototype. [What comes next](#what-comes-next) lists 
 
 | Feature | What it does |
 |---|---|
-| Event setup | Set attendance, event length, how people arrive, total staff, and the staff, service time and share of visitors at each station |
-| Venue editor | Add, drag and delete objects on a 30 × 20 meter floor plan |
-| Simulation | Watch the crowd, with play, pause, reset, skip to end, and speeds from 1x to 60x |
+| Event setup | Start from a ready-made scenario (food distribution, campus career fair, outdoor festival) or an empty room, then set attendance, event length, how people arrive, total staff, and each place's staff, service time and share of visitors |
+| Venue editor | Add, drag and delete objects. Change the floor plan's size from 10 to 150 meters on each side |
+| Simulation | Watch the crowd with play, pause, reset and skip to end. Pick 1×, 5×, 10× or 60×, or type any speed from 0.1× to 1,000×. Drag the progress bar to jump to any moment, forward or back |
+| Follow a person | Click anyone to see their traits, what they're trying to do and their last five decisions |
 | 3D view | Watch the same run in 3D from an orbiting camera, from overhead, or walking through the room at eye level. Staff stand behind each station. Editing stays in the top view |
 | Results | See average, middle and long waits, the longest line, people finished per hour, and people not finished |
 | Compare staffing | Find the best way to share the same number of staff |
@@ -140,6 +141,47 @@ A station's capacity is simple math:
 
 Three staff who take 60 seconds each can serve 180 people per hour.
 
+## Surprising things the simulation shows
+
+Some results surprise people the first time. They come from the example scenarios with seeds 1 to 5, and most rest on estimates, so read them as patterns to look for, not measurements. `docs/accuracy.md` has the full figures.
+
+**About waits**
+
+- **A shorter wait doesn't always mean a better event.** At the food distribution, turning on Lifelike visitors cuts the middle wait from 43.6 to 22.8 minutes, but fewer people finish (293 instead of 351). Lines are shorter because people give up, skip lines or come back later. That's why "not finished" always shows next to the waits.
+- **The worst waits can get longer while the typical wait gets shorter.** At the same food distribution, the wait that 19 out of 20 people beat rises from 58 to 68 minutes. People who need the food stay in very long lines.
+- **More patient visitors wait longer, but almost as many leave.** Making everyone half again as patient doubles the food distribution's middle wait (13.6 to 30.8 minutes), while the share not finished barely moves (30% to 27%).
+- **Waiting feels longer alone, or when a line stops moving.** People alone and people in a stalled line use up patience faster than groups and people in a moving line.
+
+**About lines**
+
+- **People judge a line by how long it looks, not by how fast it moves.** One long line served by four staff can look worse than two short lines, even when it's faster. Extra staff count only partly when people decide whether to join.
+- **People leave lines in the middle of a wait.** Few leave just after joining, because they've barely started, or near the front, because they're almost there. Leaving peaks partway through.
+- **The last person in line leaves most easily.** With many people behind them, people stay. With nobody behind, leaving or switching is about twice as likely.
+- **Switching lines usually doesn't pay off.** At the festival, people who switched had waited longer overall than people who stayed. They tend to switch out of a line that was already bad, and the walk over costs time.
+- **Giving up isn't the same as going home.** Most people who leave a line try another place, or come back later when it may be shorter. They leave the event only after repeated bad waits, or when they're out of time or energy.
+- **Lines can start before the doors open.** In the food distribution, 46 to 57 people are already in line when it opens at minute 5. A 2025 study of food sites found about 56 on average.
+
+**About staff and places**
+
+- **Staff at the wrong place change nothing.** The event goes only as fast as its slowest place. Moving one volunteer from pickup to check-in at the example food distribution serves a third more people per hour, with the same six people.
+- **Restrooms can decide a food distribution.** With restrooms, hunger, thirst and tiredness on, the restroom settings change how many people finish more than any other behavior number. With two restroom spots for 400 people, restroom lines grow and some people leave.
+- **Serving families together can shorten a line a lot,** because a family of four takes one turn instead of four.
+
+**About booths**
+
+- **Most people skip most booths.** At the career fair, only 27 to 28% of visitors stop at more than half of the booths. Museum studies find about 30%.
+- **A crowd draws a crowd, until it's too packed.** A few people at a booth make passers-by more likely to look and stop. Past a limit, people avoid it.
+- **Booths right inside the entrance get ignored.** People are still finding their way in the first few meters, so booths within 4 meters of an entrance aren't noticed. This comes from studies of shops, and we haven't checked it for events.
+- **Interest fades.** Each stop makes the next a little less likely, and the chance halves every 90 minutes.
+- **People who are done may still stop at a booth on the way out.**
+
+**About the simulation itself**
+
+- **The same plan and seed always give the same event.** Playback speed, pausing and jumping along the progress bar never change the numbers. Jumping back replays the event from the start to that moment.
+- **With Lifelike visitors on, comparing staffing takes longer.** Every person makes decisions and walks around other lines, so the festival comparison takes about 2 minutes instead of about 40 seconds.
+- **People still inside at the end are never left out.** They count as "still there", part of the people not finished.
+- **Plans saved before Lifelike visitors existed keep the simpler behavior,** so their results don't change.
+
 ## How it recommends staffing
 
 1. It lists every way to share your staff, with at least one person at each station. Six staff at two stations can be shared five ways.
@@ -197,8 +239,8 @@ The simulation runs in your browser. The database only stores plans, accounts an
 
 ## What it can't do yet
 
-- People slow down in crowds, but the site doesn't show how crowded each area gets. With Lifelike visitors off, they can walk through another station's line; with it on, they go around other lines when there's another way.
-- A plan has up to 12 places. Without visitor paths, people visit the ones they choose in the order listed.
+- People slow down in crowds, but the site doesn't show how crowded each area gets yet. With Lifelike visitors off, they can walk through another station's line; with it on, they go around other lines when there's another way.
+- A plan has up to 12 places. With Lifelike visitors off and no visitor paths, people visit the places they choose in the order listed.
 - People pick between places that do the same job only when a visitor path lists them as one stop.
 - Group sizes, ages, walking speeds and pauses are our estimates. The behavior numbers for Lifelike visitors can be changed; most are also our estimates.
 - The results haven't been compared with real events.
@@ -209,7 +251,8 @@ The simulation runs in your browser. The database only stores plans, accounts an
 
 The goal is for building an event to feel like building your own theme park in a game, with numbers you can plan with:
 
-- A big catalog of places, furniture and scenery, with your own colors, floors, walkways and line shapes
-- Many more places, such as food, restrooms, stages, booths and security
+- Downloadable results
+- A heat map of busy areas, a dashboard with charts and side-by-side comparisons
+- Resizing, rotating, undo and zoom in the editor
 - Making a venue from a picture
-- A heat map of busy areas, charts, layout suggestions and side-by-side comparisons
+- Layout suggestions, more lifelike animation, and more ways to decorate a venue
