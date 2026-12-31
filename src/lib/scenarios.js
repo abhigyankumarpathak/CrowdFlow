@@ -16,6 +16,12 @@ const stop = (places, percent = 100) => ({ places: [].concat(places), percent })
 function foodDistribution() {
   const settings = exampleSettings();
   settings.arrivalPattern = 'early';
+  // People line up before the doors open. Opening at minute 5 leaves about 50 to 70 people in line, close to the
+  // average of 56 that the Nutrition Policy Institute (2025) counted at charitable food sites. Doors then stay open
+  // for the usual two hours.
+  settings.opensAtMinute = 5;
+  settings.durationMinutes = 125;
+  settings.crowd = 'needs'; // used when Lifelike visitors is on
   settings.stations = [
     { ...settings.stations[0] },
     { ...settings.stations[1] },
@@ -48,6 +54,7 @@ function careerFair() {
   const boothIds = booths.map((_, i) => `employer-${i + 1}`);
   const settings = {
     attendance: 600,
+    crowd: 'students', // used when Lifelike visitors is on
     durationMinutes: 180,
     arrivalPattern: 'waves',
     customArrivals: [],
@@ -110,6 +117,7 @@ function careerFair() {
 function festival() {
   const settings = {
     attendance: 1500,
+    crowd: 'browsers', // used when Lifelike visitors is on
     durationMinutes: 240,
     arrivalPattern: 'steady',
     customArrivals: [],

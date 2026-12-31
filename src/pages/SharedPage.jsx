@@ -39,7 +39,10 @@ function SharedPlan({ shared, token, workspaceId }) {
   const { busy, error, run } = useAction();
   const settings = useStable(shared.settings);
   const venue = useStable(shared.venue);
-  const network = useMemo(() => buildVenue(venue, settings.stations), [venue, settings.stations]);
+  const network = useMemo(
+    () => buildVenue(venue, settings.stations, { avoidLines: Boolean(settings.lifelike) }),
+    [venue, settings.stations, settings.lifelike],
+  );
 
   return (
     <>

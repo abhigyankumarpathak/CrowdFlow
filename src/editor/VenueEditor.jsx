@@ -4,6 +4,7 @@ import { ViewSwitch } from '../components/ViewSwitch';
 import { MAX_STATIONS, settingsProblems } from '../sim/settings';
 import { TIME_STEP, createSimulation } from '../sim/simulation';
 import { FloorPlan } from './FloorPlan';
+import { PersonPanel } from '../components/PersonPanel';
 import { AddPlaceMenu } from './AddPlaceMenu';
 import { PALETTE, addObject, objectName, removeObject } from './objects';
 
@@ -33,6 +34,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
   const [playingFor, setPlayingFor] = useState(null);
   const [reading, setReading] = useState(null);
   const [view, setView] = useState('2d');
+  const [picked, setPicked] = useState(null); // { simulation, id } of the person being followed
   const clock = useRef({ ahead: 0 });
   const [noWebGL, setNoWebGL] = useState(false);
   const backToTop = useCallback(() => {
@@ -113,6 +115,11 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
     setSelectedId(null);
   }
 
+  // Following a person ends when a new simulation starts.
+  const pickedId = picked && picked.simulation === simulation ? picked.id : null;
+  const pickedPerson = pickedId === null ? null : (simulation?.people.find((p) => p.id === pickedId) ?? null);
+  const pick = useCallback((id) => setPicked(id === null ? null : { simulation, id }), [simulation]);
+
   const isLastStation = (object) => object?.type === 'station' && settings.stations.length === 1;
 
   return (
@@ -171,6 +178,8 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
               playing={playing}
               clock={clock}
               onUnavailable={backToTop}
+              pickedId={pickedId}
+              onPick={pick}
             />
           </Suspense>
         ) : (
@@ -183,6 +192,8 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
           clock={clock}
           selectedId={selectedId}
           onSelect={setSelectedId}
+          pickedId={pickedId}
+          onPick={pick}
           onDelete={remove}
           onMove={(moved) =>
             onChange({ venue: { ...venue, objects: venue.objects.map((o) => (o.id === moved.id ? moved : o)) } })
@@ -211,6 +222,10 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
           </button>
         )}
       </div>
+
+      {pickedPerson && (
+        <PersonPanel person={pickedPerson} simulation={simulation} settings={settings} onClose={() => setPicked(null)} />
+      )}
 
       {network.problems.length > 0 && (
         <ul role="alert" className="mt-2 grid gap-1 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
@@ -256,7 +271,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
             <Reading key={s.id} label={s.kind === 'scheduled' ? `At ${s.name}` : `In line at ${s.name}`} value={now?.lines[i] ?? 0} />
           ))}
           <Reading label="Finished" value={`${now?.finished ?? 0} of ${settings.attendance}`} />
-          {settings.patienceMinutes && <Reading label="Gave up" value={now?.gaveUp ?? 0} />}
+          {settings.patienceMinutes && !settings.lifelike && <Reading label="Gave up" value={now?.gaveUp ?? 0} />}
         </dl>
       ) : (
         <p className="mt-3 text-sm text-neutral-700">Fix the problems shown in red to run the simulation.</p>

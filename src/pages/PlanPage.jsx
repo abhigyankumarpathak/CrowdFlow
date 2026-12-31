@@ -45,7 +45,10 @@ function PlanWorkspace({ plan, workspaceId }) {
   const saved = useQuery(api.runs.latest, target);
   const saveRun = useMutation(api.runs.save);
   const { settings, venue } = draft;
-  const network = useMemo(() => buildVenue(venue, settings.stations), [venue, settings.stations]);
+  const network = useMemo(
+    () => buildVenue(venue, settings.stations, { avoidLines: Boolean(settings.lifelike) }),
+    [venue, settings.stations, settings.lifelike],
+  );
 
   return (
     <>

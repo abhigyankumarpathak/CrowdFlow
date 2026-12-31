@@ -28,6 +28,8 @@ export function createCrowd({ width, height, area, cellAt }) {
       if (cell >= 0) add(cell, group.members.length);
       group.crowdCell = cell;
     },
+    /** People per square meter around a square, for choosing quieter routes. */
+    densityAt: (cell) => (cell >= 0 ? nearby[cell] / area[cell] : 0),
     /** People per square meter around a walking group, leaving out the group itself. */
     density: (group) => (nearby[group.crowdCell] - group.members.length) / area[group.crowdCell],
   };

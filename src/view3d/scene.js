@@ -4,7 +4,9 @@ import {
   DirectionalLight,
   Fog,
   HemisphereLight,
+  Mesh,
   MeshBasicMaterial,
+  RingGeometry,
   PerspectiveCamera,
   Scene,
   Vector3,
@@ -69,6 +71,17 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   let size = { width: 30, height: 20 };
   let figures = null;
   let lineLabels = [];
+  // The person being followed: a bright ring at their feet, drawn over everything.
+  let pickedId = null;
+  const placed = []; // where each person was drawn last, for picking
+  const marker = new Mesh(
+    new RingGeometry(0.4, 0.52, 32),
+    new MeshBasicMaterial({ color: '#facc15', depthTest: false, transparent: true }),
+  );
+  marker.rotation.x = -Math.PI / 2;
+  marker.renderOrder = 10;
+  marker.visible = false;
+  scene.add(marker);
   let mode = 'orbit';
   let dirty = true;
   let disposed = false;
@@ -250,16 +263,25 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
     if (!figures || !simulation?.network) return;
     const share = Math.min(1, ahead / TIME_STEP);
     figures.begin();
+    placed.length = 0;
+    marker.visible = false;
     for (const person of simulation.people) {
       if (person.state === 'coming') break; // People are sorted by arrival.
       if (!person.body) continue;
       const { x, y, angle, fromX, fromY, fromAngle } = person.body;
       const moving = person.state === 'walking' || person.state === 'leaving';
       const phase = gait * person.speed * STRIDE + person.id * 1.7;
+      const px = fromX + (x - fromX) * share;
+      const pz = fromY + (y - fromY) * share;
+      placed.push({ id: person.id, x: px, z: pz });
+      if (person.id === pickedId) {
+        marker.position.set(px, 0.03, pz);
+        marker.visible = true;
+      }
       figures.add({
         id: person.id,
-        x: fromX + (x - fromX) * share,
-        z: fromY + (y - fromY) * share,
+        x: px,
+        z: pz,
         facing: fromAngle + (angle - fromAngle) * share,
         tall: HUMAN.kinds[person.kind].size,
         phase,
@@ -332,6 +354,26 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
     },
     invalidate() {
       dirty = true;
+    },
+    setPicked(id) {
+      pickedId = id;
+      dirty = true;
+    },
+    /** The person drawn nearest a point on the canvas, within a finger's width, or null. */
+    pick(x, y) {
+      const rect = canvas.getBoundingClientRect();
+      const point = new Vector3();
+      let best = null;
+      let bestDistance = 28;
+      for (const p of placed) {
+        point.set(p.x, 0.9, p.z).project(camera);
+        if (point.z > 1) continue;
+        const sx = ((point.x + 1) / 2) * rect.width + rect.left;
+        const sy = ((1 - point.y) / 2) * rect.height + rect.top;
+        const d = Math.hypot(sx - x, sy - y);
+        if (d < bestDistance) [best, bestDistance] = [p.id, d];
+      }
+      return best;
     },
     resize(width, height) {
       if (!width || !height) return;

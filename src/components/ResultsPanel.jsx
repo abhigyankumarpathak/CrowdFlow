@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { formatCount, formatWait } from '../lib/format';
+import { BehaviorResults } from './BehaviorResults';
 import { kindOf } from '../sim/places';
 import { arrivalsPerHour, limitingStation, settingsProblems } from '../sim/settings';
 import { runSimulation } from '../sim/simulation';
@@ -37,7 +38,7 @@ export function ResultsPanel({ settings, network, seed }) {
               note={`Of ${formatCount(total)} people: ${formatCount(result.leftEarly)} left early, ${formatCount(result.stillThere)} still there at the end`}
               value={formatCount(result.unfinished)}
             />
-            {settings.patienceMinutes && (
+            {settings.patienceMinutes && !settings.lifelike && (
               <Card
                 label="Gave up"
                 note="Left or skipped a long line. Included in “Not finished”"
@@ -63,6 +64,7 @@ export function ResultsPanel({ settings, network, seed }) {
           )}
 
           <TimeSpent spent={result.timeSpent} />
+          {result.lifelike && <BehaviorResults result={result} stations={stations} />}
 
           {stations.length > 1 && (
             <Table
@@ -100,7 +102,10 @@ function TimeSpent({ spent }) {
   const parts = [
     ['In lines', spent.waited, '#c2410c'],
     ['Being served', spent.inService, '#15803d'],
-    ['At booths, restrooms and talks', spent.atPlaces, '#7c3aed'],
+    ['At booths and activities', spent.booths, '#7c3aed'],
+    ['At talks', spent.talks, '#9f1239'],
+    ['Resting', spent.resting, '#4d7c0f'],
+    ['Restrooms and water', spent.comfort, '#0e7490'],
     ['Walking and looking around', spent.walking, '#2563eb'],
   ].filter(([, seconds]) => seconds >= 1);
   const sum = parts.reduce((s, [, v]) => s + v, 0);

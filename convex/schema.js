@@ -9,6 +9,12 @@ export const settingsValidator = v.object({
   customArrivals: v.array(v.number()),
   totalStaff: v.number(),
   patienceMinutes: v.optional(v.number()), // Average wait before giving up. Missing means nobody does.
+  opensAtMinute: v.optional(v.number()), // Places open this long after the start; earlier arrivals wait in line.
+  // Lifelike visitors: off when missing. The other three apply only when it is on.
+  lifelike: v.optional(v.boolean()),
+  crowd: v.optional(v.union(v.literal('mixed'), v.literal('families'), v.literal('students'), v.literal('needs'), v.literal('browsers'))),
+  needs: v.optional(v.boolean()), // restrooms, hunger, thirst and tiredness
+  behavior: v.optional(v.record(v.string(), v.number())), // behavior numbers the organizer changed, by name
   // Places people visit. Without visitor groups, attendees visit the ones they choose in this order.
   stations: v.array(
     v.object({

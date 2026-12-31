@@ -29,7 +29,7 @@ function hasWebGL() {
  * watching and presenting. It never steps the simulation: the editor's
  * playback loop does that, and this only draws what it finds.
  */
-export default function VenueView3D({ settings, venue, simulation, playing, clock, onUnavailable }) {
+export default function VenueView3D({ settings, venue, simulation, playing, clock, onUnavailable, pickedId = null, onPick }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const sceneRef = useRef(null);
@@ -91,6 +91,13 @@ export default function VenueView3D({ settings, venue, simulation, playing, cloc
     sceneRef.current?.setSimulation(simulation);
   }, [simulation]);
 
+  useEffect(() => {
+    sceneRef.current?.setPicked(pickedId);
+  }, [pickedId]);
+
+  // A click (not a drag to turn the camera) follows the person under the pointer.
+  const press = useRef(null);
+
   // Pausing, resetting and skipping ahead all re-render, so draw again.
   useEffect(() => {
     sceneRef.current?.invalidate();
@@ -120,6 +127,16 @@ export default function VenueView3D({ settings, venue, simulation, playing, cloc
           className="absolute inset-0 h-full w-full touch-none"
           onKeyDown={(e) => {
             if (sceneRef.current?.key(e.key)) e.preventDefault();
+          }}
+          onPointerDown={(e) => {
+            press.current = [e.clientX, e.clientY];
+          }}
+          onPointerUp={(e) => {
+            const start = press.current;
+            press.current = null;
+            if (!onPick || !simulation || !start) return;
+            if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6) return;
+            onPick(sceneRef.current?.pick(e.clientX, e.clientY) ?? null);
           }}
         />
       </div>

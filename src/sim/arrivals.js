@@ -35,21 +35,21 @@ export function evenCounts(total, durationMinutes) {
   return Array.from({ length: n }, (_, i) => Math.floor(((i + 1) * total) / n) - Math.floor((i * total) / n));
 }
 
-function groupSize(random) {
+function groupSize(random, sizes) {
   let left = random();
-  const index = GROUP_SIZES.findIndex((chance) => (left -= chance) < 0);
-  return index === -1 ? GROUP_SIZES.length : index + 1;
+  const index = sizes.findIndex((chance) => (left -= chance) < 0);
+  return index === -1 ? sizes.length : index + 1;
 }
 
 /** Groups in order of arrival, each with a time in seconds and a number of people. */
-export function arrivals(settings, random) {
+export function arrivals(settings, random, sizes = GROUP_SIZES) {
   const end = settings.durationMinutes * 60;
   const groups = [];
 
   /** Add groups with exactly `count` people in total. */
   function add(count, pickTime) {
     for (let left = count; left > 0; ) {
-      const size = Math.min(left, groupSize(random));
+      const size = Math.min(left, groupSize(random, sizes));
       groups.push({ time: pickTime(), size });
       left -= size;
     }

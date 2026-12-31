@@ -1,4 +1,5 @@
 import { ConvexError } from 'convex/values';
+import { BEHAVIOR } from '../src/sim/behavior.js';
 
 export const LIMITS = { plans: 100, objects: 200, runsPerPlan: 5, members: 20 };
 
@@ -29,6 +30,16 @@ export function checkSettings(s) {
   inRange(s.durationMinutes, 15, 720, 'Duration');
   inRange(s.totalStaff, 0, 30, 'Staff');
   if (s.patienceMinutes !== undefined) inRange(s.patienceMinutes, 1, 240, 'Patience');
+  if (s.opensAtMinute !== undefined) inRange(s.opensAtMinute, 0, 720, 'Opening time');
+  if (s.behavior) {
+    const keys = Object.keys(s.behavior);
+    if (keys.length > Object.keys(BEHAVIOR).length) throw new ConvexError('Too many behavior settings.');
+    for (const key of keys) {
+      const known = Object.hasOwn(BEHAVIOR, key) ? BEHAVIOR[key] : null;
+      if (!known) throw new ConvexError('Unknown behavior setting.');
+      inRange(s.behavior[key], known.range[0], known.range[1], known.label);
+    }
+  }
   inRange(s.stations.length, 1, 12, 'Number of places');
   inRange(s.customArrivals.length, 0, 48, 'Number of arrival intervals');
   for (const count of s.customArrivals) inRange(count, 0, 5000, 'Arrivals');

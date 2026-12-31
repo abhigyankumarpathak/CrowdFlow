@@ -341,7 +341,7 @@ function drawFigure(ctx, x, y, turn, look, tall, unit, ring) {
  * Draw everyone inside, seen from above, plus the staff behind each counter.
  * `ahead` is the time in seconds since the last simulation step.
  */
-export function drawPeople(ctx, simulation, scale, ahead, counters = []) {
+export function drawPeople(ctx, simulation, scale, ahead, counters = [], pickedId = null) {
   const { network } = simulation;
   if (!network) return;
   const share = Math.min(1, ahead / TIME_STEP);
@@ -352,21 +352,38 @@ export function drawPeople(ctx, simulation, scale, ahead, counters = []) {
     drawFigure(ctx, spot.x * scale, spot.y * scale, spot.facing, lookOf(spot.id, { staff: true }), 1, unit, null);
   }
 
+  let picked = null;
   for (const person of simulation.people) {
     if (person.state === 'coming') break; // People are sorted by arrival.
     if (!person.body) continue;
     const { x, y, angle, fromX, fromY, fromAngle } = person.body;
     const ring = PERSON_COLORS[SHOWN_AS[person.state] ?? person.state].color;
+    const [px, py] = [(fromX + (x - fromX) * share) * scale, (fromY + (y - fromY) * share) * scale];
+    if (person.id === pickedId) picked = [px, py];
     drawFigure(
       ctx,
-      (fromX + (x - fromX) * share) * scale,
-      (fromY + (y - fromY) * share) * scale,
+      px,
+      py,
       fromAngle + (angle - fromAngle) * share,
       lookOf(person.id, { older: person.kind === 'older' }),
       HUMAN.kinds[person.kind].size,
       unit,
       ring,
     );
+  }
+
+  // The person being followed gets a ring and a soft halo, so they are easy to find in a crowd.
+  if (picked) {
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(picked[0], picked[1], unit * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(picked[0], picked[1], unit * 0.62 + 2.5, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   // Lines too long for the space are drawn full, with the rest as a number.

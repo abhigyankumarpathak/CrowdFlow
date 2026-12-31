@@ -16,22 +16,23 @@ const mean = (list) => (list.length ? list.reduce((sum, w) => sum + w, 0) / list
  * Everyone ends in exactly one outcome: finished, left early, or still there
  * when the event ended. Not finished is the last two together.
  */
-export function summarize(people, time, end, stations, groupCount = 1) {
+export function summarize(people, time, end, stations, groupCount = 1, lifelike = null) {
   const waits = [];
   const byGroup = Array.from({ length: groupCount }, () => ({ waits: [], people: 0, finished: 0 }));
   let finished = 0;
   let gaveUp = 0;
   let leftEarly = 0;
-  const spent = { waited: 0, inService: 0, atPlaces: 0, walking: 0, people: 0 };
+  const spent = { waited: 0, inService: 0, atPlaces: 0, walking: 0, booths: 0, resting: 0, talks: 0, comfort: 0, people: 0 };
   for (const person of people) {
     const done = person.finishedAt !== null;
-    const tally = byGroup[person.group.visitorGroup ?? 0];
+    const home = person.homeGroup ?? person.group;
+    const tally = byGroup[home.visitorGroup ?? 0];
     tally.people++;
     if (done) {
       finished++;
       tally.finished++;
     } else if (person.state === 'gone') leftEarly++;
-    if (person.group.gaveUp) gaveUp++;
+    if (home.gaveUp) gaveUp++;
     if (person.state === 'coming') continue;
     const wait = person.waited + (person.state === 'waiting' ? time - person.group.joined : 0);
     // Time still to come at a place is not counted yet.
@@ -40,6 +41,9 @@ export function summarize(people, time, end, stations, groupCount = 1) {
     spent.waited += wait;
     spent.inService += person.inService;
     spent.atPlaces += atPlaces;
+    // Scale the parts down the same way when time still to come was counted in advance.
+    const share = person.atPlaces > 0 ? atPlaces / person.atPlaces : 0;
+    for (const k of ['booths', 'resting', 'talks', 'comfort']) spent[k] += person.timeAt[k] * share;
     spent.walking += Math.max(0, inside - wait - person.inService - atPlaces);
     spent.people++;
     waits.push(wait);
@@ -86,9 +90,13 @@ export function summarize(people, time, end, stations, groupCount = 1) {
     gaveUp, // also counted as unfinished
     // Average seconds per person who came in, by what they were doing.
     timeSpent: Object.fromEntries(
-      ['waited', 'inService', 'atPlaces', 'walking'].map((k) => [k, spent.people ? spent[k] / spent.people : 0]),
+      ['waited', 'inService', 'atPlaces', 'walking', 'booths', 'resting', 'talks', 'comfort'].map((k) => [
+        k,
+        spent.people ? spent[k] / spent.people : 0,
+      ]),
     ),
     places,
     groups,
+    ...(lifelike && { lifelike }),
   };
 }

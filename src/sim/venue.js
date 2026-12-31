@@ -6,6 +6,7 @@ export const CELL = 0.5;
 /** Different sensible ways to walk between the same two places. */
 export const ROUTE_VARIANTS = 6;
 const LINE_HALF_WIDTH = 8;
+const LINE_COST = 6; // extra effort of walking through a line area
 const MAX_LINE_CELLS = 160;
 const OBSTACLES = new Set(['wall', 'table', 'booth', 'station']);
 const SIDES = [
@@ -19,7 +20,7 @@ const SIDES = [
  * Turn a drawn venue into a walkable grid with a line area for every station.
  * `problems` is empty when at least one entrance connects to every station and an exit.
  */
-export function buildVenue(venue, stations) {
+export function buildVenue(venue, stations, { avoidLines = false } = {}) {
   const cols = Math.round(venue.width / CELL);
   const rows = Math.round(venue.height / CELL);
   const grid = { cols, rows, blocked: new Uint8Array(cols * rows) };
@@ -74,10 +75,17 @@ export function buildVenue(venue, stations) {
   });
 
   const costs = Array.from({ length: ROUTE_VARIANTS }, (_, i) => walkingCosts(grid, i + 1));
+  if (avoidLines) {
+    // Lifelike visitors walk around other places' lines rather than through them, when there is room.
+    for (const line of lines) {
+      for (const cell of line.slots) for (const c of costs) c[cell] += LINE_COST;
+    }
+  }
   const crowding = crowdingArea(grid);
   const cache = new Map();
   return {
     problems: [],
+    outdoor: Boolean(venue.outdoor),
     grid,
     entrances: entrances.filter((cell) => area[cell]),
     exits: exits.filter((cell) => area[cell]),

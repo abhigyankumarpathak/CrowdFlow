@@ -8,7 +8,7 @@ import { objectName, rubberBand, snapInside } from './objects';
  * dragging and keyboard focus. `clock.current.ahead` is the playback time
  * since the last simulation step.
  */
-export function FloorPlan({ editable, settings, venue, simulation, playing, clock, selectedId, onSelect, onMove, onDelete }) {
+export function FloorPlan({ editable, settings, venue, simulation, playing, clock, selectedId, onSelect, onMove, onDelete, pickedId = null, onPick }) {
   const canvasRef = useRef(null);
   const boxRef = useRef(null);
   const grab = useRef(null);
@@ -41,7 +41,7 @@ export function FloorPlan({ editable, settings, venue, simulation, playing, cloc
     let frame;
     const paint = () => {
       drawVenue(ctx, shown, names, scale, looks);
-      if (simulation) drawPeople(ctx, simulation, scale, clock.current.ahead, counters);
+      if (simulation) drawPeople(ctx, simulation, scale, clock.current.ahead, counters, pickedId);
     };
     const loop = () => {
       paint();
@@ -89,7 +89,13 @@ export function FloorPlan({ editable, settings, venue, simulation, playing, cloc
       ref={boxRef}
       className="relative w-full overflow-hidden rounded-lg border border-neutral-400 bg-white"
       style={{ aspectRatio: `${venue.width} / ${venue.height}` }}
-      onPointerDown={(e) => editable && e.target === e.currentTarget && onSelect(null)}
+      onPointerDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (editable) onSelect(null);
+        if (!onPick || !simulation) return;
+        const box = e.currentTarget.getBoundingClientRect();
+        onPick(nearestPerson(simulation, (e.clientX - box.left) / scale, (e.clientY - box.top) / scale)?.id ?? null);
+      }}
     >
       <canvas
         ref={canvasRef}
@@ -121,6 +127,19 @@ export function FloorPlan({ editable, settings, venue, simulation, playing, cloc
         ))}
     </div>
   );
+}
+
+/** The person drawn closest to a point, within about an arm's length. */
+function nearestPerson(simulation, x, y) {
+  let best = null;
+  let bestDistance = 0.8;
+  for (const person of simulation.people) {
+    if (person.state === 'coming') break;
+    if (!person.body) continue;
+    const d = Math.hypot(person.body.x - x, person.body.y - y);
+    if (d < bestDistance) [best, bestDistance] = [person, d];
+  }
+  return best;
 }
 
 function hitArea({ x, y, w, h }, scale) {

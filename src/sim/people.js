@@ -1,4 +1,6 @@
 import { arrivals } from './arrivals';
+import { CROWDS } from './behavior';
+import { drawLife } from './lifelike';
 import { normal, variation } from './rng';
 import { choosePath } from './settings';
 import { ROUTE_VARIANTS } from './venue';
@@ -30,10 +32,14 @@ export const HUMAN = {
  * Everyone who comes, in groups of one to four that stay together. Uses only the
  * seed's numbers, never the staffing, so plans can be compared fairly.
  */
-export function createGroups(settings, random, { network, fixedService }) {
+export function createGroups(settings, random, { network, fixedService, seed = 0, values = null }) {
   let nextId = 0;
   const each = (make) => settings.stations.map(make);
-  return arrivals(settings, random).map(({ time, size }, id) => {
+  // Lifelike visitors may come from a ready-made crowd, with its own group sizes and ages.
+  const crowd = settings.lifelike ? CROWDS[settings.crowd] ?? CROWDS.mixed : null;
+  const childChance = crowd ? crowd.childChance : HUMAN.childChance;
+  const olderChance = crowd ? crowd.olderChance : HUMAN.olderChance;
+  const groups = arrivals(settings, random, crowd?.sizes).map(({ time, size }, id) => {
     // The order of these draws is fixed, so plans from the prototype get the same crowd.
     const door = network ? network.entrances[Math.floor(random() * network.entrances.length)] : 0;
     const variant = Math.floor(random() * ROUTE_VARIANTS);
@@ -70,7 +76,7 @@ export function createGroups(settings, random, { network, fixedService }) {
     group.stop = group.visits[0]?.options[0] ?? 0; // the place they are at or heading to
     group.members = Array.from({ length: size }, (_, place) => {
       const kind =
-        place > 0 && random() < HUMAN.childChance ? 'child' : random() < HUMAN.olderChance ? 'older' : 'adult';
+        place > 0 && random() < childChance ? 'child' : random() < olderChance ? 'older' : 'adult';
       const speed = HUMAN.kinds[kind].speed + HUMAN.speedSpread * normal(random);
       return {
         id: nextId++,
@@ -87,6 +93,7 @@ export function createGroups(settings, random, { network, fixedService }) {
         waited: 0, // seconds in lines before service started
         inService: 0, // seconds being served by staff
         atPlaces: 0, // seconds at places without staff: using them, staying or waiting for a session
+        timeAt: { booths: 0, resting: 0, talks: 0, comfort: 0 }, // the same time, by what it was for
         leftAt: null,
         finishedAt: null,
       };
@@ -94,4 +101,7 @@ export function createGroups(settings, random, { network, fixedService }) {
     group.speed = Math.min(...group.members.map((p) => p.speed));
     return group;
   });
+  // Everything lifelike comes from each group's own stream, after all the shared draws.
+  if (crowd) for (const group of groups) drawLife(group, settings, values, crowd, seed);
+  return groups;
 }

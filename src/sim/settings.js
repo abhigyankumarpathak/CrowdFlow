@@ -45,6 +45,7 @@ export function settingsProblems(settings) {
     if (total < 1) problems.push('Enter at least one arrival.');
     if (total > RANGES.attendance[1]) problems.push('Arrivals add up to more than 5,000 people.');
   }
+  if (settings.opensAtMinute >= settings.durationMinutes) problems.push('Places must open before the event ends.');
   for (const s of settings.stations) {
     if (kindOf(s) !== 'scheduled') continue;
     if (!(s.endMinute > s.startMinute)) problems.push(`${s.name} must end after it starts.`);

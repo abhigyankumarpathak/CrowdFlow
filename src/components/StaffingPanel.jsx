@@ -79,7 +79,7 @@ export function StaffingPanel({ settings, venue, network, saved, onSave }) {
             Compare again for a new answer.
           </p>
         )}
-        {upToDate && !running && <Comparison comparison={latest.comparison} stations={settings.stations} showGaveUp={Boolean(settings.patienceMinutes)} />}
+        {upToDate && !running && <Comparison comparison={latest.comparison} stations={settings.stations} showGaveUp={Boolean(settings.patienceMinutes) && !settings.lifelike} />}
         {notSaved && <p className="mt-2 text-sm text-red-800">This comparison could not be saved.</p>}
       </div>
     </section>
