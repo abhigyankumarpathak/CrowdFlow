@@ -45,6 +45,13 @@ export function BehaviorResults({ result, stations }) {
               value={percent(life.diligentShare, 1)}
               note="About 30% in museum tracking studies"
             />
+            {life.meanBoothStay > 0 && (
+              <Stat
+                label="Average stay at a booth"
+                value={`${(life.meanBoothStay / 60).toFixed(1)} min`}
+                note={`${percent(life.engagedShare, 1)} of stops were a real look, the rest short`}
+              />
+            )}
           </>
         )}
         <Stat label="Optional stops skipped" value={formatCount(life.skippedOptional)} note="Too far, too busy, too late or not interested" />

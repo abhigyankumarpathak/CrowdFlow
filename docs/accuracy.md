@@ -1,0 +1,115 @@
+# How accurate is CrowdFlow?
+
+CrowdFlow compares plans under stated assumptions. It does not predict exactly what will happen at a real event, and it does not certify that a venue is safe. This page lists what the simulation is checked against, what we measured, and which numbers are only our estimates.
+
+All results below come from the automated tests (`npm test`) or from running the three ready-made scenarios with seeds 1 to 5. Model version 5, 2026-12-31.
+
+## 1. The engine's arithmetic
+
+This check is on the code itself, not on real-world behavior. Check-in takes 60 seconds, pickup takes 30, demand is continuous and walking is off. After warm-up the steady throughput must match the capacity of the slower station.
+
+| Check-in staff | Pickup staff | Expected throughput | CrowdFlow |
+|---|---|---|---|
+| 3 | 3 | 180 per hour | 180 per hour |
+| 4 | 2 | 240 per hour | 240 per hour |
+
+Tested in `src/sim/simulation.test.js`. The test passes.
+
+**Lifelike visitors off gives identical results.** With the setting off, the engine runs exactly the same code as before and draws no extra random numbers. Old plans and the benchmark give the same results to the last digit (`src/sim/legacy.test.js`, `src/sim/lifelike.test.js`).
+
+**Fair comparisons.** Each group's traits come only from the seed and the group's number, never from staffing. A test checks that two staffing plans with the same seed meet exactly the same people with the same traits.
+
+## 2. Lifelike visitors compared with research
+
+"Target" is what the source reports. "CrowdFlow" is our result. Where a source was read only in a summary, it is marked **unverified** and the value is treated as our estimate.
+
+| Behavior | Source | Target | CrowdFlow | Difference |
+|---|---|---|---|---|
+| People in line when a food distribution opens | Nutrition Policy Institute (2025), eight sites with lines | About 56 on average | 46 to 57 (food scenario, seeds 1–5) | Within the range. Sites varied a lot. |
+| Visible line length drives joining, not the true wait | Lu, Musalem, Olivares and Schilkrut (2013) | People respond to the count they can see. Adding servers changes little. | Joining depends on the head count. Extra servers count only partly (`serverAwareness` 0.6). | Direction matches. The size is our estimate. |
+| Chance of not joining rises smoothly with line length | Lu et al. (2013), as above | A smooth rise, not a fixed threshold | Smooth S-shaped curve. Tested to rise steadily. | Matches. |
+| Waits look longer than they are | Hornik (1984), **unverified** | About 36% overestimate | 36% average, with a wide spread | The value is taken from summaries only. |
+| Leaving a line is likeliest partway through | Janakiraman, Meyer and Hoch (2011) | Low at first, highest in the middle, low near the front | The hazard peaks in the middle (tested). Food scenario: leaving per minute of waiting peaks between 2 and 20 minutes. | Shape matches. The size is our estimate. |
+| More people behind you, less leaving | Zhou and Soman (2003) | Fewer people leave when many stand behind them | Leaving falls as people behind rise (tested) | Direction matches. The size is our estimate. |
+| Being last makes leaving and switching likelier | Buell (2021), via Harvard Business School summary | About twice as likely. Press coverage reports up to four times; **unverified**. | Twice as likely (`lastPlace` 2) | Matches the summary. The paper was not read. |
+| Switchers lose time | Buell (2021) | About 57 seconds longer on average | Festival: about 6 switches per run. Switchers waited 1.5 to 11 minutes from first joining a line; others waited 1.2 to 1.7. | Too few switches to compare fairly. Switchers had been in unusually long lines. |
+| Share of visitors who stop at more than half the booths | Serrell (1998); pooled reanalysis by Asensio et al. | About 30% ("diligent visitors") | Career fair: 27–28%. Festival: 10%. | Career fair is close. At the festival, many visitors come for food and the stage, not booths. The target comes from museums. |
+| Interest falls with each stop and over time | Bitgood, museum fatigue | Fewer and shorter stops later in a visit | Stop chance falls with each stop and halves every 90 minutes (our estimate) | Direction matches. The size is our estimate. |
+| Crowds draw crowds | Milgram, Bickman and Berkowitz (1969) | 1 person looking up: 42% of passers-by look. 15 people: 86% look. | Look chance 1 − 0.64·e^(−0.1·crowd): 42% at 1, 86% at 15 | Fitted to the two published points. Past `crowdLimit` people avoid the booth (our estimate). |
+| Restroom visit length | Rawls (1988), Virginia Tech | Women 153–181 s, men 84–113 s on average | Women 165 s, men 98 s on average, varied per person | Within the measured ranges. |
+| How often adults need a restroom | MyHealth Alberta | About every 3–4 hours | Every 3.5 hours on average. Children more often (our estimate). | Matches. The restroom share of visitors was 24–38% in the scenarios. |
+| Group walking speed | Moussaïd et al. (2010) | v = 1.26 − 0.04 × size m/s in light crowds | Each extra member slows a group by 3% | Matches population A. Population B in the paper slowed more (0.08 per member). |
+| The area just inside an entrance | Underhill, Why We Buy, **unverified** | People ignore a 3–5 m "decompression zone" in stores | Booths within 4 m of an entrance are not noticed | Taken from summaries. Not checked for events. |
+| Talks: arriving, leaving early, burst at the end | Brief, our estimate | People gather just before, some leave early, most leave at the end | Festival main stage: 28 people 10 min before, 114 at the start, latecomers until minute 120, 252 → 238 in the last 15 minutes, 0 at the end | Matches the expected shape. No measured target. |
+
+## 3. The three scenarios, Lifelike visitors on and off
+
+Averages over seeds 1 to 5. "Left early" means a person had a reason to leave. "Still there" means inside when the event ended. Both count as not finished.
+
+| Scenario | Lifelike visitors | Finished | Left early | Still there | Median wait | 95th-percentile wait |
+|---|---|---|---|---|---|---|
+| Food distribution (400) | Off | 351 | 0 | 49 | 43.6 min | 58.2 min |
+| Food distribution (400) | On | 293 | 88 | 20 | 22.8 min | 68.1 min |
+| Campus career fair (600) | Off | 570 | 0 | 30 | 10.3 min | 23.0 min |
+| Campus career fair (600) | On | 579 | 21 | 0 | 5.9 min | 12.7 min |
+| Outdoor festival (1,500) | Off | 1,299 | 23 | 178 | 9.3 min | 71.3 min |
+| Outdoor festival (1,500) | On | 1,443 | 57 | 0 | 3.1 min | 24.3 min |
+
+What this shows:
+
+- **With Lifelike visitors on, waits are shorter but more people leave.** Real visitors skip long lines, come back later or give up, so the median wait falls. Not finished still counts everyone who left.
+- **At the food distribution, demand is higher than check-in can handle.** Three check-in volunteers serve at most 360 people in two hours, and 400 come. With the setting off, 49 people are still in line at the end. With it on, 88 leave and 20 are still there. Seed 1 gives these reasons for leaving: 55 gave up on something they came for, 15 were worn out, 9 were frustrated after long waits and 4 ran out of time. We have no measured target for how many people leave a food line. Treat this as an estimate.
+- **Booth visits at the career fair** average 2.6 of 6 booths per person and 2.2 minutes per stop, and 57% of stops are real engagements. These come from our estimates and the stay set for each booth.
+- **The festival** has many optional stops, and visitors skip about 1,200 of them per run. A skipped optional stop does not stop a person from finishing.
+
+## 4. Which settings move the results most
+
+Staffing and service times set capacity and matter most, as the benchmark shows. Among the behavior numbers, we changed each one to half and one and a half times its default, one at a time. We used the food distribution and career fair scenarios with Lifelike visitors and needs on, averaged over seeds 1 and 2. The largest effects were:
+
+| Setting | Scenario | Not finished (half → 1.5×) | Median wait (half → 1.5×) |
+|---|---|---|---|
+| Hours between restroom visits | Food | 39% → 25% | 23.9 → 23.4 min |
+| Children's energy | Food | 34% → 26% | 23.2 → 23.4 min |
+| Restroom visit length, women | Food | 23% → 31% | 22.9 → 23.3 min |
+| Energy lost per hour of standing | Food | 25% → 32% | 23.3 → 23.1 min |
+| Bad waits before leaving | Career fair | 8% → 2% | 5.3 → 5.9 min |
+| Patience for an ordinary line | Career fair | 7% → 3% | 3.7 → 7.2 min |
+| Patience for an ordinary line | Food | 30% → 27% | 13.6 → 30.8 min |
+| Extra patience for something they need | Food | 29% → 27% | 15.2 → 29.2 min |
+| How much extra servers count | Food | 29% → 26% | 18.7 → 28.8 min |
+
+What this means:
+
+- **With needs on, restroom capacity matters a lot at the food distribution.** It has two restroom spots for 400 people. When people need to go more often, or each visit takes longer, restroom lines grow and more people leave. That is a useful warning for organizers, but the size of the effect rests on our estimates.
+- **Energy settings change how many people leave worn out**, mostly in groups with children and people standing in long lines.
+- **Patience mainly changes how long people wait, not how many finish.** More patient visitors stay in line longer, so the median wait doubles while the share not finished barely moves.
+- With needs off, which is the default, the restroom and energy numbers have no effect.
+
+## 5. What we could not verify
+
+- Hornik (1984), the 36% overestimate: read only in summaries.
+- Buell (2021), four times more quitting and twice as much switching: press coverage only. The HBS summary reports about twice as likely, which we use.
+- Underhill's 3–5 m entrance zone: from summaries, and about stores, not events.
+- Typical stay at trade-show or fair booths: no source found. The 1–3 minute short stop and the engagement length are our estimates.
+- How many people leave food distribution lines: no measured source found.
+- Group formation (side by side or V shape) is drawn only. It does not change results.
+
+## Sources
+
+- Lu, Y., Musalem, A., Olivares, M., Schilkrut, A. (2013). Measuring the Effect of Queues on Customer Purchases. *Management Science* 59(8). https://ideas.repec.org/a/inm/ormnsc/v59y2013i8p1743-1763.html
+- Janakiraman, N., Meyer, R. J., Hoch, S. J. (2011). The psychology of decisions to abandon waits for service. *Journal of Marketing Research* 48(6).
+- Zhou, R., Soman, D. (2003). Looking Back: Exploring the Psychology of Queuing and the Effect of the Number of People Behind. *Journal of Consumer Research* 29(4). https://mark.hkust.edu.hk/files/staff/Rongrong/mkrrzhou%20JCR%202003-Mar.pdf
+- Buell, R. W. (2021). Last-Place Aversion in Queues. *Management Science*. https://pubsonline.informs.org/doi/10.1287/mnsc.2020.3619
+- Maister, D. (1985). The Psychology of Waiting Lines. https://davidmaister.com/?p=747
+- Hornik, J. (1984). Cited in summaries for a 36% overestimate of waits. Unverified.
+- Milgram, S., Bickman, L., Berkowitz, L. (1969). Note on the drawing power of crowds of different size. *Journal of Personality and Social Psychology* 13(2). https://doi.org/10.1037/h0028070
+- Moussaïd, M., Perozo, N., Garnier, S., Helbing, D., Theraulaz, G. (2010). The walking behaviour of pedestrian social groups and its impact on crowd dynamics. *PLoS ONE*. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2850937/
+- Serrell, B. (1998), and the pooled reanalysis by Asensio et al., Repaying attention to visitor behavior. https://www.cambridge.org/core/journals/spanish-journal-of-psychology/article/repaying-attention-to-visitor-behavior-a-reanalysis-using-metaanalytic-techniques/4041B023D23ADAB5471170120672074C
+- Bitgood, S., attention-value model and museum fatigue. https://en.wikipedia.org/wiki/Museum_fatigue
+- Underhill, P. Why We Buy, the decompression zone. From summaries.
+- Rawls, S. (1988). Restroom usage in selected public buildings and facilities. Virginia Tech. https://vtechworks.lib.vt.edu/items/0ab3b38f-6b97-48f9-b772-3926f8950f9e
+- Nutrition Policy Institute (2025). SNAP benefit disruption and charitable food programs. https://ucanr.edu/program/nutrition-policy-institute/article/snap-benefit-disruption-charitable-food-programs
+- MyHealth Alberta, How the bladder works. https://myhealth.alberta.ca/Learning/self-catheterization/how-the-bladder-works/how-often-should-the-bladder-empty
+- Weidmann, U. (1993). Transporttechnik der Fussgänger. Used for slowing in crowds, in `src/sim/walking.js`.
+
+Follow your venue's rules and the local fire code. CrowdFlow does not replace them.

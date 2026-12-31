@@ -105,7 +105,25 @@ Normally each person takes one turn. For each station, you can choose **Serve fa
 
 ### 6. Leaving
 
-After their last station, people walk to the exit. Anyone who hasn't been served at every station they chose when the event ends is counted as **not finished**. That number is always shown.
+After their last station, people walk to the exit. Every person ends in exactly one of three ways: **finished**, **left early** (with a reason) or **still there** when the event ended. Not finished means left early plus still there, and that number is always shown.
+
+### 7. Lifelike visitors (optional)
+
+Turn on **Lifelike visitors** under Visitors for people who act more like real visitors. It is off by default, and with it off the results are exactly the same as before. With it on:
+
+- **People judge lines by what they can see.** They count the people in line, guess how long it will take (usually too long) and compare that with how long they're willing to wait. The longer a line looks, the likelier they skip it.
+- **Patience depends on what's at the end.** Someone who needs food at a distribution waits far longer than someone at a festival booth. Waiting alone, or in a line that has stopped moving, uses up patience faster.
+- **People leave lines partway, not at a fixed time.** Leaving is likeliest in the middle of a wait and rare near the front. People with many others behind them stay; the last person in line leaves more easily.
+- **People switch** to a line that looks shorter when two places do the same job, counting the walk over. A group may keep one member in line while others go to the restroom.
+- **After giving up, most people don't go home.** They try another place, go somewhere else first and come back later, or leave only after repeated bad waits, or when out of time or energy.
+- **Booths can be visited.** People notice booths near their route, glance as they pass or stop for a short look or a longer visit. Crowds draw people in, up to a point. Most people skip most booths, and interest fades with each stop. Booths right inside the entrance get fewer stops.
+- **Restrooms, hunger, thirst and tiredness** are a separate choice. People need restrooms every few hours, get hungry and thirsty, tire from walking and standing, and rest at seats.
+- **Lines can form before the doors open.** Set **Places open at minute** to a later time and early arrivals wait in line until then.
+- **Talks:** people arrive just before the start, a few come late or leave early, and the rest leave together at the end.
+
+Every number behind this behavior is under **Behavior numbers**, with its default, its range and where it comes from. Most are our estimates, and each one says so. Click any person on the plan, in the top view or 3D, to follow them and see their traits, what they're trying to do and their last five decisions with reasons.
+
+Under Lifelike visitors, finishing means completing every **required** stop. Skipping an optional stop doesn't stop someone from finishing; skipped stops are counted separately. `docs/accuracy.md` compares the behavior with published research.
 
 ## What the results mean
 
@@ -151,7 +169,9 @@ These are simulated averages from example numbers, not measurements from a real 
 
 - **Known answer:** with a constant crowd and no walking, 3 and 3 staff should serve 180 people per hour, and 4 and 2 should serve 240. The simulation must match both.
 - **Repeatable:** the same plan always gives the same result, even with the randomness. The random choices come from a fixed starting number, called a seed, so they can be replayed exactly. Changing the playback speed never changes the numbers.
-- **Everyone counted:** each person is either finished or not finished. Nobody disappears.
+- **Everyone counted:** each person ends as finished, left early or still there. Nobody disappears, gets stuck or is in two places at once.
+- **Fair comparisons:** two staffing plans with the same seed meet exactly the same people with the same traits.
+- **Compared with research:** `docs/accuracy.md` lists each behavior, its source, our result and the difference.
 
 Automated tests cover each of these.
 
@@ -177,10 +197,10 @@ The simulation runs in your browser. The database only stores plans, accounts an
 
 ## What it can't do yet
 
-- People slow down in crowds, but the site doesn't show how crowded each area gets. They can also walk through another station's line.
+- People slow down in crowds, but the site doesn't show how crowded each area gets. With Lifelike visitors off, they can walk through another station's line; with it on, they go around other lines when there's another way.
 - A plan has up to 12 places. Without visitor paths, people visit the ones they choose in the order listed.
 - People pick between places that do the same job only when a visitor path lists them as one stop.
-- Group sizes, ages, walking speeds, pauses and the chance of skipping a long line are our estimates. You can't change them yet.
+- Group sizes, ages, walking speeds and pauses are our estimates. The behavior numbers for Lifelike visitors can be changed; most are also our estimates.
 - The results haven't been compared with real events.
 
 **CrowdFlow does not show that a venue is safe.** It compares plans using the numbers you enter. Always follow your venue's rules and the fire code.
@@ -191,8 +211,5 @@ The goal is for building an event to feel like building your own theme park in a
 
 - A big catalog of places, furniture and scenery, with your own colors, floors, walkways and line shapes
 - Many more places, such as food, restrooms, stages, booths and security
-- Different visitor groups with their own paths, needs and choices
-- A crowd you can customize, and people you can follow
-- Checks of the crowd against published measurements
 - Making a venue from a picture
 - A heat map of busy areas, charts, layout suggestions and side-by-side comparisons

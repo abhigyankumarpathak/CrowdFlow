@@ -127,6 +127,7 @@ describe('visitor paths', () => {
 describe('saved comparisons', () => {
   it('stay current for plans that use none of the newer features', () => {
     expect(oldestCurrentModel(exampleSettings())).toBe(3);
-    expect(oldestCurrentModel(planWith([restroom(2)]))).toBe(MODEL_VERSION);
+    expect(oldestCurrentModel(planWith([restroom(2)]))).toBe(4);
+    expect(oldestCurrentModel({ ...exampleSettings(), lifelike: true })).toBe(MODEL_VERSION);
   });
 });

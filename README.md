@@ -55,6 +55,8 @@ Checks: `npm test`, `npm run lint` and `npm run build`.
 - People slow down in crowded areas, using Weidmann's relation between crowding and walking speed.
 - Each station can serve people one at a time or a whole group in one turn.
 - Giving up on long lines is optional and off at first. People who give up count as not finished.
+- **Lifelike visitors** (optional, off by default) gives each group its own traits and its own random stream from the seed. People judge lines by how they look, leave lines partway, switch lines, visit booths, skip optional stops, and can need restrooms, food and rest. Every behavior number has a default, a range and a source in `src/sim/behavior.js`. With it off, results are identical to before. See `docs/accuracy.md`.
+- Every person ends as finished, left early (with a reason) or still there.
 - All randomness comes from a seed, so the same plan always gives the same result.
 - Service times vary around the average you enter.
 - A wait is time in line, added up over all stations. People still waiting at the end count with their wait so far.
@@ -65,8 +67,8 @@ Checks: `npm test`, `npm run lint` and `npm run build`.
 
 - Results are estimates that depend on the numbers you enter. They have not been compared with real events.
 - CrowdFlow does not show that a venue is safe. Follow your venue's rules and the fire code.
-- Group sizes, walking speeds and pauses are estimates and can't be changed yet.
-- Crowding slows people down, but there is no crowding map yet, and people can walk through another station's line.
+- Group sizes, walking speeds and pauses are estimates and can't be changed yet. Lifelike behavior numbers can be changed, and most are our estimates.
+- Crowding slows people down, but there is no crowding map yet. With Lifelike visitors off, people can walk through another station's line.
 - Very long lines may be drawn as a "+ more" label when they don't fit.
 - An account is optional. Without one, plans are linked to one browser.
 - Forgotten passwords can't be reset yet.

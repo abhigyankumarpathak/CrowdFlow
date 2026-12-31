@@ -23,6 +23,9 @@ function run(settings, venue, seed = 1, options = {}) {
 function checkEveryone(simulation) {
   const s = simulation.summary();
   expect(s.finished + s.leftEarly + s.stillThere).toBe(simulation.people.length);
+  // Everyone who left, or is on the way out, has exactly one reason.
+  const reasons = Object.values(s.lifelike?.reasons ?? {}).reduce((n, k) => n + k, 0);
+  if (s.lifelike) expect(reasons).toBe(simulation.people.filter((p) => p.state === 'gone' || p.state === 'leaving').length);
   const seen = new Set();
   for (const station of simulation.stations) {
     for (const p of station.line) {

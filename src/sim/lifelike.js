@@ -172,7 +172,7 @@ export function createLifelike(engine) {
   const boothCount = stations.filter((s) => BOOTHS.has(s.category)).length;
   const entrances = network ? network.entrances.map((cell) => network.point(cell)) : [];
   const names = settings.stations.map((s) => s.name);
-  const stats = { reasons: {}, skipped: 0, glances: 0 };
+  const stats = { reasons: {}, skipped: 0, glances: 0, boothVisits: 0, boothSeconds: 0, engaged: 0, switchWait: [0, 0], stayWait: [0, 0] };
   for (const s of stations) {
     Object.assign(s, { joinedPeople: 0, reneged: 0, switched: 0, reached: WAIT_BINS.map(() => 0), left: WAIT_BINS.map(() => 0) });
   }
@@ -511,9 +511,14 @@ export function createLifelike(engine) {
         const engaged = L.random() < interest * interest;
         const crowded = 1 - 0.3 * Math.min(1, (station.line.length + busy(station)) / V.crowdLimit);
         p.service[i] = (engaged ? station.seconds : V.shortStopMinutes * 60) * lognormal(L.random, 0.35) * crowded;
+        stats.boothVisits++;
+        stats.boothSeconds += p.service[i];
+        if (engaged) stats.engaged++;
       }
     }
     station.joinedPeople += group.members.length;
+    // For places that share a job: time from first joining any of their lines, to compare switchers with others.
+    if (L.goal?.stop?.options.length > 1) L.goal.stop.lineSince ??= group.clock;
     L.joined = group.clock;
     L.drained = 0;
     L.tolerance = tolerance;
@@ -539,6 +544,12 @@ export function createLifelike(engine) {
     if (!group.life) return;
     const waited = start - group.joined;
     for (let k = 0; k < group.members.length; k++) binWait(station, waited, false);
+    const stop = group.life.goal?.stop;
+    if (stop?.lineSince != null) {
+      const sum = stop.switched ? stats.switchWait : stats.stayWait;
+      sum[0] += (start - stop.lineSince) * group.members.length;
+      sum[1] += group.members.length;
+    }
     group.life.standing += waited;
     group.life.nextLook = Infinity;
   }
@@ -599,11 +610,15 @@ export function createLifelike(engine) {
     if (stop?.tried && stop.options.length > 1 && t - L.lastSwitch > V.switchCooldown * 60) {
       for (const o of stop.options) {
         if (o === i) continue;
-        if (turnsIn(stations[o]) + V.switchMargin > ahead) continue;
+        // The walk over counts too, as the turns that would pass meanwhile.
+        const other = stations[o];
+        const walkTurns = distance(pointOf(cell), o) / group.speed / (other.seconds / Math.max(1, other.freeAt.length));
+        if (turnsIn(other) + V.switchMargin + walkTurns > ahead) continue;
         const chance = Math.min(1, 0.5 * (behind === 0 ? V.lastPlace : 1));
         if (L.random() < chance) {
           leaveLine(group, station, waited, false);
           station.switched += group.members.length;
+          stop.switched = true;
           L.lastSwitch = t;
           stop.tried.add(i);
           remember(group, `switched from ${names[i]} (${plural(ahead, 'person', 'people')} ahead) to ${names[o]}, which looked shorter`);
@@ -779,6 +794,8 @@ export function createLifelike(engine) {
     const cell = cellAt(point);
     const t = group.clock;
     const leaving = group.members[0].state === 'leaving';
+    // On the way out, only people who are done browse; those out of time or fed up head straight out.
+    if (leaving && L.reason !== 'done') return false;
     for (const b of nearbyBooths(cell)) {
       if (L.seen.has(b) || b === group.stop) continue;
       L.seen.add(b);
@@ -797,6 +814,11 @@ export function createLifelike(engine) {
         : clamp01(V.stopChance * 2 * interest * fatigue * energy * crowding * late * (L.wanders ? 1.25 : 0.8) * (leaving ? 0.5 : 1));
       if (L.random() < chance) {
         remember(group, `noticed ${names[b]} on the way${crowd ? ` (${plural(crowd, 'person', 'people')} there)` : ''} and stopped`);
+        if (leaving) {
+          // Not leaving after all: their reason is counted again when they do.
+          stats.reasons[L.reason] -= group.members.length;
+          L.reason = null;
+        }
         go(group, b, hereCell(group), t, { stop: planned, booth: true });
         return true;
       }
@@ -862,6 +884,12 @@ export function createLifelike(engine) {
       boothCount,
       boothStopsPerPerson: came ? boothStops / came : 0,
       diligentShare: came && boothCount ? diligent / came : 0,
+      meanBoothStay: stats.boothVisits ? stats.boothSeconds / stats.boothVisits : 0,
+      engagedShare: stats.boothVisits ? stats.engaged / stats.boothVisits : 0,
+      glances: stats.glances,
+      // Average time from first joining a line to being served, for people who switched lines and those who didn't.
+      switcherWait: stats.switchWait[1] ? stats.switchWait[0] / stats.switchWait[1] : null,
+      stayerWait: stats.stayWait[1] ? stats.stayWait[0] / stats.stayWait[1] : null,
       skippedOptional: stats.skipped,
       splits: stats.splits ?? 0,
       reasons: stats.reasons,

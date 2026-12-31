@@ -13,20 +13,22 @@ const USE = { seating: 'resting', restroom: 'comfort', water: 'comfort' };
 /** Fixed time step in seconds. Playback speed never changes it. */
 export const TIME_STEP = 0.5;
 /** Raise this when a change to the model changes results, so saved comparisons are not shown as current. */
-export const MODEL_VERSION = 4;
+export const MODEL_VERSION = 5;
 
 /**
  * The oldest model whose saved results are still current for this plan.
  * Version 4 added places without staff and visitor paths; plans that use
- * neither give exactly the results they gave in version 3.
+ * neither give exactly the results they gave in version 3. Version 5 changed
+ * only Lifelike visitors (switching counts the walk; people who are leaving
+ * because they're done may stop at a booth on the way out).
  */
 export function oldestCurrentModel(settings) {
+  if (settings.lifelike) return MODEL_VERSION;
   const newer =
     settings.visitorGroups?.length ||
-    settings.lifelike ||
     settings.opensAtMinute ||
     settings.stations.some((s) => kindOf(s) !== 'staffed');
-  return newer ? MODEL_VERSION : 3;
+  return newer ? 4 : 3;
 }
 
 /**
