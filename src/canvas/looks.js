@@ -1,0 +1,116 @@
+/**
+ * How the venue and the people look, shared by the top view and the 3D view
+ * so both read as the same place. Drawing only: nothing here changes results.
+ */
+
+export const ROOM = {
+  outside: '#e3e5e8',
+  floor: '#d6d2ca',
+  floorFromAbove: '#e2ddd4', // the floor as it looks lit in 3D, for the flat top view
+  grid: 'rgba(75, 79, 85, 0.1)',
+  wall: '#e9e5dd', // the outer walls of the room
+  trim: '#6f6861',
+  divider: '#c9c4bb', // walls placed inside the room
+  tableTop: '#d8cdbb',
+  tableLeg: '#55504d',
+  counterTop: '#eeeae0',
+  sign: '#f5d28a', // the small accent line on station signs
+};
+
+/** Thickness of the outer walls, in meters. */
+export const ROOM_WALL = 0.2;
+/** How close an entrance or exit must be to an edge to open the outer wall there. */
+export const DOOR_EDGE = 0.6;
+
+const SKIN = ['#f1c9a5', '#e0ac69', '#c68642', '#a5694f', '#8d5524', '#5c3a21', '#ffdbac'];
+const SHIRTS = ['#3f5a7a', '#7a3f55', '#4f6b4a', '#8a6d3b', '#5b4f7a', '#2f4858', '#9b5d4a', '#6d6f73', '#b08b5a', '#3d6e6e'];
+const PANTS = ['#282629', '#354a60', '#232c3b', '#86745e', '#42464a'];
+const HAIR = ['#231915', '#372720', '#161316', '#795540', '#4b3526', '#a68d69'];
+const GRAY_HAIR = '#b9b4ad';
+const SHOES = ['#211e20', '#ddd8cb'];
+export const STAFF_SHIRT = '#0f766e';
+
+function hash(n, k) {
+  const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+}
+const pick = (list, n, k) => list[Math.floor(hash(n, k) * list.length)];
+
+/** What someone wears, from their id alone, so they look the same in both views and every replay. */
+export function lookOf(id, { older = false, staff = false } = {}) {
+  const skin = pick(SKIN, id, 1);
+  const shirt = staff ? STAFF_SHIRT : pick(SHIRTS, id, 2);
+  return {
+    skin,
+    shirt,
+    pants: pick(PANTS, id, 3),
+    hair: older ? GRAY_HAIR : pick(HAIR, id, 4),
+    shoes: hash(id, 5) < 0.25 ? SHOES[1] : SHOES[0],
+    sleeves: staff || hash(id, 6) < 0.45 ? shirt : skin,
+    build: staff ? 1 : 0.92 + hash(id, 9) * 0.18, // how broad they are
+  };
+}
+
+/** The station counter for each of the plan's stations, in the simulation's order. */
+export function stationCounters(venue, stations) {
+  return stations.map((s) => venue.objects.find((o) => o.type === 'station' && o.stationId === s.id));
+}
+
+const STAFF_GAP = 0.45; // meters between the counter and the staff behind it
+
+/** Where staff stand behind each counter, facing the line, and whether they are serving right now. */
+export function staffSpots(simulation, counters) {
+  const spots = [];
+  simulation.stations.forEach((station, i) => {
+    const object = counters[i];
+    if (!object || !station.network) return;
+    const { out, sideLength } = station.network;
+    const along = [Math.abs(out[1]), Math.abs(out[0])];
+    const depth = out[0] ? object.w : object.h;
+    const cx = object.x + object.w / 2 - out[0] * (depth / 2 + STAFF_GAP);
+    const cy = object.y + object.h / 2 - out[1] * (depth / 2 + STAFF_GAP);
+    const count = station.freeAt.length;
+    const spacing = Math.min(0.75, sideLength / count);
+    for (let s = 0; s < count; s++) {
+      const shift = (s - (count - 1) / 2) * spacing;
+      spots.push({
+        id: 100000 + i * 100 + s,
+        x: cx + along[0] * shift,
+        y: cy + along[1] * shift,
+        facing: Math.atan2(out[1], out[0]),
+        working: station.freeAt[s] > simulation.time,
+      });
+    }
+  });
+  return spots;
+}
+
+/** Gaps in one outer wall where an entrance or exit meets it, as [start, end] in meters along that wall. */
+export function doorGaps(venue, side) {
+  const gaps = [];
+  for (const o of venue.objects) {
+    if (o.type !== 'entrance' && o.type !== 'exit') continue;
+    const touches = {
+      top: o.y <= DOOR_EDGE,
+      bottom: o.y + o.h >= venue.height - DOOR_EDGE,
+      left: o.x <= DOOR_EDGE,
+      right: o.x + o.w >= venue.width - DOOR_EDGE,
+    };
+    if (!touches[side]) continue;
+    gaps.push(side === 'top' || side === 'bottom' ? [o.x, o.x + o.w] : [o.y, o.y + o.h]);
+  }
+  return gaps.sort((a, b) => a[0] - b[0]);
+}
+
+/** The stretches of one outer wall between its door gaps. */
+export function wallStretches(venue, side) {
+  const length = side === 'top' || side === 'bottom' ? venue.width : venue.height;
+  const stretches = [];
+  let from = 0;
+  for (const [a, b] of doorGaps(venue, side)) {
+    if (a > from) stretches.push([from, a]);
+    from = Math.max(from, b);
+  }
+  if (from < length) stretches.push([from, length]);
+  return stretches;
+}

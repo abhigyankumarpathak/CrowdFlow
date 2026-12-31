@@ -1,6 +1,8 @@
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
+import { ROOM, ROOM_WALL, lookOf, staffSpots, wallStretches } from './looks';
 
+/** Colors of each kind of object, shared with the 3D view. */
 export const OBJECT_STYLE = {
   entrance: { fill: '#dcfce7', stroke: '#15803d', text: '#14532d' },
   exit: { fill: '#fee2e2', stroke: '#b91c1c', text: '#7f1d1d' },
@@ -10,6 +12,7 @@ export const OBJECT_STYLE = {
   station: { fill: '#1e3a8a', stroke: '#1e3a8a', text: '#ffffff' },
 };
 
+/** The ring under each person shows what they are doing, in both views. */
 export const PERSON_COLORS = {
   walking: { color: '#2563eb', label: 'Walking' },
   waiting: { color: '#c2410c', label: 'In line' },
@@ -17,85 +20,296 @@ export const PERSON_COLORS = {
   leaving: { color: '#737373', label: 'Leaving' },
 };
 
-/** Draw the venue. All positions are in meters; `scale` is pixels per meter. */
+/** What people look like they are doing. Someone waiting for their group is about to walk. */
+export const SHOWN_AS = { gathering: 'walking' };
+
+const FONT = 'system-ui, sans-serif';
+const SHADOW = 'rgba(20, 24, 28, 0.28)';
+
+let speckle = null;
+/** The same speckled floor as the 3D view, as a repeating pattern. */
+function floorPattern(ctx) {
+  if (!speckle) {
+    speckle = document.createElement('canvas');
+    speckle.width = speckle.height = 128;
+    const c = speckle.getContext('2d');
+    c.fillStyle = ROOM.floorFromAbove;
+    c.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 650; i++) {
+      const v = Math.sin(i * 91.7) * 43758.5453;
+      c.fillStyle = i % 2 ? 'rgba(70,58,44,0.08)' : 'rgba(255,250,240,0.22)';
+      c.fillRect((i * 37.3) % 128, ((v - Math.floor(v)) * 128 * 7.1) % 128, 1.5, 1.5);
+    }
+  }
+  return ctx.createPattern(speckle, 'repeat');
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+}
+
+/** Raised things cast a soft shadow, as in the 3D view. */
+function raised(ctx, scale, paint) {
+  ctx.save();
+  ctx.shadowColor = SHADOW;
+  ctx.shadowBlur = Math.max(3, scale * 0.35);
+  ctx.shadowOffsetY = Math.max(1, scale * 0.06);
+  paint();
+  ctx.restore();
+}
+
+/** A white name tag, like the labels floating in the 3D view. */
+function nameTag(ctx, text, x, y, color, scale) {
+  const size = Math.max(10, Math.min(14, scale * 0.42));
+  ctx.font = `600 ${size}px ${FONT}`;
+  const width = ctx.measureText(text).width + size;
+  const height = size * 1.6;
+  // Keep the whole tag on the plan, even for doors at the edge.
+  const room = ctx.canvas.width / (ctx.getTransform().a || 1);
+  x = Math.min(room - width / 2 - 2, Math.max(width / 2 + 2, x));
+  raised(ctx, scale * 0.5, () => {
+    ctx.fillStyle = '#ffffff';
+    roundRect(ctx, x - width / 2, y - height / 2, width, height, height * 0.3);
+    ctx.fill();
+  });
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y + 0.5);
+}
+
+function drawObject(ctx, object, name, scale) {
+  const style = OBJECT_STYLE[object.type];
+  const [x, y, w, h] = [object.x, object.y, object.w, object.h].map((v) => v * scale);
+  const m = (meters) => Math.max(1.5, meters * scale);
+
+  if (object.type === 'wall') {
+    raised(ctx, scale, () => {
+      ctx.fillStyle = ROOM.divider;
+      ctx.fillRect(x, y, w, h);
+    });
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  } else if (object.type === 'table') {
+    raised(ctx, scale, () => {
+      ctx.fillStyle = ROOM.tableTop;
+      roundRect(ctx, x, y, w, h, m(0.04));
+      ctx.fill();
+    });
+    ctx.strokeStyle = 'rgba(85,80,77,0.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  } else if (object.type === 'station') {
+    // The counter with its printed sign, as it looks on the front of the 3D counter.
+    raised(ctx, scale, () => {
+      ctx.fillStyle = style.fill;
+      roundRect(ctx, x, y, w, h, m(0.05));
+      ctx.fill();
+    });
+    ctx.strokeStyle = ROOM.counterTop;
+    ctx.lineWidth = m(0.06);
+    roundRect(ctx, x + ctx.lineWidth / 2, y + ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth, m(0.05));
+    ctx.stroke();
+    const size = Math.max(9, Math.min(15, Math.min(h * 0.42, w * 0.22)));
+    ctx.fillStyle = ROOM.sign;
+    ctx.fillRect(x + w / 2 - size * 0.6, y + h / 2 - size * 0.95, size * 1.2, Math.max(1.5, size * 0.1));
+    ctx.font = `700 ${size}px ${FONT}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(name, x + w / 2, y + h / 2 + size * 0.15, w - 8);
+  } else if (object.type === 'booth') {
+    // A stand: a mat, a back panel along the top and a counter along the front.
+    ctx.fillStyle = style.fill;
+    ctx.fillRect(x, y, w, h);
+    const front = Math.min(0.6, object.h / 2) * scale;
+    raised(ctx, scale, () => {
+      ctx.fillStyle = style.stroke;
+      ctx.fillRect(x, y, w, m(0.08));
+      ctx.fillStyle = '#f5f3ff';
+      ctx.fillRect(x, y + h - front, w, front);
+    });
+    ctx.strokeStyle = style.stroke;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + h - front + 0.5, w - 1, front - 1);
+    nameTag(ctx, name, x + w / 2, y + h / 2 - front / 4, style.text, scale);
+  } else {
+    // Entrances and exits: a mat under a door frame.
+    ctx.fillStyle = style.fill;
+    ctx.fillRect(x, y, w, h);
+    const across = w >= h;
+    const post = m(0.14);
+    raised(ctx, scale, () => {
+      ctx.fillStyle = style.stroke;
+      if (across) {
+        ctx.fillRect(x, y + h / 2 - post / 2, w, post);
+      } else {
+        ctx.fillRect(x + w / 2 - post / 2, y, post, h);
+      }
+    });
+    nameTag(ctx, name, x + w / 2, y + h / 2 + (across ? -post * 2.4 : 0), style.text, scale);
+  }
+}
+
+let cache = null;
+
+/**
+ * Draw the venue. All positions are in meters; `scale` is pixels per meter.
+ * The picture is kept and reused until the venue, its names or the size change.
+ */
 export function drawVenue(ctx, venue, names, scale) {
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, venue.width * scale, venue.height * scale);
-  ctx.strokeStyle = '#ececec';
+  const { canvas } = ctx;
+  const key = [...names.values()].join('|');
+  if (
+    !cache ||
+    cache.venue !== venue ||
+    cache.key !== key ||
+    cache.scale !== scale ||
+    cache.canvas.width !== canvas.width ||
+    cache.canvas.height !== canvas.height
+  ) {
+    const picture = cache?.canvas ?? document.createElement('canvas');
+    picture.width = canvas.width;
+    picture.height = canvas.height;
+    const c = picture.getContext('2d');
+    c.setTransform(ctx.getTransform());
+    paintVenue(c, venue, names, scale);
+    cache = { venue, key, scale, canvas: picture };
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(cache.canvas, 0, 0);
+  ctx.restore();
+}
+
+function paintVenue(ctx, venue, names, scale) {
+  const width = venue.width * scale;
+  const height = venue.height * scale;
+  ctx.fillStyle = floorPattern(ctx);
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = ROOM.grid;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let x = 1; x < venue.width; x++) {
     ctx.moveTo(x * scale, 0);
-    ctx.lineTo(x * scale, venue.height * scale);
+    ctx.lineTo(x * scale, height);
   }
   for (let y = 1; y < venue.height; y++) {
     ctx.moveTo(0, y * scale);
-    ctx.lineTo(venue.width * scale, y * scale);
+    ctx.lineTo(width, y * scale);
   }
   ctx.stroke();
 
+  // The outer walls, open where an entrance or exit meets them, as in the 3D room.
+  const t = Math.max(3, ROOM_WALL * scale);
+  const sides = {
+    top: (a, b) => [a, 0, b - a, t],
+    bottom: (a, b) => [a, height - t, b - a, t],
+    left: (a, b) => [0, a, t, b - a],
+    right: (a, b) => [width - t, a, t, b - a],
+  };
+  for (const [side, place] of Object.entries(sides)) {
+    for (const [a, b] of wallStretches(venue, side)) {
+      const [x, y, w, h] = place(a * scale, b * scale);
+      ctx.fillStyle = ROOM.wall;
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = ROOM.trim;
+      const edge = Math.max(1, t * 0.22);
+      if (side === 'top') ctx.fillRect(x, y + h - edge, w, edge);
+      if (side === 'bottom') ctx.fillRect(x, y, w, edge);
+      if (side === 'left') ctx.fillRect(x + w - edge, y, edge, h);
+      if (side === 'right') ctx.fillRect(x, y, edge, h);
+    }
+  }
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `600 ${Math.max(9, Math.min(13, scale * 0.45))}px system-ui, sans-serif`;
-  for (const object of venue.objects) {
-    const style = OBJECT_STYLE[object.type];
-    const [x, y, w, h] = [object.x, object.y, object.w, object.h].map((v) => v * scale);
-    ctx.fillStyle = style.fill;
-    ctx.strokeStyle = style.stroke;
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    if (!style.text) continue;
-    ctx.fillStyle = style.text;
-    ctx.fillText(names.get(object.id), x + w / 2, y + h / 2, w - 4);
+  // Flat things first, so tables and counters sit on top of mats and floors.
+  const order = { entrance: 0, exit: 0, booth: 1, table: 2, wall: 3, station: 4 };
+  const objects = [...venue.objects].sort((a, b) => order[a.type] - order[b.type]);
+  for (const object of objects) {
+    if (OBJECT_STYLE[object.type]) drawObject(ctx, object, names.get(object.id) ?? '', scale);
   }
 }
 
-export const HAIR = ['#1c1917', '#3b2a20', '#5b4030', '#8a6a48', '#57534e'];
-export const GRAY_HAIR = '#a8a29e';
-/** What people look like they are doing. Someone waiting for their group is about to walk. */
-export const SHOWN_AS = { gathering: 'walking' };
+/** One person seen from above: the status ring, shoulders and a head with hair, facing `turn`. */
+function drawFigure(ctx, x, y, turn, look, tall, unit, ring) {
+  const r = unit * tall;
+  ctx.fillStyle = 'rgba(20, 24, 28, 0.16)';
+  ctx.beginPath();
+  ctx.ellipse(x + r * 0.03, y + r * 0.05, r * 0.42, r * 0.36, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (ring) {
+    ctx.strokeStyle = ring;
+    ctx.lineWidth = Math.max(1.5, r * 0.08);
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.33, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  const build = look.build;
+  ctx.fillStyle = look.shirt;
+  ctx.beginPath();
+  ctx.ellipse(x, y, r * 0.14 * build, r * 0.22 * build, turn, 0, Math.PI * 2);
+  ctx.fill();
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  ctx.fillStyle = look.skin;
+  ctx.beginPath();
+  ctx.arc(x + cos * r * 0.02, y + sin * r * 0.02, r * 0.11, 0, Math.PI * 2);
+  ctx.fill();
+  // Hair sits a little behind the head, so the face shows on the side they face.
+  ctx.fillStyle = look.hair;
+  ctx.beginPath();
+  ctx.arc(x - cos * r * 0.025, y - sin * r * 0.025, r * 0.105, 0, Math.PI * 2);
+  ctx.fill();
+}
 
 /**
- * Draw everyone inside, seen from above. `ahead` is the time in seconds since
- * the last simulation step.
+ * Draw everyone inside, seen from above, plus the staff behind each counter.
+ * `ahead` is the time in seconds since the last simulation step.
  */
-export function drawPeople(ctx, simulation, scale, ahead) {
+export function drawPeople(ctx, simulation, scale, ahead, counters = []) {
   const { network } = simulation;
   if (!network) return;
   const share = Math.min(1, ahead / TIME_STEP);
+  // People are drawn at least as big as on a fairly zoomed-in plan, so they stay visible on small screens.
+  const unit = Math.max(scale, 18);
+
+  for (const spot of staffSpots(simulation, counters)) {
+    drawFigure(ctx, spot.x * scale, spot.y * scale, spot.facing, lookOf(spot.id, { staff: true }), 1, unit, null);
+  }
 
   for (const person of simulation.people) {
     if (person.state === 'coming') break; // People are sorted by arrival.
     if (!person.body) continue;
     const { x, y, angle, fromX, fromY, fromAngle } = person.body;
-    const size = Math.max(9, 0.5 * scale) * HUMAN.kinds[person.kind].size;
-    const turn = fromAngle + (angle - fromAngle) * share;
-    const cx = (fromX + (x - fromX) * share) * scale;
-    const cy = (fromY + (y - fromY) * share) * scale;
-    // Shoulders in the status color, across the way they face.
-    ctx.fillStyle = PERSON_COLORS[SHOWN_AS[person.state] ?? person.state].color;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, size * 0.3, size * 0.5, turn, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = person.kind === 'older' ? GRAY_HAIR : HAIR[Math.floor(person.look * HAIR.length)];
-    ctx.beginPath();
-    ctx.arc(cx + Math.cos(turn) * size * 0.06, cy + Math.sin(turn) * size * 0.06, size * 0.22, 0, Math.PI * 2);
-    ctx.fill();
+    const ring = PERSON_COLORS[SHOWN_AS[person.state] ?? person.state].color;
+    drawFigure(
+      ctx,
+      (fromX + (x - fromX) * share) * scale,
+      (fromY + (y - fromY) * share) * scale,
+      fromAngle + (angle - fromAngle) * share,
+      lookOf(person.id, { older: person.kind === 'older' }),
+      HUMAN.kinds[person.kind].size,
+      unit,
+      ring,
+    );
   }
 
   // Lines too long for the space are drawn full, with the rest as a number.
-  ctx.font = `600 ${Math.max(11, scale * 0.5)}px system-ui, sans-serif`;
+  ctx.font = `600 ${Math.max(11, scale * 0.5)}px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   for (const station of simulation.stations) {
     const { slots } = station.network;
     const extra = station.line.length - slots.length;
     if (extra <= 0) continue;
     const [x, y] = network.point(slots[slots.length - 1]);
     const text = `+${extra} more`;
-    const width = ctx.measureText(text).width + 10;
+    const width = ctx.measureText(text).width + 14;
     const left = Math.max(0, x * scale - width / 2);
     ctx.fillStyle = PERSON_COLORS.waiting.color;
-    ctx.fillRect(left, y * scale - 10, width, 20);
+    roundRect(ctx, left, y * scale - 11, width, 22, 7);
+    ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(text, left + width / 2, y * scale);
+    ctx.fillText(text, left + width / 2, y * scale + 0.5);
   }
 }

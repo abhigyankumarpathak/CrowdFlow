@@ -14,6 +14,7 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
+import { lookOf } from '../canvas/looks';
 
 /**
  * Simple jointed people, drawn with a handful of instanced meshes so a crowd
@@ -24,24 +25,15 @@ import {
  * simulation's random numbers and never change results.
  */
 
-const SKIN = ['#f1c9a5', '#e0ac69', '#c68642', '#a5694f', '#8d5524', '#5c3a21', '#ffdbac'].map((c) => new Color(c));
-const SHIRTS = ['#3f5a7a', '#7a3f55', '#4f6b4a', '#8a6d3b', '#5b4f7a', '#2f4858', '#9b5d4a', '#6d6f73', '#b08b5a', '#3d6e6e'].map(
-  (c) => new Color(c),
-);
-const PANTS = ['#282629', '#354a60', '#232c3b', '#86745e', '#42464a'].map((c) => new Color(c));
-const HAIR = ['#231915', '#372720', '#161316', '#795540', '#4b3526', '#a68d69'].map((c) => new Color(c));
-const GRAY_HAIR = new Color('#b9b4ad');
-const SHOES = [new Color('#211e20'), new Color('#ddd8cb')];
-const STAFF_SHIRT = new Color('#0f766e');
 const WHITE = new Color('#ffffff');
-
 const PER_PERSON = { round: 5, limb: 8, block: 2 };
 
-const hash = (n, k) => {
-  const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453;
-  return v - Math.floor(v);
+// three.js colors for the shared hex looks, made once each.
+const colors = new Map();
+const color = (hex) => {
+  if (!colors.has(hex)) colors.set(hex, new Color(hex));
+  return colors.get(hex);
 };
-const pick = (list, n, k) => list[Math.floor(hash(n, k) * list.length)];
 
 /** A soft round shadow, so people and furniture sit on the floor without a shadow map. */
 export function shadowTexture() {
@@ -119,19 +111,22 @@ export function createFigures(capacity) {
      */
     add({ id, x, z, facing, tall, phase, moving, staff = false, working = false, older = false, status = null, bob = 0 }) {
       if (shadow.count >= capacity) return;
-      const wide = staff ? 1 : 0.92 + hash(id, 9) * 0.18;
+      const look = lookOf(id, { older, staff });
+      const wide = look.build;
       turn.setFromAxisAngle(up, -facing);
       root.compose(at.set(x, 0, z), turn, size.set(tall * wide, tall, tall * wide));
 
       part(shadow, 0.02, 0.006, 0, 0, 0.9, 1, 0.75, WHITE);
       if (status) part(ring, 0, 0.01, 0, 0, 1, 1, 1, status);
 
-      const skin = pick(SKIN, id, 1);
-      const shirt = staff ? STAFF_SHIRT : pick(SHIRTS, id, 2);
-      const pants = pick(PANTS, id, 3);
-      const hair = older ? GRAY_HAIR : pick(HAIR, id, 4);
-      const shoes = hash(id, 5) < 0.25 ? SHOES[1] : SHOES[0];
-      const sleeves = staff || hash(id, 6) < 0.45 ? shirt : skin;
+      const [skin, shirt, pants, hair, shoes, sleeves] = [
+        look.skin,
+        look.shirt,
+        look.pants,
+        look.hair,
+        look.shoes,
+        look.sleeves,
+      ].map(color);
       const s = moving ? Math.sin(phase) : 0;
       const c = moving ? Math.cos(phase) : 0;
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { stationCounters } from '../canvas/looks';
 import { objectName } from '../editor/objects';
 import { createScene } from './scene';
 
@@ -40,10 +41,7 @@ export default function VenueView3D({ settings, venue, simulation, playing, cloc
     [venue, settings.stations],
   );
   // The counter for each station, in the simulation's station order, so staff stand behind the right one.
-  const counters = useMemo(
-    () => settings.stations.map((s) => venue.objects.find((o) => o.type === 'station' && o.stationId === s.id)),
-    [venue, settings.stations],
-  );
+  const counters = useMemo(() => stationCounters(venue, settings.stations), [venue, settings.stations]);
 
   useEffect(() => {
     live.current = { simulation, playing };

@@ -12,6 +12,7 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PERSON_COLORS, SHOWN_AS } from '../canvas/draw';
+import { staffSpots } from '../canvas/looks';
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
 import { createFigures, shadowTexture } from './figures';
@@ -25,7 +26,6 @@ import { buildRoom, disposeTree, makeLabel } from './room';
 
 const EYE = 1.6;
 const STRIDE = 4.2; // walk-cycle radians per meter, shown at real-time pace whatever the playback speed
-const STAFF_GAP = 0.45; // meters between the counter and the staff behind it
 
 export function createScene(canvas, { reducedMotion = false } = {}) {
   // No multisampling: it costs the most on weak graphics chips. Instead, when frames are fast,
@@ -271,31 +271,19 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
     }
 
     // Staff stand behind each counter, facing the line, and reach forward while serving.
-    simulation.stations.forEach((station, i) => {
-      const object = stationObjects[i];
-      if (!object) return;
-      const { out, sideLength } = station.network;
-      const along = [Math.abs(out[1]), Math.abs(out[0])];
-      const depth = out[0] ? object.w : object.h;
-      const cx = object.x + object.w / 2 - out[0] * (depth / 2 + STAFF_GAP);
-      const cz = object.y + object.h / 2 - out[1] * (depth / 2 + STAFF_GAP);
-      const count = station.freeAt.length;
-      const spacing = Math.min(0.75, sideLength / count);
-      for (let s = 0; s < count; s++) {
-        const shift = (s - (count - 1) / 2) * spacing;
-        figures.add({
-          id: 100000 + i * 100 + s,
-          x: cx + along[0] * shift,
-          z: cz + along[1] * shift,
-          facing: Math.atan2(out[1], out[0]),
-          tall: 1,
-          phase: 0,
-          moving: false,
-          staff: true,
-          working: station.freeAt[s] > simulation.time,
-        });
-      }
-    });
+    for (const spot of staffSpots(simulation, stationObjects)) {
+      figures.add({
+        id: spot.id,
+        x: spot.x,
+        z: spot.y,
+        facing: spot.facing,
+        tall: 1,
+        phase: 0,
+        moving: false,
+        staff: true,
+        working: spot.working,
+      });
+    }
     figures.end();
 
     // Lines too long for their space show the rest as a number, as in 2D.

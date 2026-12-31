@@ -17,13 +17,13 @@ import {
   Vector3,
 } from 'three';
 import { OBJECT_STYLE } from '../canvas/draw';
+import { ROOM, doorGaps, wallStretches } from '../canvas/looks';
 
 /** The room and its furniture, built from the plan. Meters; the plan's y is z here. */
 
 export const WALL_HEIGHT = 3.2;
 export const HEIGHTS = { wall: 2.4, booth: 2.2, station: 1.05, table: 0.75 };
 const DOOR_HEIGHT = 2.3;
-const EDGE = 0.6; // how close to the edge an entrance or exit must be to open the outer wall
 
 const lit = (color, extra) => new MeshLambertMaterial({ color, ...extra });
 
@@ -51,7 +51,7 @@ function canvasTexture(width, height, paint) {
 /** Repeatable speckled floor. A fixed pattern, not random, so it looks the same every time. */
 function floorTexture() {
   const texture = canvasTexture(256, 256, (c, w, h) => {
-    c.fillStyle = '#d6d2ca';
+    c.fillStyle = ROOM.floor;
     c.fillRect(0, 0, w, h);
     for (let i = 0; i < 2600; i++) {
       const v = Math.sin(i * 91.7) * 43758.5453;
@@ -110,7 +110,7 @@ function signTexture(text, background) {
   return canvasTexture(512, 160, (c, w, h) => {
     c.fillStyle = background;
     c.fillRect(0, 0, w, h);
-    c.fillStyle = '#f5d28a';
+    c.fillStyle = ROOM.sign;
     c.fillRect(w / 2 - 40, 26, 80, 6);
     c.fillStyle = '#ffffff';
     c.font = '700 64px system-ui, sans-serif';
@@ -140,17 +140,17 @@ function buildObject(object, style, name, shadow) {
     piece.add(blob);
   };
   if (object.type === 'wall') {
-    const wall = box(w, HEIGHTS.wall, h, lit('#c9c4bb'));
+    const wall = box(w, HEIGHTS.wall, h, lit(ROOM.divider));
     wall.position.y = HEIGHTS.wall / 2;
     ground(w + 0.8, h + 0.8);
     piece.add(wall);
   } else if (object.type === 'table') {
     ground(w * 1.3, h * 1.4);
-    const top = box(w, 0.05, h, lit('#d8cdbb'));
+    const top = box(w, 0.05, h, lit(ROOM.tableTop));
     top.position.y = HEIGHTS.table;
     piece.add(top);
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const leg = box(0.05, HEIGHTS.table, 0.05, lit('#55504d'));
+      const leg = box(0.05, HEIGHTS.table, 0.05, lit(ROOM.tableLeg));
       leg.position.set(sx * (w / 2 - 0.08), HEIGHTS.table / 2, sz * (h / 2 - 0.08));
       piece.add(leg);
     }
@@ -159,7 +159,7 @@ function buildObject(object, style, name, shadow) {
     // The sign goes on the two long sides; the ends and top stay plain.
     const sign = new MeshBasicMaterial({ map: signTexture(name, style.fill) });
     const side = lit(style.fill);
-    const top = lit('#eeeae0');
+    const top = lit(ROOM.counterTop);
     const faces = w >= h ? [side, side, top, side, sign, sign] : [sign, sign, top, side, side, side];
     const counter = new Mesh(new BoxGeometry(w, HEIGHTS.station, h), faces);
     counter.position.y = HEIGHTS.station / 2;
@@ -190,18 +190,6 @@ function buildObject(object, style, name, shadow) {
   return piece;
 }
 
-/** Gaps in one outer wall where an entrance or exit meets it, as [start, end] along the wall. */
-function openings(venue, sideIndex) {
-  const doors = venue.objects.filter((o) => o.type === 'entrance' || o.type === 'exit');
-  const gaps = [];
-  for (const o of doors) {
-    const touches = [o.y <= EDGE, o.y + o.h >= venue.height - EDGE, o.x <= EDGE, o.x + o.w >= venue.width - EDGE];
-    if (!touches[sideIndex]) continue;
-    gaps.push(sideIndex < 2 ? [o.x, o.x + o.w] : [o.y, o.y + o.h]);
-  }
-  return gaps.sort((a, b) => a[0] - b[0]);
-}
-
 /**
  * The room, with each outer wall in its own group so the walls nearest the
  * camera can be lowered to show the inside, like a dollhouse.
@@ -214,27 +202,26 @@ export function buildRoom(venue, names, shadow) {
   floorMap.repeat.set(width / 6, height / 6);
   const floor = flat(width, height, lit('#ffffff', { map: floorMap }), 0);
   floor.position.set(width / 2, 0, height / 2);
-  const outside = flat(400, 400, lit('#e3e5e8'), -0.02);
+  const outside = flat(400, 400, lit(ROOM.outside), -0.02);
   outside.position.set(width / 2, -0.02, height / 2);
   root.add(outside, floor, gridLines(width, height));
 
   // Far, near, left and right walls, with the outward direction of each.
   const sides = [
-    { normal: new Vector3(0, 0, -1), length: width, place: (a, b) => [(a + b) / 2, -0.1, b - a, 0.2] },
-    { normal: new Vector3(0, 0, 1), length: width, place: (a, b) => [(a + b) / 2, height + 0.1, b - a, 0.2] },
-    { normal: new Vector3(-1, 0, 0), length: height, place: (a, b) => [-0.1, (a + b) / 2, 0.2, b - a] },
-    { normal: new Vector3(1, 0, 0), length: height, place: (a, b) => [width + 0.1, (a + b) / 2, 0.2, b - a] },
-  ].map((side, index) => {
+    { name: 'top', normal: new Vector3(0, 0, -1), length: width, place: (a, b) => [(a + b) / 2, -0.1, b - a, 0.2] },
+    { name: 'bottom', normal: new Vector3(0, 0, 1), length: width, place: (a, b) => [(a + b) / 2, height + 0.1, b - a, 0.2] },
+    { name: 'left', normal: new Vector3(-1, 0, 0), length: height, place: (a, b) => [-0.1, (a + b) / 2, 0.2, b - a] },
+    { name: 'right', normal: new Vector3(1, 0, 0), length: height, place: (a, b) => [width + 0.1, (a + b) / 2, 0.2, b - a] },
+  ].map((side) => {
     const tall = new Group();
     const low = new Group();
-    const paint = lit('#e9e5dd');
-    const trim = lit('#6f6861');
-    let from = -0.2;
-    const stretches = [];
-    for (const [a, b] of [...openings(venue, index), [side.length + 0.2, side.length + 0.2]]) {
-      if (a > from) stretches.push([from, a]);
-      from = Math.max(from, b);
-    }
+    const paint = lit(ROOM.wall);
+    const trim = lit(ROOM.trim);
+    // Stretches that reach a corner run on past it, so the corners close.
+    const stretches = wallStretches(venue, side.name).map(([a, b]) => [
+      a <= 0 ? -0.2 : a,
+      b >= side.length ? side.length + 0.2 : b,
+    ]);
     for (const [a, b] of stretches) {
       const [x, z, w, d] = side.place(a, b);
       const wall = box(w, WALL_HEIGHT, d, paint);
@@ -247,7 +234,7 @@ export function buildRoom(venue, names, shadow) {
       low.add(curb);
     }
     // Over each doorway, the wall continues above the door.
-    for (const [a, b] of openings(venue, index)) {
+    for (const [a, b] of doorGaps(venue, side.name)) {
       const [x, z, w, d] = side.place(a, b);
       const header = box(w, WALL_HEIGHT - DOOR_HEIGHT, d, paint);
       header.position.set(x, (WALL_HEIGHT + DOOR_HEIGHT) / 2, z);

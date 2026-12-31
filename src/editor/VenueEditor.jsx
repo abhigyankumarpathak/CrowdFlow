@@ -1,16 +1,12 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PERSON_COLORS } from '../canvas/draw';
+import { ViewSwitch } from '../components/ViewSwitch';
 import { MAX_STATIONS, settingsProblems } from '../sim/settings';
 import { TIME_STEP, createSimulation } from '../sim/simulation';
 import { FloorPlan } from './FloorPlan';
 import { PALETTE, addObject, objectName, removeObject } from './objects';
 
 const SPEEDS = [1, 2, 5, 10, 60];
-const VIEWS = [
-  { key: '2d', label: 'Top view' },
-  { key: '3d', label: '3D view' },
-];
-
 // Three.js loads only when someone opens the 3D view.
 const VenueView3D = lazy(() => import('../view3d/VenueView3D'));
 
@@ -124,26 +120,22 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
         <h2 id="venue-heading" className="text-lg font-semibold">
           Venue
         </h2>
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-neutral-600">
-            {venue.width} × {venue.height} meters. Each square is 1 meter.
-            {building && ' Drag objects to move them.'}
-            {editable && view === '3d' && ' Switch to the top view to edit.'}
-          </p>
-          <div className="flex gap-1" role="group" aria-label="View">
-            {VIEWS.map(({ key, label }) => (
-              <button
-                key={key}
-                type="button"
-                className={`btn px-3 ${key === view ? 'btn-on' : ''}`}
-                aria-pressed={key === view}
-                onClick={() => setView(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <p className="text-sm text-neutral-600">
+          {venue.width} × {venue.height} meters. Each square is 1 meter.
+        </p>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <ViewSwitch view={view} onChange={setView} />
+        <p className="text-sm text-neutral-700">
+          {view === '2d'
+            ? editable
+              ? 'Drag objects to move them. Switch to 3D to watch the same crowd in a room.'
+              : 'Switch to 3D to watch the same crowd in a room.'
+            : editable
+              ? 'The same simulation in 3D. Switch to the top view to edit.'
+              : 'The same simulation in 3D.'}
+        </p>
       </div>
 
       {building && (
@@ -205,10 +197,10 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
       </div>
 
       <div className="mt-2 flex min-h-10 flex-wrap items-center justify-between gap-2">
-        <ul className="flex flex-wrap gap-x-4 text-sm" aria-label="Colors of people">
+        <ul className="flex flex-wrap gap-x-4 text-sm" aria-label="Ring colors under people">
           {Object.values(PERSON_COLORS).map(({ color, label }) => (
             <li key={label} className="flex items-center gap-1.5">
-              <span className="size-3 rounded-full" style={{ background: color }} aria-hidden="true" />
+              <span className="size-3.5 rounded-full border-[3px]" style={{ borderColor: color }} aria-hidden="true" />
               {label}
             </li>
           ))}
