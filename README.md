@@ -11,7 +11,7 @@ For a plain-language explanation of what the site does and how, read [How CrowdF
 - **Event setup:** attendance, length, arrival pattern, staff, service times and how many visitors use each station
 - **Venue editor:** add, drag and delete entrances, exits, walls, tables, booths and stations
 - **Simulation:** people arrive alone or in groups, choose stations, walk around obstacles at their own pace, wait in line, get served and leave
-- **3D view:** watch the same simulation in 3D, and turn and zoom the camera. The top view and the 3D view show one run, so they always match
+- **3D view:** watch the same simulation in 3D, from an orbiting camera, from overhead or walking through the room. The top view and the 3D view show one run, so they always match
 - **Results:** waits, longest line, people served per hour and people not finished
 - **Compare staffing:** tests ways to split the same staff and recommends the best one
 - **Accounts and sharing:** keep plans on every device, share a view-only link, and invite people to edit

@@ -2,6 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { objectName } from '../editor/objects';
 import { createScene } from './scene';
 
+const CAMERAS = [
+  { key: 'orbit', label: 'Orbit', hint: 'Drag to turn, scroll or pinch to zoom, right-drag to move.' },
+  { key: 'overhead', label: 'Overhead', hint: 'Scroll or pinch to zoom, drag to move.' },
+  {
+    key: 'walk',
+    label: 'Walk',
+    hint: 'Drag to look around. Use the arrow keys or W, A, S and D to walk, or scroll to step.',
+  },
+];
+
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 function hasWebGL() {
@@ -24,8 +34,14 @@ export default function VenueView3D({ settings, venue, simulation, playing, cloc
   const sceneRef = useRef(null);
   const live = useRef({ simulation, playing });
   const [supported] = useState(hasWebGL);
+  const [camera, setCamera] = useState('orbit');
   const names = useMemo(
     () => new Map(venue.objects.map((o) => [o.id, objectName(o, venue, settings.stations)])),
+    [venue, settings.stations],
+  );
+  // The counter for each station, in the simulation's station order, so staff stand behind the right one.
+  const counters = useMemo(
+    () => settings.stations.map((s) => venue.objects.find((o) => o.type === 'station' && o.stationId === s.id)),
     [venue, settings.stations],
   );
 
@@ -65,12 +81,12 @@ export default function VenueView3D({ settings, venue, simulation, playing, cloc
 
   const venueSize = `${venue.width}x${venue.height}`;
   useEffect(() => {
-    sceneRef.current?.setVenue(venue, names);
-  }, [venue, names]);
+    sceneRef.current?.setVenue(venue, names, counters);
+  }, [venue, names, counters]);
 
   useEffect(() => {
-    sceneRef.current?.frameCamera();
-  }, [venueSize]);
+    sceneRef.current?.setMode(camera);
+  }, [camera, venueSize]);
 
   useEffect(() => {
     sceneRef.current?.setSimulation(simulation);
@@ -101,29 +117,46 @@ export default function VenueView3D({ settings, venue, simulation, playing, cloc
           ref={canvasRef}
           role="img"
           aria-label="3D view of the venue with simulated people"
+          tabIndex={camera === 'walk' ? 0 : -1}
           className="absolute inset-0 h-full w-full touch-none"
+          onKeyDown={(e) => {
+            if (sceneRef.current?.key(e.key)) e.preventDefault();
+          }}
         />
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-neutral-600">Drag to turn, scroll or pinch to zoom, right-drag to move.</p>
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Camera">
-          <button type="button" className="btn px-3" onClick={() => sceneRef.current?.orbit(Math.PI / 8)}>
+        <div className="flex gap-1" role="group" aria-label="Camera">
+          {CAMERAS.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              className={`btn px-3 ${key === camera ? 'btn-on' : ''}`}
+              aria-pressed={key === camera}
+              onClick={() => setCamera(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Move the camera">
+          <button type="button" className="btn px-3" onClick={() => sceneRef.current?.turn(Math.PI / 8)}>
             Turn left
           </button>
-          <button type="button" className="btn px-3" onClick={() => sceneRef.current?.orbit(-Math.PI / 8)}>
+          <button type="button" className="btn px-3" onClick={() => sceneRef.current?.turn(-Math.PI / 8)}>
             Turn right
           </button>
           <button type="button" className="btn px-3" onClick={() => sceneRef.current?.zoom(0.8)}>
-            Closer
+            {camera === 'walk' ? 'Step forward' : 'Closer'}
           </button>
           <button type="button" className="btn px-3" onClick={() => sceneRef.current?.zoom(1.25)}>
-            Farther
+            {camera === 'walk' ? 'Step back' : 'Farther'}
           </button>
           <button type="button" className="btn px-3" onClick={() => sceneRef.current?.frameCamera()}>
             Reset view
           </button>
         </div>
       </div>
+      <p className="mt-2 text-sm text-neutral-600">{CAMERAS.find((c) => c.key === camera).hint}</p>
     </div>
   );
 }

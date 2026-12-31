@@ -23,7 +23,7 @@ This describes the current prototype. [What comes next](#what-comes-next) lists 
 | Event setup | Set attendance, event length, how people arrive, total staff, and the staff, service time and share of visitors at each station |
 | Venue editor | Add, drag and delete objects on a 30 × 20 meter floor plan |
 | Simulation | Watch the crowd, with play, pause, reset, skip to end, and speeds from 1x to 60x |
-| 3D view | Watch the same run in 3D, and turn, zoom and move the camera. Editing stays in the top view |
+| 3D view | Watch the same run in 3D from an orbiting camera, from overhead, or walking through the room at eye level. Staff stand behind each station. Editing stays in the top view |
 | Results | See average, middle and long waits, the longest line, people finished per hour, and people not finished |
 | Compare staffing | Find the best way to share the same number of staff |
 | Accounts | Open your plans on any device. This is optional |
