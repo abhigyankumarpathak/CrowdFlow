@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exampleSettings, exampleVenue } from '../lib/defaults';
 import { settingsProblems } from '../sim/settings';
 import { buildVenue } from '../sim/venue';
-import { PALETTE, PLACE_ITEMS, addAnother, addObject, removeObject, resizeVenue, snapInside } from './objects';
+import { PALETTE, PLACE_ITEMS, addAnother, addObject, removeObject, resizeVenue, snapInside, MIN_SIDE, nudge, resizeObject, rotateObject, setSize, snapRect } from './objects';
 import { runSimulation } from '../sim/simulation';
 
 const plan = () => ({ settings: exampleSettings(), venue: exampleVenue() });
@@ -115,5 +115,43 @@ describe('resizing the venue', () => {
     const venue = exampleVenue();
     const same = resizeVenue(venue, venue.width, venue.height);
     same.objects.forEach((o, i) => expect(o).toBe(venue.objects[i]));
+  });
+});
+
+describe('moving, turning and resizing objects', () => {
+  const venue = { width: 20, height: 10, objects: [] };
+  const table = { id: 't', type: 'table', x: 4, y: 4, w: 3, h: 1 };
+
+  it('a quarter turn swaps the sides about the middle and stays inside', () => {
+    const turned = rotateObject(table, venue);
+    expect([turned.w, turned.h]).toEqual([1, 3]);
+    expect(turned.x + turned.w / 2).toBeCloseTo(5.5, 0);
+    const corner = rotateObject({ ...table, x: 0, y: 9, w: 6, h: 1 }, venue);
+    expect(corner.y + corner.h).toBeLessThanOrEqual(10);
+    expect(corner.x).toBeGreaterThanOrEqual(0);
+    // Two turns of something on the grid gives back the same size.
+    const back = rotateObject(rotateObject(table, venue), venue);
+    expect([back.w, back.h]).toEqual([3, 1]);
+  });
+
+  it('dragging a corner keeps the opposite corner and never goes below one square', () => {
+    const bigger = resizeObject(table, 'se', [10, 8], venue);
+    expect([bigger.x, bigger.y, bigger.w, bigger.h]).toEqual([4, 4, 6, 4]);
+    const flipped = resizeObject(table, 'nw', [9, 9], venue);
+    expect(flipped.w).toBeCloseTo(MIN_SIDE);
+    expect(flipped.h).toBeCloseTo(MIN_SIDE);
+    expect(flipped.x + flipped.w).toBe(7);
+    const outside = resizeObject(table, 'ne', [50, -5], venue);
+    expect(outside.x + outside.w).toBe(20);
+    expect(outside.y).toBe(0);
+  });
+
+  it('snapping rounds to the grid; nudging and new sizes stay inside', () => {
+    const snapped = snapRect({ ...table, x: 4.2, w: 2.74, h: 0.1 }, venue);
+    expect([snapped.x, snapped.w, snapped.h]).toEqual([4, 2.5, 0.5]);
+    expect(nudge(table, 100, 0, venue).x).toBe(17);
+    expect(nudge(table, -0.5, 0, venue).x).toBe(3.5);
+    const huge = setSize(table, 50, 50, venue);
+    expect([huge.w, huge.h, huge.x, huge.y]).toEqual([20, 10, 0, 0]);
   });
 });

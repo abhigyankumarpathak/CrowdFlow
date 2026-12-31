@@ -192,3 +192,51 @@ export function resizeVenue(venue, width, height) {
   });
   return { ...venue, width, height, objects };
 }
+
+/** The smallest side an object can have, in meters: one square of the walking grid. */
+export const MIN_SIDE = CELL;
+const snapTo = (value) => Math.round(value / CELL) * CELL;
+
+/** Turn an object a quarter turn about its middle, keeping it inside the venue. */
+export function rotateObject(object, venue) {
+  const w = Math.min(object.h, venue.width);
+  const h = Math.min(object.w, venue.height);
+  const x = object.x + (object.w - w) / 2;
+  const y = object.y + (object.h - h) / 2;
+  return snapInside({ ...object, x, y, w, h }, venue);
+}
+
+/**
+ * Drag one corner (`nw`, `ne`, `sw` or `se`) to a point in meters, keeping
+ * the opposite corner where it is. Not snapped yet: call snapRect on release.
+ */
+export function resizeObject(object, corner, [px, py], venue) {
+  const left = object.x;
+  const top = object.y;
+  const right = object.x + object.w;
+  const bottom = object.y + object.h;
+  const clampX = (v) => Math.min(venue.width, Math.max(0, v));
+  const clampY = (v) => Math.min(venue.height, Math.max(0, v));
+  const x1 = corner.includes('w') ? Math.min(clampX(px), right - MIN_SIDE) : left;
+  const x2 = corner.includes('e') ? Math.max(clampX(px), left + MIN_SIDE) : right;
+  const y1 = corner.includes('n') ? Math.min(clampY(py), bottom - MIN_SIDE) : top;
+  const y2 = corner.includes('s') ? Math.max(clampY(py), top + MIN_SIDE) : bottom;
+  return { ...object, x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+}
+
+/** Settle position and size onto the grid, at least one square, inside the venue. */
+export function snapRect(object, venue) {
+  const w = Math.min(venue.width, Math.max(MIN_SIDE, snapTo(object.w)));
+  const h = Math.min(venue.height, Math.max(MIN_SIDE, snapTo(object.h)));
+  return snapInside({ ...object, w, h }, venue);
+}
+
+/** A new width and length in meters, keeping the top-left corner where it can. */
+export function setSize(object, w, h, venue) {
+  return snapRect({ ...object, w, h }, venue);
+}
+
+/** Move by whole squares, as the arrow keys do. */
+export function nudge(object, dx, dy, venue) {
+  return snapInside({ ...object, x: object.x + dx, y: object.y + dy }, venue);
+}

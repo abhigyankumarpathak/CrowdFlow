@@ -11,6 +11,7 @@ import { PALETTE, addAnother, addObject, objectName, removeObject, resizeVenue }
 import { PlaceFields } from '../components/PlaceFields';
 import { VenueSize } from './VenueSize';
 import { PlaybackBar } from './PlaybackBar';
+import { ObjectTools } from './ObjectTools';
 import { usePlayback } from './usePlayback';
 // Three.js loads only when someone opens the 3D view.
 const VenueView3D = lazy(() => import('../view3d/VenueView3D'));
@@ -58,6 +59,10 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
     if (!next) return;
     onChange({ venue: next.venue, ...(next.settings !== settings && { settings: next.settings }) });
     setSelectedId(next.id);
+  }
+
+  function moveObject(moved) {
+    onChange({ venue: { ...venue, objects: venue.objects.map((o) => (o.id === moved.id ? moved : o)) } });
   }
 
   function remove(object) {
@@ -173,9 +178,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
           onPick={pick}
           heatMode={heatMode}
           onDelete={remove}
-          onMove={(moved) =>
-            onChange({ venue: { ...venue, objects: venue.objects.map((o) => (o.id === moved.id ? moved : o)) } })
-          }
+          onMove={moveObject}
         />
         )}
       </div>
@@ -193,17 +196,22 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
             </li>
           ))}
         </ul>
-        {building && selected && (
-          <button
-            type="button"
-            className="btn text-red-800"
-            disabled={isLastStation(selected)}
-            onClick={() => remove(selected)}
-          >
-            Delete {objectName(selected, venue, settings.stations)}
-          </button>
-        )}
       </div>
+      {building && selected && (
+        <div className="mt-2 rounded-lg border border-neutral-300 bg-white p-3">
+          <ObjectTools
+            object={selected}
+            name={objectName(selected, venue, settings.stations)}
+            venue={venue}
+            canDelete={!isLastStation(selected)}
+            onDelete={() => remove(selected)}
+            onChange={moveObject}
+          />
+          <p className="mt-2 text-sm text-neutral-600">
+            Drag a corner to resize. With it selected, arrow keys move it (Shift for 2 m) and R turns it.
+          </p>
+        </div>
+      )}
 
       {building && selectedPlace && (
         <section className="mt-3 rounded-lg border border-neutral-300 bg-white p-3" aria-label={`Settings for ${selectedPlace.station.name}`}>

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from 'convex/react';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../convex/_generated/api';
 import { EventForm } from '../components/EventForm';
 import { ImportDialog } from '../components/ImportDialog';
@@ -14,6 +14,7 @@ import { addAnother } from '../editor/objects';
 import { SEED } from '../lib/defaults';
 import { usePlanDraft } from '../lib/usePlanDraft';
 import { currentComparison } from '../lib/runs';
+import { createHistory, mergeKey } from '../lib/history';
 import { navigate } from '../lib/router';
 import { buildVenue } from '../sim/venue';
 
@@ -43,11 +44,12 @@ export function PlanPage({ workspaceId, planId }) {
 }
 
 function PlanWorkspace({ plan, workspaceId }) {
-  const { draft, change, status, retry } = usePlanDraft(workspaceId, plan);
+  const { draft, change: save, status, retry } = usePlanDraft(workspaceId, plan);
+  const { change, undo: undoStep, redo: redoStep, canUndo, canRedo } = useUndo(draft, save);
   const [sharing, setSharing] = useState(false);
   const [localRun, setLocalRun] = useState(null);
   const [importing, setImporting] = useState(false);
-  const [undo, setUndo] = useState(null); // the plan before its venue was replaced
+  const [replaced, setReplaced] = useState(false); // the venue was just replaced from a picture
   const createPlan = useMutation(api.plans.create);
   const target = { workspaceId, planId: plan._id };
   const saved = useQuery(api.runs.latest, target);
@@ -64,6 +66,8 @@ function PlanWorkspace({ plan, workspaceId }) {
         name={draft.name}
         status={status}
         onRename={(name) => change({ name })}
+        onUndo={canUndo ? undoStep : null}
+        onRedo={canRedo ? redoStep : null}
         onRetry={retry}
         sharing={sharing}
         onToggleSharing={() => setSharing((open) => !open)}
@@ -123,23 +127,70 @@ function PlanWorkspace({ plan, workspaceId }) {
           // Keep this plan's event settings; take the places, staff and paths from the picture.
           const next = { ...settings, ...imported.settings };
           if (!imported.settings.visitorGroups) delete next.visitorGroups;
-          setUndo({ settings, venue });
           change({ settings: next, venue: imported.venue });
+          setReplaced(true);
           setImporting(false);
         }}
       />
-      {undo && (
+      {replaced && (
         <UndoBar
           message="The venue was replaced with the one from your picture."
           onUndo={() => {
-            change(undo);
-            setUndo(null);
+            undoStep();
+            setReplaced(false);
           }}
-          onDismiss={() => setUndo(null)}
+          onDismiss={() => setReplaced(false)}
         />
       )}
     </>
   );
+}
+
+/**
+ * Undo and redo for every change to the plan: the name, the event settings
+ * and the venue. Command-Z or Control-Z undoes outside text fields, which keep
+ * their own undo while typing.
+ */
+function useUndo(draft, save) {
+  const [history] = useState(createHistory);
+  const [, setVersion] = useState(0);
+  const current = useRef(draft);
+  useEffect(() => {
+    current.current = draft;
+  });
+  const change = useCallback(
+    (changes) => {
+      history.record(current.current, changes, Date.now(), mergeKey(current.current, changes));
+      save(changes);
+      setVersion((v) => v + 1);
+    },
+    [history, save],
+  );
+  const apply = useCallback(
+    (step) => {
+      if (!step) return;
+      save(step);
+      setVersion((v) => v + 1);
+    },
+    [save],
+  );
+  const undo = useCallback(() => apply(history.undo(current.current)), [apply, history]);
+  const redo = useCallback(() => apply(history.redo(current.current)), [apply, history]);
+  useEffect(() => {
+    const onKey = (event) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      const target = event.target;
+      if (target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      const key = event.key.toLowerCase();
+      if (key === 'z' && !event.shiftKey) undo();
+      else if ((key === 'z' && event.shiftKey) || key === 'y') redo();
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, redo]);
+  return { change, undo, redo, canUndo: history.canUndo, canRedo: history.canRedo };
 }
 
 /** A floating bar offering to take back a big change, instead of asking first. */

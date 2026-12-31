@@ -63,6 +63,9 @@ function raised(ctx, scale, paint) {
 }
 
 /** A white name tag, like the labels floating in the 3D view. */
+/** The plan's width in pixels while a venue is painted, so tags stay on it when zoomed in. */
+let tagRoom = null;
+
 function nameTag(ctx, text, x, y, color, scale) {
   if (!text) return; // Small previews leave names out.
   const size = Math.max(10, Math.min(14, scale * 0.42));
@@ -70,7 +73,7 @@ function nameTag(ctx, text, x, y, color, scale) {
   const width = ctx.measureText(text).width + size;
   const height = size * 1.6;
   // Keep the whole tag on the plan, even for doors at the edge.
-  const room = ctx.canvas.width / (ctx.getTransform().a || 1);
+  const room = tagRoom ?? ctx.canvas.width / (ctx.getTransform().a || 1);
   x = Math.min(room - width / 2 - 2, Math.max(width / 2 + 2, x));
   raised(ctx, scale * 0.5, () => {
     ctx.fillStyle = '#ffffff';
@@ -219,7 +222,10 @@ let cache = null;
  */
 export function drawVenue(ctx, venue, names, scale, looks = new Map()) {
   const { canvas } = ctx;
-  const key = [...names.values()].join('|') + [...looks.values()].map((l) => l.color + l.style).join('|');
+  const t = ctx.getTransform();
+  // Zooming and panning move the view, so they are part of what the picture shows.
+  const key =
+    [...names.values()].join('|') + [...looks.values()].map((l) => l.color + l.style).join('|') + `|${t.a},${t.e},${t.f}`;
   if (
     !cache ||
     cache.venue !== venue ||
@@ -244,6 +250,7 @@ export function drawVenue(ctx, venue, names, scale, looks = new Map()) {
 
 function paintVenue(ctx, venue, names, scale, looks) {
   const width = venue.width * scale;
+  tagRoom = width;
   const height = venue.height * scale;
   ctx.fillStyle = floorPattern(ctx, venue.outdoor);
   ctx.fillRect(0, 0, width, height);

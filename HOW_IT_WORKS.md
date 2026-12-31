@@ -21,7 +21,8 @@ This describes the site as it is now. [What comes next](#what-comes-next) lists 
 | Feature | What it does |
 |---|---|
 | Event setup | Start from a ready-made scenario (food distribution, campus career fair, outdoor festival) or an empty room, then set attendance, event length, how people arrive, total staff, and each place's staff, service time and share of visitors |
-| Venue editor | Add, drag and delete objects. Change the floor plan's size from 10 to 150 meters on each side |
+| Venue editor | Add, drag and delete objects. Drag a corner to resize, turn objects a quarter turn, or type their size. Arrow keys move the selected object. Zoom in up to 8× with the buttons, a pinch or Control-scroll, and drag the floor to look around. Change the floor plan's size from 10 to 150 meters on each side |
+| Undo | Undo and redo any change to a plan, from the buttons at the top or with ⌘Z and ⇧⌘Z (Ctrl+Z and Ctrl+Y). Quick typing in one field, or moving one object again, counts as one step |
 | Import from a picture | Copy our prompt into an AI chat you already use, attach a photo, sketch or floor plan, and bring back the file it writes. CrowdFlow checks the file, shows a preview, and lets you set the real width before you save. [More below](#import-from-a-picture) |
 | Simulation | Watch the crowd with play, pause, reset and skip to end. Pick 1×, 5×, 10× or 60×, or type any speed from 0.1× to 1,000×. Drag the progress bar to jump to any moment, forward or back |
 | Follow a person | Click anyone to see their traits, what they're trying to do and their last five decisions |
@@ -286,6 +287,5 @@ The file is treated as untrusted. CrowdFlow checks it in your browser and again 
 
 The goal is for building an event to feel like building your own theme park in a game, with numbers you can plan with:
 
-- A dashboard with charts and side-by-side comparisons
-- Resizing, rotating, undo and zoom in the editor
+- Side-by-side comparisons
 - Layout suggestions, more lifelike animation, and more ways to decorate a venue

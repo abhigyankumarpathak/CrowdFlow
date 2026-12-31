@@ -2,24 +2,52 @@ import { useEffect, useRef, useState } from 'react';
 import { drawPeople, drawVenue } from '../canvas/draw';
 import { drawHeat, heatValues } from '../canvas/heat';
 import { placeLooks, stationCounters } from '../canvas/looks';
-import { objectName, rubberBand, snapInside } from './objects';
+import { CELL } from '../sim/venue';
+import { nudge, objectName, resizeObject, rotateObject, rubberBand, snapInside, snapRect } from './objects';
+
+const ZOOM = { min: 1, max: 8 };
+const CORNERS = ['nw', 'ne', 'sw', 'se'];
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /**
  * The venue on a canvas, with a transparent button over each object for
  * dragging and keyboard focus. `clock.current.ahead` is the playback time
- * since the last simulation step.
+ * since the last simulation step. Zoom with the buttons, a pinch or
+ * Control-scroll; when zoomed in, drag the floor or scroll to move around.
  */
-export function FloorPlan({ editable, settings, venue, simulation, playing, clock, selectedId, onSelect, onMove, onDelete, pickedId = null, onPick, heatMode = null }) {
+export function FloorPlan({
+  editable,
+  settings,
+  venue,
+  simulation,
+  playing,
+  clock,
+  selectedId,
+  onSelect,
+  onMove,
+  onDelete,
+  pickedId = null,
+  onPick,
+  heatMode = null,
+}) {
   const canvasRef = useRef(null);
   const boxRef = useRef(null);
-  const grab = useRef(null);
+  const grab = useRef(null); // dragging an object or a resize handle
+  const pan = useRef(null); // dragging the floor, or two fingers pinching
+  const pointers = useRef(new Map());
   const [width, setWidth] = useState(0);
   const [dragged, setDragged] = useState(null);
+  const [resizing, setResizing] = useState(false);
+  const [view, setView] = useState({ zoom: 1, x: 0, y: 0 }); // x, y: pixels scrolled from the top-left
 
   const shown = dragged
     ? { ...venue, objects: venue.objects.map((o) => (o.id === dragged.id ? dragged : o)) }
     : venue;
-  const scale = width / venue.width;
+  const base = width / venue.width;
+  const height = venue.height * base;
+  const scale = base * view.zoom;
+  const ox = view.x;
+  const oy = view.y;
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
@@ -27,15 +55,62 @@ export function FloorPlan({ editable, settings, venue, simulation, playing, cloc
     return () => observer.disconnect();
   }, []);
 
+  /** Zoom to `zoom` keeping the venue point under (px, py) on screen where it is. */
+  function zoomAt(zoom, px, py) {
+    setView((v) => {
+      const next = clamp(zoom, ZOOM.min, ZOOM.max);
+      const mx = (px + v.x) / (base * v.zoom);
+      const my = (py + v.y) / (base * v.zoom);
+      return fit({ zoom: next, x: mx * base * next - px, y: my * base * next - py });
+    });
+  }
+
+  /** Keep the view over the venue. */
+  function fit(v) {
+    return {
+      zoom: v.zoom,
+      x: clamp(v.x, 0, width * v.zoom - width),
+      y: clamp(v.y, 0, height * v.zoom - height),
+    };
+  }
+
+  // Control-scroll or a trackpad pinch zooms; plain scrolling moves around once zoomed in.
+  useEffect(() => {
+    const box = boxRef.current;
+    const onWheel = (event) => {
+      const rect = box.getBoundingClientRect();
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault();
+        zoomAt(view.zoom * Math.exp(-event.deltaY * 0.01), event.clientX - rect.left, event.clientY - rect.top);
+        return;
+      }
+      if (view.zoom <= 1) return;
+      const next = fit({ zoom: view.zoom, x: view.x + event.deltaX, y: view.y + event.deltaY });
+      // At the edge, let the page scroll instead.
+      if (next.x === view.x && next.y === view.y) return;
+      event.preventDefault();
+      setView(next);
+    };
+    box.addEventListener('wheel', onWheel, { passive: false });
+    return () => box.removeEventListener('wheel', onWheel);
+  });
+
+  // A new venue size or a narrower window: keep the view inside.
+  const [lastSize, setLastSize] = useState(`${width}x${height}`);
+  if (lastSize !== `${width}x${height}`) {
+    setLastSize(`${width}x${height}`);
+    setView((v) => fit(v));
+  }
+
   // Runs after every render, so jumps and resets are drawn too.
   useEffect(() => {
     if (!width) return undefined;
     const canvas = canvasRef.current;
     const ratio = window.devicePixelRatio || 1;
     canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(venue.height * scale * ratio);
+    canvas.height = Math.round(height * ratio);
     const ctx = canvas.getContext('2d');
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.setTransform(ratio, 0, 0, ratio, -ox * ratio, -oy * ratio);
     const names = new Map(shown.objects.map((o) => [o.id, objectName(o, shown, settings.stations)]));
     const counters = stationCounters(shown, settings.stations);
     const looks = placeLooks(shown, settings.stations);
@@ -55,20 +130,31 @@ export function FloorPlan({ editable, settings, venue, simulation, playing, cloc
     return () => cancelAnimationFrame(frame);
   });
 
-  function pointerDown(event, object) {
+  const toVenue = (event) => {
+    const rect = boxRef.current.getBoundingClientRect();
+    return [(event.clientX - rect.left + ox) / scale, (event.clientY - rect.top + oy) / scale];
+  };
+
+  function pointerDown(event, object, corner = null) {
     if (event.button !== 0) return;
+    event.stopPropagation();
     onSelect(object.id);
     event.currentTarget.setPointerCapture(event.pointerId);
-    grab.current = { x: event.clientX, y: event.clientY, object, moved: false };
+    grab.current = { x: event.clientX, y: event.clientY, object, corner, moved: false };
   }
 
   function pointerMove(event) {
     if (!grab.current) return;
-    const { x, y, object } = grab.current;
+    const { x, y, object, corner } = grab.current;
     const dx = event.clientX - x;
     const dy = event.clientY - y;
     if (!grab.current.moved && Math.hypot(dx, dy) < 3) return;
     grab.current.moved = true;
+    if (corner) {
+      setResizing(true);
+      setDragged(resizeObject(object, corner, toVenue(event), venue));
+      return;
+    }
     setDragged({
       ...object,
       x: rubberBand(object.x + dx / scale, venue.width - object.w, venue.width),
@@ -77,57 +163,172 @@ export function FloorPlan({ editable, settings, venue, simulation, playing, cloc
   }
 
   function pointerUp() {
-    if (dragged) onMove(snapInside(dragged, venue));
-    grab.current = null;
-    setDragged(null);
+    if (dragged) onMove(resizing ? snapRect(dragged, venue) : snapInside(dragged, venue));
+    pointerCancel();
   }
 
   function pointerCancel() {
     grab.current = null;
     setDragged(null);
+    setResizing(false);
   }
 
+  // The floor itself: a tap selects nothing (or follows a person), a drag moves the view, two fingers zoom.
+  function floorDown(event) {
+    if (event.target !== event.currentTarget && event.target !== canvasRef.current) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, [event.clientX, event.clientY]);
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      pan.current = { pinch: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom: view.zoom, moved: true };
+    } else {
+      pan.current = { x: event.clientX, y: event.clientY, from: view, moved: false };
+    }
+  }
+
+  function floorMove(event) {
+    if (!pan.current || !pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId, [event.clientX, event.clientY]);
+    const rect = boxRef.current.getBoundingClientRect();
+    if (pan.current.pinch && pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      const distance = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      zoomAt(pan.current.zoom * (distance / pan.current.pinch), (a[0] + b[0]) / 2 - rect.left, (a[1] + b[1]) / 2 - rect.top);
+      return;
+    }
+    if (pan.current.pinch) return;
+    const dx = event.clientX - pan.current.x;
+    const dy = event.clientY - pan.current.y;
+    if (!pan.current.moved && Math.hypot(dx, dy) < 4) return;
+    pan.current.moved = true;
+    const { from } = pan.current;
+    setView(fit({ zoom: from.zoom, x: from.x - dx, y: from.y - dy }));
+  }
+
+  function floorUp(event) {
+    pointers.current.delete(event.pointerId);
+    const was = pan.current;
+    if (pointers.current.size > 0) return;
+    pan.current = null;
+    if (!was || was.moved || event.type === 'pointercancel') return;
+    if (editable) onSelect(null);
+    if (!onPick || !simulation) return;
+    const [x, y] = toVenue(event);
+    onPick(nearestPerson(simulation, x, y)?.id ?? null);
+  }
+
+  function objectKey(event, object) {
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      onDelete(object);
+      return;
+    }
+    if (event.key === 'r' || event.key === 'R') {
+      onMove(rotateObject(object, venue));
+      event.preventDefault();
+      return;
+    }
+    const step = event.shiftKey ? 2 : CELL;
+    const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const move = moves[event.key];
+    if (!move) return;
+    event.preventDefault();
+    onMove(nudge(object, move[0], move[1], venue));
+  }
+
+  // Handles hide while an object is moved, but stay (and follow) while it is resized.
+  const selected = editable && (!dragged || resizing) ? shown.objects.find((o) => o.id === selectedId) : null;
+
   return (
-    <div
-      ref={boxRef}
-      className="relative w-full overflow-hidden rounded-lg border border-neutral-400 bg-white"
-      style={{ aspectRatio: `${venue.width} / ${venue.height}` }}
-      onPointerDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        if (editable) onSelect(null);
-        if (!onPick || !simulation) return;
-        const box = e.currentTarget.getBoundingClientRect();
-        onPick(nearestPerson(simulation, (e.clientX - box.left) / scale, (e.clientY - box.top) / scale)?.id ?? null);
-      }}
-    >
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label="Floor plan with simulated people"
-        className="pointer-events-none absolute inset-0 h-full w-full" />
-      {editable &&
-        scale > 0 &&
-        shown.objects.map((object) => (
-          <button
-            key={object.id}
-            type="button"
-            aria-label={objectName(object, shown, settings.stations)}
-            aria-pressed={object.id === selectedId}
-            className={`absolute touch-none rounded-sm ${
-              dragged?.id === object.id ? 'cursor-grabbing' : 'cursor-grab'
-            } ${object.id === selectedId ? 'outline-3 outline-offset-2 outline-blue-600' : ''}`}
-            // Thin objects get extra invisible space, so they are easy to grab.
-            style={hitArea(object, scale)}
-            onPointerDown={(e) => pointerDown(e, object)}
-            onPointerMove={pointerMove}
-            onPointerUp={pointerUp}
-            onPointerCancel={pointerCancel}
-            onFocus={() => onSelect(object.id)}
-            onKeyDown={(e) => {
-              if (e.key === 'Delete' || e.key === 'Backspace') onDelete(object);
-            }}
-          />
-        ))}
+    <div className="relative">
+      <div
+        ref={boxRef}
+        className="relative w-full overflow-hidden rounded-lg border border-neutral-400 bg-white"
+        style={{ aspectRatio: `${venue.width} / ${venue.height}`, touchAction: view.zoom > 1 ? 'none' : 'pan-y' }}
+        onPointerDown={floorDown}
+        onPointerMove={floorMove}
+        onPointerUp={floorUp}
+        onPointerCancel={floorUp}
+      >
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label="Floor plan with simulated people"
+          className={`absolute inset-0 h-full w-full ${view.zoom > 1 ? 'cursor-move' : ''}`}
+        />
+        {editable &&
+          scale > 0 &&
+          shown.objects.map((object) => (
+            <button
+              key={object.id}
+              type="button"
+              aria-label={objectName(object, shown, settings.stations)}
+              aria-pressed={object.id === selectedId}
+              aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown R Delete"
+              className={`absolute touch-none rounded-sm ${
+                dragged?.id === object.id ? 'cursor-grabbing' : 'cursor-grab'
+              } ${object.id === selectedId ? 'outline-3 outline-offset-2 outline-blue-600' : ''}`}
+              // Thin objects get extra invisible space, so they are easy to grab.
+              style={hitArea(object, scale, ox, oy)}
+              onPointerDown={(e) => pointerDown(e, object)}
+              onPointerMove={pointerMove}
+              onPointerUp={pointerUp}
+              onPointerCancel={pointerCancel}
+              onFocus={() => onSelect(object.id)}
+              onKeyDown={(e) => objectKey(e, object)}
+            />
+          ))}
+        {selected &&
+          CORNERS.map((corner) => (
+            <span
+              key={corner}
+              aria-hidden="true"
+              className="absolute z-10 grid size-7 touch-none place-items-center"
+              style={{
+                left: (selected.x + (corner.includes('e') ? selected.w : 0)) * scale - ox - 14,
+                top: (selected.y + (corner.includes('s') ? selected.h : 0)) * scale - oy - 14,
+                cursor: corner === 'nw' || corner === 'se' ? 'nwse-resize' : 'nesw-resize',
+              }}
+              onPointerDown={(e) => pointerDown(e, selected, corner)}
+              onPointerMove={pointerMove}
+              onPointerUp={pointerUp}
+              onPointerCancel={pointerCancel}
+            >
+              <span className="size-3 rounded-full border-2 border-blue-600 bg-white shadow-sm" />
+            </span>
+          ))}
+        {resizing && dragged && (
+          <p
+            className="chrome pointer-events-none absolute z-20 rounded-md px-2 py-0.5 text-sm tabular-nums"
+            style={{ left: dragged.x * scale - ox, top: Math.max(4, dragged.y * scale - oy - 30) }}
+          >
+            {meters(dragged.w)} × {meters(dragged.h)} m
+          </p>
+        )}
+      </div>
+      <ZoomControls
+        zoom={view.zoom}
+        onZoom={(zoom) => zoomAt(zoom, width / 2, height / 2)}
+        onFit={() => setView({ zoom: 1, x: 0, y: 0 })}
+      />
+    </div>
+  );
+}
+
+const meters = (value) => (Math.round(value * 10) / 10).toLocaleString('en-US');
+
+/** Zoom buttons floating over the corner of the floor plan. */
+function ZoomControls({ zoom, onZoom, onFit }) {
+  return (
+    <div role="group" aria-label="Zoom" className="chrome absolute top-2 right-2 z-20 flex items-center gap-1 rounded-lg p-1">
+      <button type="button" className="btn min-h-8 px-2.5" aria-label="Zoom out" disabled={zoom <= ZOOM.min} onClick={() => onZoom(zoom / 1.5)}>
+        <span aria-hidden="true" className="text-lg leading-none">−</span>
+      </button>
+      <button type="button" className="btn min-h-8 min-w-16 px-2 tabular-nums" aria-label={`Fit the whole venue. Now ${Math.round(zoom * 100)}%`} disabled={zoom === 1} onClick={onFit}>
+        {Math.round(zoom * 100)}%
+      </button>
+      <button type="button" className="btn min-h-8 px-2.5" aria-label="Zoom in" disabled={zoom >= ZOOM.max} onClick={() => onZoom(zoom * 1.5)}>
+        <span aria-hidden="true" className="text-lg leading-none">+</span>
+      </button>
     </div>
   );
 }
@@ -145,12 +346,12 @@ function nearestPerson(simulation, x, y) {
   return best;
 }
 
-function hitArea({ x, y, w, h }, scale) {
+function hitArea({ x, y, w, h }, scale, ox, oy) {
   const width = Math.max(24, w * scale);
   const height = Math.max(24, h * scale);
   return {
-    left: x * scale - (width - w * scale) / 2,
-    top: y * scale - (height - h * scale) / 2,
+    left: x * scale - (width - w * scale) / 2 - ox,
+    top: y * scale - (height - h * scale) / 2 - oy,
     width,
     height,
   };
