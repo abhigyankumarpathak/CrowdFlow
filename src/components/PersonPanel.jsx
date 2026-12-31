@@ -1,3 +1,4 @@
+import { clockText } from '../lib/format';
 import { categoryItem } from '../sim/places';
 
 const KINDS = { adult: 'Adult', child: 'Child', older: 'Older adult' };
@@ -5,10 +6,6 @@ const NEEDS = { restroom: 'Find a restroom', food: 'Get something to eat', drink
 
 const minutes = (seconds) => `${Math.max(0, Math.round(seconds / 60))} min`;
 
-const clockText = (seconds) => {
-  const s = Math.max(0, Math.floor(seconds));
-  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(':');
-};
 
 /** What a person is doing right now, in plain words. */
 function statusText(person, simulation, names) {

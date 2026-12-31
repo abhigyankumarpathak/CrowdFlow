@@ -355,9 +355,9 @@ export function drawPeople(ctx, simulation, scale, ahead, counters = [], pickedI
   let picked = null;
   for (const person of simulation.people) {
     if (person.state === 'coming') break; // People are sorted by arrival.
-    if (!person.body) continue;
+    if (!person.body || person.state === 'gone') continue;
     const { x, y, angle, fromX, fromY, fromAngle } = person.body;
-    const ring = PERSON_COLORS[SHOWN_AS[person.state] ?? person.state].color;
+    const ring = (PERSON_COLORS[SHOWN_AS[person.state] ?? person.state] ?? PERSON_COLORS.walking).color;
     const [px, py] = [(fromX + (x - fromX) * share) * scale, (fromY + (y - fromY) * share) * scale];
     if (person.id === pickedId) picked = [px, py];
     drawFigure(

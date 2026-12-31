@@ -267,7 +267,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
     marker.visible = false;
     for (const person of simulation.people) {
       if (person.state === 'coming') break; // People are sorted by arrival.
-      if (!person.body) continue;
+      if (!person.body || person.state === 'gone') continue;
       const { x, y, angle, fromX, fromY, fromAngle } = person.body;
       const moving = person.state === 'walking' || person.state === 'leaving';
       const phase = gait * person.speed * STRIDE + person.id * 1.7;

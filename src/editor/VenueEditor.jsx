@@ -1,43 +1,26 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useMemo, useState } from 'react';
 import { PERSON_COLORS } from '../canvas/draw';
 import { ViewSwitch } from '../components/ViewSwitch';
 import { MAX_STATIONS, settingsProblems } from '../sim/settings';
-import { TIME_STEP, createSimulation } from '../sim/simulation';
+import { createSimulation } from '../sim/simulation';
 import { FloorPlan } from './FloorPlan';
 import { PersonPanel } from '../components/PersonPanel';
 import { AddPlaceMenu } from './AddPlaceMenu';
 import { PALETTE, addAnother, addObject, objectName, removeObject, resizeVenue } from './objects';
 import { PlaceFields } from '../components/PlaceFields';
 import { VenueSize } from './VenueSize';
-
-const SPEEDS = [1, 2, 5, 10, 60];
+import { PlaybackBar } from './PlaybackBar';
+import { usePlayback } from './usePlayback';
 // Three.js loads only when someone opens the 3D view.
 const VenueView3D = lazy(() => import('../view3d/VenueView3D'));
-
-const clockText = (seconds) => {
-  const s = Math.floor(seconds);
-  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(':');
-};
-
-const readOut = (simulation) => ({
-  simulation,
-  time: simulation.time,
-  lines: simulation.stations.map((s) => (s.kind === 'scheduled' ? s.inside : s.line.length)),
-  finished: simulation.people.filter((p) => p.finishedAt !== null).length,
-  gaveUp: simulation.people.filter((p) => p.group.gaveUp).length,
-});
 
 /** Leave out `onChange` to show the venue and simulation without editing. */
 export function VenueEditor({ settings, venue, network, seed, onChange }) {
   const editable = Boolean(onChange);
   const [selectedId, setSelectedId] = useState(null);
   const [run, setRun] = useState(0);
-  const [speed, setSpeed] = useState(10);
-  const [playingFor, setPlayingFor] = useState(null);
-  const [reading, setReading] = useState(null);
   const [view, setView] = useState('2d');
-  const [picked, setPicked] = useState(null); // { simulation, id } of the person being followed
-  const clock = useRef({ ahead: 0 });
+  const [picked, setPicked] = useState(null); // { settings, network, seed, id } of the person being followed
   const [noWebGL, setNoWebGL] = useState(false);
   const backToTop = useCallback(() => {
     setView('2d');
@@ -52,55 +35,16 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `run` forces a fresh start.
     [ready, settings, seed, network, run],
   );
-  const playing = simulation !== null && playingFor === simulation;
-  const now = reading?.simulation === simulation ? reading : null;
-  const finishedPlaying = Boolean(now && now.time >= settings.durationMinutes * 60);
+  const restart = useCallback(() => setRun((n) => n + 1), []);
+  const playback = usePlayback(simulation, restart);
+  const { playing, seeking, now, clock } = playback;
+  const finishedPlaying = Boolean(now && !seeking && now.time >= settings.durationMinutes * 60);
   const selected = venue.objects.find((o) => o.id === selectedId);
 
-  useEffect(() => {
-    clock.current.ahead = 0;
-  }, [simulation]);
-
-  useEffect(() => {
-    if (!playing) return undefined;
-    let frame;
-    let last = performance.now();
-    let lastReading = 0;
-    const tick = (t) => {
-      // Cap long gaps, such as after switching tabs.
-      let ahead = clock.current.ahead + (Math.min(100, t - last) / 1000) * speed;
-      last = t;
-      while (ahead >= TIME_STEP && !simulation.done) {
-        simulation.step();
-        ahead -= TIME_STEP;
-      }
-      clock.current.ahead = simulation.done ? 0 : ahead;
-      if (t - lastReading > 200 || simulation.done) {
-        lastReading = t;
-        setReading(readOut(simulation));
-      }
-      if (simulation.done) setPlayingFor(null);
-      else frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, simulation, speed]);
-
-  const pause = useCallback(() => {
-    setPlayingFor(null);
-    if (simulation) setReading(readOut(simulation));
-  }, [simulation]);
-
   function reset() {
-    setPlayingFor(null);
-    setRun((n) => n + 1);
-  }
-
-  function skipToEnd() {
-    simulation.skipToEnd();
-    clock.current.ahead = 0;
-    setPlayingFor(null);
-    setReading(readOut(simulation));
+    playback.stop();
+    setPicked(null);
+    restart();
   }
 
   function add(item) {
@@ -117,10 +61,15 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
     setSelectedId(null);
   }
 
-  // Following a person ends when a new simulation starts.
-  const pickedId = picked && picked.simulation === simulation ? picked.id : null;
+  // Following a person lasts through jumps along the progress bar, which replay the
+  // same plan and seed, and ends when the plan changes or Reset is pressed.
+  const samePlan = picked && picked.settings === settings && picked.network === network && picked.seed === seed;
+  const pickedId = samePlan ? picked.id : null;
   const pickedPerson = pickedId === null ? null : (simulation?.people.find((p) => p.id === pickedId) ?? null);
-  const pick = useCallback((id) => setPicked(id === null ? null : { simulation, id }), [simulation]);
+  const pick = useCallback(
+    (id) => setPicked(id === null ? null : { settings, network, seed, id }),
+    [settings, network, seed],
+  );
 
   // The place picked on the floor plan, so its settings show right under it.
   const selectedPlace = (() => {
@@ -275,38 +224,15 @@ export function VenueEditor({ settings, venue, network, seed, onChange }) {
         </ul>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-200 pt-3">
-        <button
-          type="button"
-          className="btn btn-primary min-w-24"
-          disabled={!simulation || finishedPlaying}
-          onClick={playing ? pause : () => setPlayingFor(simulation)}
-        >
-          {playing ? 'Pause' : 'Play'}
-        </button>
-        <button type="button" className="btn" disabled={!simulation} onClick={reset}>
-          Reset
-        </button>
-        <button type="button" className="btn" disabled={!simulation || finishedPlaying} onClick={skipToEnd}>
-          Skip to end
-        </button>
-        <div className="flex gap-1" role="group" aria-label="Playback speed">
-          {SPEEDS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className={`btn px-3 ${s === speed ? 'btn-on' : ''}`}
-              aria-pressed={s === speed}
-              onClick={() => setSpeed(s)}
-            >
-              {s}x
-            </button>
-          ))}
-        </div>
-      </div>
+      <PlaybackBar
+        playback={playback}
+        simulation={simulation}
+        finished={finishedPlaying}
+        onReset={reset}
+        onSkip={() => simulation && playback.seek(simulation.end)}
+      />
       {simulation ? (
-        <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
-          <Reading label="Event time" value={clockText(now?.time ?? 0)} />
+        <dl className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
           {settings.stations.map((s, i) => (
             <Reading key={s.id} label={s.kind === 'scheduled' ? `At ${s.name}` : `In line at ${s.name}`} value={now?.lines[i] ?? 0} />
           ))}

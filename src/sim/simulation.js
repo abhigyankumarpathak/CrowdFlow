@@ -492,13 +492,25 @@ export function createSimulation(settings, { seed, network = null, fixedService 
       return time >= end;
     },
     step,
-    /** Run to the end without working out every position on the way. */
-    skipToEnd() {
+    /**
+     * Run forward to `target` seconds without working out every position on
+     * the way, taking at most `maxSteps` steps so a caller can spread a long
+     * jump over several frames. Returns true once the target (or the end) is
+     * reached. Gives exactly the same results as stepping one at a time.
+     */
+    runTo(target, maxSteps = Infinity) {
+      const goal = Math.min(target, end);
       const paused = drawn;
       drawn = null;
-      while (step());
+      for (let n = 0; time < goal && n < maxSteps; n++) step();
       drawn = paused;
+      // Put everyone where they now are, so a long jump can be watched as it goes.
       drawn?.settle();
+      return time >= goal;
+    },
+    /** Run to the end without working out every position on the way. */
+    skipToEnd() {
+      simulation.runTo(end);
     },
     summary: () => summarize(people, time, end, stations, settings.visitorGroups?.length ?? 1, life?.report(people)),
   };
