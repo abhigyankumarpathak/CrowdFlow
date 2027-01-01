@@ -127,7 +127,7 @@ After their last station, people walk to the exit. Every person ends in exactly 
 - **Lines can form before the doors open.** Set **Places open at minute** to a later time and early arrivals wait in line until then.
 - **Talks:** people arrive just before the start, a few come late or leave early, and the rest leave together at the end.
 
-Every number behind this behavior is under **Behavior numbers**, with its default, its range and where it comes from. Most are our estimates, and each one says so. Click any person on the plan, in the top view or 3D, to follow them and see their traits, what they're trying to do and their last five decisions with reasons.
+Every number behind this behavior is under **Behavior numbers**, with its default, its range and where it comes from. Most are our estimates, and each one says so. Click any person on the plan, in the top view or 3D, or press **Follow someone** (which works from the keyboard), to follow them and see their traits, what they're trying to do and their last five decisions with reasons.
 
 Under Lifelike visitors, finishing means completing every **required** stop. Skipping an optional stop doesn't stop someone from finishing; skipped stops are counted separately. `docs/accuracy.md` compares the behavior with published research.
 

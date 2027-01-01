@@ -57,6 +57,13 @@ export function explainLayout(result, settings, venue) {
     }),
   );
   for (const fewer of fewerServed(current, best, settings.stations, settings.visitorGroups, moved)) worse.push(`about ${fewer.text}`);
+  // A longer line at one place counts even when the longest line overall got shorter, as in the staffing answer.
+  (best.peakQueues ?? []).forEach((line, i) => {
+    const before = current.peakQueues?.[i];
+    if (before !== undefined && line - before >= 3) {
+      worse.push(`longest line at ${settings.stations[i].name} (${formatCount(before)} to ${formatCount(line)})`);
+    }
+  });
   const helps = parts.length ? `${parts.join(', and ')[0].toUpperCase()}${parts.join(', and ').slice(1)}.` : '';
   const cost = worse.length ? ` Gets worse: ${worse.join(', ')}.` : ' Nothing measured gets worse.';
   return {

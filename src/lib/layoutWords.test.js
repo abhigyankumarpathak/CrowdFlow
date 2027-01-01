@@ -57,6 +57,19 @@ describe('layout answer in words', () => {
     expect(worse).toEqual(['about 60 fewer people get served at Check-in (340 instead of 400)']);
   });
 
+  it('lists a longer line at one place even when the longest line overall is shorter', () => {
+    const result = {
+      improved: true,
+      trials: 30,
+      changes: [{ kind: 'staff', from: [3, 3], to: [4, 2] }],
+      current: averages({ staff: [3, 3], peakQueues: [99, 8] }),
+      best: averages({ staff: [4, 2], p95Wait: 900, peakQueue: 35, peakQueues: [95, 23] }),
+    };
+    const { worse, detail } = explainLayout(result, settings, venue);
+    expect(worse).toEqual(['longest line at Pickup (8 to 23)']);
+    expect(detail).toContain('Gets worse: longest line at Pickup (8 to 23).');
+  });
+
   it('says plainly when nothing helps, and never shows infinity or NaN from zeros', () => {
     const zero = averages({ medianWait: 0, p95Wait: 0, peakQueue: 0, unfinished: 0 });
     const none = explainLayout({ improved: false, trials: 30, tested: 12, changes: [], current: zero, best: zero }, settings, venue);
