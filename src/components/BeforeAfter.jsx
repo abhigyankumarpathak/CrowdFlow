@@ -3,19 +3,11 @@ import { FloorPlan } from '../editor/FloorPlan';
 import { PlaybackBar } from '../editor/PlaybackBar';
 import { usePlayback } from '../editor/usePlayback';
 import { HeatLegend, HeatToggle } from './HeatMap';
-import { describeChange } from '../lib/change';
-import { formatCount, formatWait } from '../lib/format';
+import { describeChange, MEASURES } from '../lib/change';
 import { objectName } from '../editor/objects';
 import { pairSimulations } from '../sim/pair';
 import { createSimulation } from '../sim/simulation';
 
-const MEASURES = [
-  { key: 'medianWait', label: 'Middle wait', better: 'lower', show: formatWait },
-  { key: 'p95Wait', label: 'Long wait (19 in 20)', better: 'lower', show: formatWait },
-  { key: 'peakQueue', label: 'Longest line', better: 'lower', show: formatCount },
-  { key: 'perHour', label: 'Finished per hour', better: 'higher', show: formatCount },
-  { key: 'unfinished', label: 'Not finished', better: 'lower', show: formatCount },
-];
 
 /**
  * Two plans played side by side, in sync, with the same arrivals, and how
@@ -113,7 +105,7 @@ function Side({ plan, simulation, playback, heatMode, tone }) {
   return (
     <div>
       <h3 className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold">
-        <span className={`rounded-md px-2 py-0.5 text-sm ${tone === 'after' ? 'bg-green-50 text-green-900' : 'bg-neutral-100 text-neutral-900'}`}>
+        <span className={`rounded-md px-2 py-0.5 text-sm ${tone === 'after' ? 'bg-green-50 text-green-800' : 'bg-neutral-100 text-neutral-900'}`}>
           {plan.label}
         </span>
         <span className="text-sm font-normal text-neutral-700">{plan.detail}</span>

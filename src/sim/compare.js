@@ -52,12 +52,12 @@ export function oneMoveAway(staff, staffed) {
   return next;
 }
 
-/** Average results over several seeds. The same seeds give every plan the same crowds. */
 /** The plan with staff shared as in `staff` (one number per place, in order). */
 export function withStaff(settings, staff) {
   return { ...settings, stations: settings.stations.map((s, i) => ({ ...s, staff: staff[i] })) };
 }
 
+/** Average results over several seeds. The same seeds give every plan the same crowds. */
 export function averageResult(settings, staff, network, firstSeed, trials) {
   const plan = withStaff(settings, staff);
   const runs = Array.from({ length: trials }, (_, i) => runSimulation(plan, { seed: firstSeed + i, network }));

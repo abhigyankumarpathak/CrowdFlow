@@ -30,6 +30,7 @@ This describes the site as it is now. [What comes next](#what-comes-next) lists 
 | Heat map | Color the floor by how many people stand in each square meter, right now or at the busiest minute so far, in both views. [More below](#heat-map) |
 | Results | See average, middle and long waits, the longest line, the busiest spot, people finished per hour, and people not finished. Charts show the line at each place over time, how long people waited, people arriving, finishing and leaving over time, and the busiest spot over time, for everyone or one visitor group. Every chart can show its numbers as a table |
 | Compare staffing | Find the best way to share the same number of staff. Watch your plan and the suggested one side by side, in step, with exactly the same arrivals, see how every measure changed (results that got worse are labeled as clearly as those that got better), and use the suggested staffing with one click, which you can undo |
+| Layout suggestions | Let CrowdFlow try small moves and quarter turns of your places, tables and displays, plus other ways to share your staff, and tell you in plain words what to change, how much it helps and what gets worse. Watch it side by side and use it with one click, which you can undo. [More below](#how-it-suggests-layout-changes) |
 | Download results | Download a spreadsheet (CSV) with the plan, every result and the staffing comparison, or print a one- to two-page summary or save it as a PDF |
 | Accounts | Open your plans on any device. This is optional |
 | Sharing | Send a view-only link, or invite people to edit with you live |
@@ -211,6 +212,29 @@ It also points out trade-offs, such as a line that gets longer somewhere else.
 
 These are simulated averages from example numbers, not measurements from a real event.
 
+## How it suggests layout changes
+
+"Look for a better layout" searches for small changes that use only what your plan already has:
+
+1. **What can change:** places people visit, tables and displays can move 1.5 or 3 meters in any direction or turn a quarter turn. Staff can move from one staffed place to another. **Walls, entrances and exits never move**, nothing is added or removed, and the total staff stays the same, with at least one person at every staffed place.
+2. **Every route stays open.** A move is skipped if it would leave the venue, overlap something, cut anyone off from a place or an exit, or shorten any line's space.
+3. **Where it looks:** the places with the longest lines and the objects next to the most crowded spot are tried first.
+4. **Step by step:** each round tries every single change on a few simulated events and keeps the best one, but only if it clearly helps. A move that changes nothing is left out, so the answer stays short. Up to three rounds.
+5. **Fair and checked:** the strongest plans, including the best staffing-only and layout-only ones, get **30 simulated events** each, with the same arrivals as your plan. The winner must be clearly better, then clearly better again on **30 new events** it wasn't chosen with. If no plan passes, it says to keep your layout.
+6. **Ranked like staffing:** shortest long wait first, then shortest middle wait. A plan that leaves more people unfinished can't win.
+
+The search runs in the background, so you can keep working. It takes under a minute for small events and a few minutes for large ones, and you can stop it at any time.
+
+**What it found for the ready-made scenarios** (simulated averages of 30 events, then checked on 30 new ones):
+
+| Scenario | Suggestion | Long wait (19 in 20) | Not finished |
+|---|---|---|---|
+| Food distribution | Move 1 person from pickup to check-in | 1 hr 5 min → 59 min 50 sec | 108 → 58 |
+| Campus career fair | Turn registration a quarter turn and move one employer booth 3 m | 13 min 32 sec → 12 min 36 sec | 24 → 21 |
+| Outdoor festival | Turn bag check, move the east restrooms 1.5 m and move 1 person from the food stand to bag check | 25 min 21 sec → 21 min 12 sec | 63 → 24 |
+
+A move that helps in the simulation may not suit the real room, so check it on site.
+
 ## How we check the simulation
 
 - **Known answer:** with a constant crowd and no walking, 3 and 3 staff should serve 180 people per hour, and 4 and 2 should serve 240. The simulation must match both.
@@ -287,4 +311,4 @@ The file is treated as untrusted. CrowdFlow checks it in your browser and again 
 
 The goal is for building an event to feel like building your own theme park in a game, with numbers you can plan with:
 
-- Layout suggestions, more lifelike animation, and more ways to decorate a venue
+- More lifelike animation, and more ways to decorate a venue

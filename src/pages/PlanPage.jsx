@@ -9,6 +9,7 @@ import { PlanHeader } from '../components/PlanHeader';
 import { ResultsPanel } from '../components/ResultsPanel';
 import { SharePanel } from '../components/SharePanel';
 import { StaffingPanel } from '../components/StaffingPanel';
+import { LayoutPanel } from '../components/LayoutPanel';
 import { VenueEditor } from '../editor/VenueEditor';
 import { BeforeAfter } from '../components/BeforeAfter';
 import { withStaff } from '../sim/compare';
@@ -53,7 +54,8 @@ function PlanWorkspace({ plan, workspaceId }) {
   const [localRun, setLocalRun] = useState(null);
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState(null); // a big change that can be undone from a floating bar
-  const [watching, setWatching] = useState(false); // before and after, side by side
+  const [watching, setWatching] = useState(null); // 'staffing' or 'layout', shown before and after, side by side
+  const [layout, setLayout] = useState(null); // the last layout search: { settings, venue, result }
   const createPlan = useMutation(api.plans.create);
   const target = { workspaceId, planId: plan._id };
   const saved = useQuery(api.runs.latest, target);
@@ -69,8 +71,23 @@ function PlanWorkspace({ plan, workspaceId }) {
 
   function applyStaffing(chosen) {
     change({ settings: withStaff(settings, chosen.best.staff) });
-    setWatching(false);
+    setWatching(null);
     setNotice(`Staffing changed: ${staffText(settings, chosen.best.staff)}.`);
+  }
+
+  // The suggested layout, ready to watch. It stays the same object until a new search.
+  const layoutFound = layout?.settings === settings && layout?.venue === venue && layout.result.improved ? layout.result : null;
+  const layoutAfter = useMemo(() => {
+    if (!layoutFound) return null;
+    const after = withStaff(settings, layoutFound.staff);
+    return { settings: after, venue: layoutFound.venue, network: buildVenue(layoutFound.venue, after.stations, { avoidLines: Boolean(after.lifelike) }) };
+  }, [settings, layoutFound]);
+
+  function applyLayout() {
+    change({ settings: layoutAfter.settings, venue: layoutAfter.venue });
+    setWatching(null);
+    setLayout(null);
+    setNotice('The suggested changes are in your plan.');
   }
 
   return (
@@ -108,10 +125,10 @@ function PlanWorkspace({ plan, workspaceId }) {
             local={localRun}
             onLocal={setLocalRun}
             onSave={(run) => saveRun({ ...target, seed: SEED, ...run })}
-            onWatch={() => setWatching(true)}
+            onWatch={() => setWatching('staffing')}
             onApply={applyStaffing}
           />
-          {watching && comparison?.improved && (
+          {watching === 'staffing' && comparison?.improved && (
             <BeforeAfter
               before={{ label: 'Your plan', detail: staffText(settings, comparison.current.staff), settings, venue, network }}
               after={{
@@ -125,7 +142,27 @@ function PlanWorkspace({ plan, workspaceId }) {
               averages={{ before: comparison.current, after: comparison.best, trials: comparison.trials }}
               applyLabel="Use the suggested staffing"
               onApply={() => applyStaffing(comparison)}
-              onClose={() => setWatching(false)}
+              onClose={() => setWatching(null)}
+            />
+          )}
+          <LayoutPanel
+            settings={settings}
+            venue={venue}
+            network={network}
+            found={layout}
+            onFound={setLayout}
+            onWatch={() => setWatching('layout')}
+            onApply={applyLayout}
+          />
+          {watching === 'layout' && layoutAfter && (
+            <BeforeAfter
+              before={{ label: 'Your plan', detail: 'As it is now', settings, venue, network }}
+              after={{ label: 'Suggested', detail: 'With the changes above', ...layoutAfter }}
+              seed={SEED}
+              averages={{ before: layout.result.current, after: layout.result.best, trials: layout.result.trials }}
+              applyLabel="Use these changes"
+              onApply={applyLayout}
+              onClose={() => setWatching(null)}
             />
           )}
           <VenueEditor

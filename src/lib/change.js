@@ -1,3 +1,14 @@
+import { formatCount, formatWait } from './format';
+
+/** The measures every comparison reports, and which way is better. */
+export const MEASURES = [
+  { key: 'medianWait', label: 'Middle wait', better: 'lower', show: formatWait },
+  { key: 'p95Wait', label: 'Long wait (19 in 20)', better: 'lower', show: formatWait },
+  { key: 'peakQueue', label: 'Longest line', better: 'lower', show: formatCount },
+  { key: 'perHour', label: 'Finished per hour', better: 'higher', show: formatCount },
+  { key: 'unfinished', label: 'Not finished', better: 'lower', show: formatCount },
+];
+
 /**
  * How a measure changed from one plan to another, in words that never show
  * infinity or NaN. `better` is 'lower' or 'higher'. Changes under half a
