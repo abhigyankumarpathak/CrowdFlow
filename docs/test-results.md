@@ -104,6 +104,24 @@ The recommendation moves one person from a badge desk to the coffee bar. The lon
 
 Food and the welcome tent keep up with a steady flow of visitors.
 
+## Final check on the live site
+
+Every feature was used on https://crowdflow-wil6.onrender.com on 2026-12-31 in Chrome, driven by a script, with no errors in the browser console.
+
+| Feature | What was done | Result |
+|---|---|---|
+| Event setup | Opened all eight starting points; changed attendance, staff and arrival pattern; set 15 and 15 staff with a total of 35 | Each example opens and plays. Problems show in red above the settings tabs, with a dot on the tab to fix. Up to 100 staff are accepted and saved. |
+| Venue editor | Resized, turned, moved with arrow keys, undid and redid, zoomed with buttons and Control-scroll, panned; added a place from the catalog by keyboard | Every change applied and undid. Focus moves to **Put one in a free spot** after choosing from the catalog. |
+| Places and visitor paths | Added a second check-in, an exhibitor booth and a visitor group | The second check-in works as an alternative ("People use this or Check-in 2, whichever looks quicker"). A new visitor group starts with the first group's stops, so the plan keeps working. Results list each group. |
+| Import from a picture | Pasted a venue file, changed its real width, created a plan; pasted a broken file and one without an exit; replaced and undid | Preview, rescaling, plain-language problems, a fix request to copy, and undo all worked. |
+| Crowd simulation | Played the food distribution in the top view and 3D; followed a person with **Follow someone** | Both views show the same run. The person panel shows traits, goal and decisions. |
+| Heat map | Turned it on in the top view and 3D | Colors and legend show in both; the legend says they are display settings, not safety limits. |
+| Analytics | Opened the Summary, Charts, By place and Behavior tabs | Cards, six charts with table views, tables by place and visitor group, and Lifelike visitor numbers all show. |
+| Optimization | Compared staffing on the food distribution (5 seconds) and the stadium (about 1 minute); ran the layout search on the food distribution (22 seconds) | Both answer in plain words with the trade-offs: the food answer lists Pickup's longer line, and the stadium answer lists about 165 fewer people served at Concessions. Stop ends a comparison. |
+| Before and after | Watched the staffing suggestion side by side | The table matches the demo script: middle wait 22 min 33 sec to 19 min, finished per hour 140 to 164, not finished 108 to 58. |
+| Accounts and sharing | Made an owner and an invited editor (throwaway accounts), a view link, and opened it without an account | The visitor sees the plan and **Save my own copy**, with no usernames and nothing to edit. The editor can change and save the plan, is told only the owner can change sharing, and isn't offered Delete. |
+| Controls | Played, paused, reset, changed speed, jumped along the progress bar back and forth | The clock, lines and counts match the moment chosen. |
+
 ## What these results can and cannot say
 
 They compare plans under the same assumptions and show where lines are likely to form. They do not predict a real event's waits, and they do not show that any layout is safe. Follow your venue's rules and the fire code.
