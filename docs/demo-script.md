@@ -1,0 +1,41 @@
+# CrowdFlow demo script (about 2 minutes)
+
+For recording a narrated screen demo of the live site: https://crowdflow-wil6.onrender.com
+
+**Before recording**
+- Use a laptop in a normal browser window (Chrome, Safari or Edge), at least 1280 pixels wide.
+- Open the site once beforehand. Render can take up to a minute to wake the site after a quiet spell.
+- Use a fresh browser window (or a private one) so the plans page shows the three scenarios without old plans.
+- Every number below is what the site itself produced for the food distribution scenario. If the simulation is updated, play it through once and read the numbers off the screen instead.
+
+| Time | Do this | Say this |
+|---|---|---|
+| 0:00 | Show the plans page. | "You're running a food distribution. Four hundred people are coming, and you have six volunteers. How many should check people in, and how many should hand out food? Most organizers guess. CrowdFlow lets you test it before the doors open." |
+| 0:12 | Click **Food distribution**. | "This is a ready-made food distribution: a check-in table, a pickup table, restrooms and a rest area. Three volunteers at check-in, three at pickup." |
+| 0:20 | Scroll to **Venue**. Choose **60×**, then **Play**. | "Every dot is one visitor. They come alone or with family, walk at their own pace, and wait in line. Watch check-in." |
+| 0:32 | Let the check-in line build. Turn on **Heat map**. | "The line at check-in keeps growing. The heat map shows where people are packed together: red means more than three and a half people per square meter. These colors are for spotting busy areas, not safety limits." |
+| 0:45 | Click **3D view**. Let it play for a few seconds. | "Here's the same simulation in 3D. It's one run, so it always matches the top view." |
+| 0:55 | Scroll up to **How should you share your 6 staff?** Click **Compare staffing**. It takes a few seconds. | "Now let CrowdFlow test every way to share the same six volunteers. Each plan gets thirty simulated events with exactly the same visitors." |
+| 1:05 | Point to the answer: **Move 1 person from Pickup to Check-in.** | "The answer, in plain words: move one volunteer from pickup to check-in." |
+| 1:12 | Click **Watch side by side**. Choose **60×**, then **Play**. | "Here are both plans side by side, with the same crowd arriving at the same moments. On the right, the check-in line stays shorter." |
+| 1:30 | Scroll to the table under the two views. | "Averaged over thirty events: the middle wait drops from twenty-two and a half minutes to nineteen. Finished per hour rises from 140 to 164. And people who don't get through fall from 108 to 58, almost half. Same six volunteers, no extra cost." |
+| 1:45 | Click **Use the suggested staffing**. Point to **Undo** in the bar that appears. | "One click applies it, and you can undo it." |
+| 1:52 | Stay on the plan. | "CrowdFlow compares plans under the assumptions you enter. It doesn't certify a venue as safe, so always follow your venue's rules and the fire code. But it helps you find the problem before the doors open." |
+
+## Numbers shown in this demo
+
+From the live site's food distribution scenario, staffing comparison (30 simulated events per plan, same arrivals):
+
+| Measure | 3 at check-in, 3 at pickup | 4 at check-in, 2 at pickup |
+|---|---|---|
+| Middle wait | 22 min 33 sec | 19 min |
+| Long wait (19 in 20) | 1 hr 5 min | 59 min 50 sec |
+| Longest line | 99 | 95 |
+| Finished per hour | 140 | 164 |
+| Not finished | 108 | 58 |
+
+## If something goes wrong
+
+- **The site is slow to open:** Render is waking it. Wait and reload.
+- **The comparison says "Keep your current staffing":** the plan was changed. Go back to **All plans**, open **Food distribution** again, and compare once more.
+- **The 3D view doesn't start:** the browser has WebGL turned off. Skip that step; the top view shows the same simulation.
