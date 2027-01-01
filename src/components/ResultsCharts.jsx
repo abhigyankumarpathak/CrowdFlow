@@ -218,7 +218,7 @@ export default function ResultsCharts({ settings, run }) {
   );
 
   return (
-    <section className="mt-5" aria-labelledby={`${filterId}-heading`}>
+    <section aria-labelledby={`${filterId}-heading`}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h3 id={`${filterId}-heading`} className="text-base font-semibold">
           Charts

@@ -404,15 +404,14 @@ export function FloorPlan({
 
 const meters = (value) => (Math.round(value * 10) / 10).toLocaleString('en-US');
 
-/** Zoom buttons floating over the corner of the floor plan. */
+/** Zoom buttons under the floor plan, where they never hide a corner of the venue. */
 function ZoomControls({ zoom, onZoom, onFit }) {
   return (
-    <div role="group" aria-label="Zoom" className="chrome absolute top-2 right-2 z-20 flex items-center gap-1 rounded-lg p-1">
+    <div role="group" aria-label="Zoom" className="mt-2 ml-auto flex w-fit items-center gap-1">
       <button type="button" className="btn min-h-8 px-2.5" aria-label="Zoom out" disabled={zoom <= ZOOM.min} onClick={() => onZoom(zoom / 1.5)}>
         <span aria-hidden="true" className="text-lg leading-none">−</span>
       </button>
-      {/* At 100% there is nothing to fit, so small screens leave it out to keep the plan clear. */}
-      <button type="button" className={`btn min-h-8 min-w-16 px-2 tabular-nums ${zoom === 1 ? 'hidden sm:inline-flex' : ''}`} aria-label={`Fit the whole venue. Now ${Math.round(zoom * 100)}%`} disabled={zoom === 1} onClick={onFit}>
+      <button type="button" className="btn min-h-8 min-w-16 px-2 tabular-nums" aria-label={`Fit the whole venue. Now ${Math.round(zoom * 100)}%`} disabled={zoom === 1} onClick={onFit}>
         {Math.round(zoom * 100)}%
       </button>
       <button type="button" className="btn min-h-8 px-2.5" aria-label="Zoom in" disabled={zoom >= ZOOM.max} onClick={() => onZoom(zoom * 1.5)}>

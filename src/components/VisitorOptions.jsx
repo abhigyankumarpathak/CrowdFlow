@@ -20,8 +20,8 @@ export function VisitorOptions({ settings, onChange }) {
   }
 
   return (
-    <section className="panel grid gap-4 self-start" aria-labelledby="visitors-heading">
-      <h2 id="visitors-heading" className="text-lg font-semibold">
+    <section className="grid gap-4" aria-labelledby="visitors-heading">
+      <h2 id="visitors-heading" className="sr-only">
         Visitors
       </h2>
       <CheckField label="Lifelike visitors" checked={Boolean(settings.lifelike)} onChange={setLifelike} />

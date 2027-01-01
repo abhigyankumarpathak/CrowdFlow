@@ -16,7 +16,7 @@ CrowdFlow follows the `apple-design` skill. This page goes through every item in
 | 1:1 drag | Moving an object on the floor plan uses Pointer Events with `setPointerCapture`, tracks the pointer exactly and keeps the offset from where it was grabbed (`src/editor/FloorPlan.jsx`). The progress bar tracks the pointer as it is dragged. |
 | Feedback on pointer-down | Buttons, scenario cards, menu items and the view switch respond on press (a 3% scale and a darker fill). Picking an object on the plan selects it on pointer-down. The progress bar moves on press. |
 | Rubber-band at boundaries | Dragging an object past the venue edge meets growing resistance instead of a hard stop, then settles inside. |
-| Translucent chrome | The header on every screen is a translucent layer with blur; content scrolls under it. Only one such layer is ever stacked (the zoom buttons float over the floor plan, not over the header). It turns solid with reduced transparency or higher contrast. On phone-sized screens, where it wraps onto several rows, it scrolls away with the page instead of covering a third of the screen. |
+| Translucent chrome | The header on every screen is a translucent layer with blur; content scrolls under it. Only one such layer is ever stacked. It turns solid with reduced transparency or higher contrast. On phone-sized screens, where it wraps onto several rows, it scrolls away with the page instead of covering a third of the screen. |
 | Size-specific type tracking | Large headings use −0.022em (h1) and −0.012em (h2) with tight leading; big numbers use tight tracking; body text stays at 0. Sizes are in `rem`, so the layout grows with the browser's text size. |
 | Reduced motion | Button and card press scaling, the view switch slide, popover growth, the brand mark's opening motion and the 3D camera easing all turn off with `prefers-reduced-motion`. Playback of the crowd itself is the simulation, not decoration, so it stays. |
 
@@ -27,13 +27,20 @@ CrowdFlow follows the `apple-design` skill. This page goes through every item in
 | Keyboard only | Tabbed through the plans page and a plan; opened a plan with Enter | Focus moves in reading order (header, event, visitors, places) and every stop shows a focus ring. |
 | Keyboard, venue builder | Opened the catalog, chose an item, placed it, changed the colors, followed a person, all without a mouse | The catalog opens into its search field. Choosing an item moves focus to **Put one in a free spot**, which places it. Escape closes the catalog and **Size and look** and returns focus to the button that opened them. **Follow someone** picks a person in the venue, so following doesn't need a pointer. Objects move with the arrow keys and turn with R. Shaping a line by hand needs taps on the plan; the keyboard way is to let the line form on its own. |
 | Names, contrast and target size | A script checked every control and every piece of text on the plans page, a plan, the catalog, **Size and look**, every setting opened, and the results, in light and dark, at 1280 and 390 pixels wide | Every control has a name. All text meets WCAG AA contrast (4.5:1, or 3:1 for large text). Every control is at least 24 × 24 pixels; the plan names on the plans page were 21 pixels tall and were fixed. |
-| Narrowest screen | 320 pixels wide with text at 125% | Nothing scrolls sideways. On small screens the zoom control shows only − and + until you zoom in, so it doesn't hide the plan. |
+| Narrowest screen | 320 pixels wide with text at 125% | Nothing scrolls sideways. The zoom buttons sit in a row under the floor plan, so they never hide a corner of the venue. |
 | Larger text | Browser text at 125% on a 390-pixel-wide screen | Text reflows; nothing is cut off and the page doesn't scroll sideways. |
 | Phone-sized screen | 390 × 844 | Panels stack in one column; the progress bar and speed controls wrap. |
 | Light and dark | `prefers-color-scheme` light and dark | Surfaces, text, tints and selected controls follow the system. The floor plan keeps its own colors, like a printed map. |
 | Reduced motion | `prefers-reduced-motion: reduce` | The motion listed above is off. |
 | Reduced transparency | `prefers-reduced-transparency: reduce` | The header is solid. |
 | Higher contrast | `prefers-contrast: more` | The header is solid, and panels and buttons get darker borders. |
+
+## Less scrolling
+
+- **Plan settings** are one panel with four tabs: Event, Visitors, Places and Paths. On wide screens it stays in view beside the venue and scrolls on its own. Problems in red show above the tabs, and the tab with the problem gets a red dot.
+- **Visitor paths:** one visitor group is open at a time; the others read as one line ("Families · 40% · 7 stops"). Inside it, each stop is one line ("2. Food trucks or Food stand · 80% stop here") with ↑ and ↓ beside it, and opens for editing one at a time.
+- **Behavior numbers** show one topic at a time, picked from a menu.
+- **Results** have tabs: Summary, Charts, By place and Behavior. Tabs follow the usual keyboard pattern: arrow keys, Home and End move between them.
 
 ## States
 

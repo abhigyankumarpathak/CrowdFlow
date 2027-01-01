@@ -13,7 +13,7 @@ export function BehaviorResults({ result, stations }) {
   const lined = stations.map((s, i) => ({ s, p: life.places[i] })).filter(({ p }) => p.joined + p.balked > 0);
 
   return (
-    <section className="mt-5 border-t border-neutral-200 pt-4" aria-labelledby="behavior-heading">
+    <section aria-labelledby="behavior-heading">
       <h3 id="behavior-heading" className="font-semibold">
         How visitors behaved
       </h3>

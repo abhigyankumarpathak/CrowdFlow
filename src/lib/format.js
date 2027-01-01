@@ -1,7 +1,12 @@
 export function formatWait(seconds) {
   const total = Math.round(seconds);
   if (total < 60) return `${total} sec`;
-  if (total >= 3600) return `${Math.floor(total / 3600)} hr ${Math.round((total % 3600) / 60)} min`;
+  if (total >= 3600) {
+    // Round to the minute first, so 1 hr 59 min 40 sec reads "2 hr", never "1 hr 60 min".
+    const minutes = Math.round(total / 60);
+    const rest = minutes % 60;
+    return rest ? `${Math.floor(minutes / 60)} hr ${rest} min` : `${minutes / 60} hr`;
+  }
   const rest = total % 60;
   return rest ? `${Math.floor(total / 60)} min ${rest} sec` : `${total / 60} min`;
 }

@@ -159,6 +159,43 @@ h2 {
   }
 }
 
+/* Tabs: the chosen tab is a raised white tile, like the view switch, and responds on press. */
+.tab {
+  cursor: pointer;
+  touch-action: manipulation;
+  color: var(--color-neutral-600);
+  transition: transform 100ms ease-out, color 150ms ease-out, background-color 150ms ease-out;
+}
+.tab:active {
+  transform: scale(0.97);
+}
+.tab-on {
+  color: var(--color-neutral-900);
+  background: var(--color-white);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+  .tab:active {
+    transform: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .tabs {
+    outline: 1px solid var(--color-neutral-700);
+  }
+  .tab-on {
+    outline: 2px solid var(--color-ink);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .tab-on {
+    background: #636366;
+  }
+}
+
 /* Popovers grow from the control that opened them. */
 .popover {
   transform-origin: top left;

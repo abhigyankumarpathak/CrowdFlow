@@ -6,7 +6,11 @@ import { BEHAVIOR, BEHAVIOR_GROUPS } from '../sim/behavior';
  * kept in `settings.behavior`; Reset puts the default back.
  */
 export function BehaviorFields({ changes = {}, onChange }) {
+  const id = useId();
+  // One topic at a time, so the list stays short.
+  const [topic, setTopic] = useState('lines');
   const changed = Object.keys(changes).length;
+  const changedIn = (group) => Object.keys(changes).filter((key) => BEHAVIOR[key]?.group === group).length;
   const set = (key, value) => {
     const next = { ...changes };
     if (value === null || value === BEHAVIOR[key].value) delete next[key];
@@ -25,16 +29,27 @@ export function BehaviorFields({ changes = {}, onChange }) {
           Reset all to defaults
         </button>
       )}
-      {Object.entries(BEHAVIOR_GROUPS).map(([group, title]) => (
-        <fieldset key={group} className="grid gap-3">
-          <legend className="text-sm font-semibold">{title}</legend>
-          {Object.entries(BEHAVIOR)
-            .filter(([, b]) => b.group === group)
-            .map(([key, b]) => (
-              <DecimalField key={key} item={b} value={changes[key] ?? b.value} onChange={(v) => set(key, v)} />
-            ))}
-        </fieldset>
-      ))}
+      <div>
+        <label htmlFor={`${id}-topic`} className="block text-sm font-medium">
+          Topic
+        </label>
+        <select id={`${id}-topic`} className="field mt-1" value={topic} onChange={(e) => setTopic(e.target.value)}>
+          {Object.entries(BEHAVIOR_GROUPS).map(([group, title]) => (
+            <option key={group} value={group}>
+              {title}
+              {changedIn(group) ? ` (${changedIn(group)} changed)` : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+      <fieldset className="grid gap-3">
+        <legend className="sr-only">{BEHAVIOR_GROUPS[topic]}</legend>
+        {Object.entries(BEHAVIOR)
+          .filter(([, b]) => b.group === topic)
+          .map(([key, b]) => (
+            <DecimalField key={key} item={b} value={changes[key] ?? b.value} onChange={(v) => set(key, v)} />
+          ))}
+      </fieldset>
     </div>
   );
 }

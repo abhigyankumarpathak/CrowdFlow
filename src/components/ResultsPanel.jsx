@@ -4,6 +4,7 @@ import { downloadText } from '../lib/download';
 import { fileName, resultsRows, toCsv } from '../lib/exportResults';
 import { BehaviorResults } from './BehaviorResults';
 import { PrintSummary } from './PrintSummary';
+import { Tabs } from './Tabs';
 import { kindOf } from '../sim/places';
 import { arrivalsPerHour, limitingStation, settingsProblems } from '../sim/settings';
 import { MODEL_VERSION, createSimulation } from '../sim/simulation';
@@ -26,7 +27,11 @@ function runForResults(settings, seed, network, venue) {
     samples: simulation.timeline.samples,
     waits: waitsByGroup(simulation, groups),
     busiest: heat
-      ? { ...heat.highest, near: heat.highest.density > 0 ? nearestPlace(venue, names, heat.highest) : null, timeline: heat.timeline }
+      ? {
+          ...heat.highest,
+          near: heat.highest.density > 0 ? nearestPlace(venue, names, heat.highest) : null,
+          timeline: heat.timeline,
+        }
       : null,
   };
 }
@@ -37,7 +42,10 @@ function runForResults(settings, seed, network, venue) {
  */
 export function ResultsPanel({ name, settings, venue, network, seed, comparison = null }) {
   const run = useMemo(
-    () => (network.problems.length || settingsProblems(settings).length ? null : runForResults(settings, seed, network, venue)),
+    () =>
+      network.problems.length || settingsProblems(settings).length
+        ? null
+        : runForResults(settings, seed, network, venue),
     [settings, network, seed, venue],
   );
   const result = run?.result ?? null;
@@ -46,9 +54,29 @@ export function ResultsPanel({ name, settings, venue, network, seed, comparison 
   const paced = stations.filter((s) => kindOf(s) !== 'scheduled');
   const total = result ? result.finished + result.unfinished : 0;
   const [saved, setSaved] = useState(null);
+  // One part of the results at a time, so they fit without a long scroll.
+  const [tab, setTab] = useState('summary');
+
+  const resultTabs = [
+    { id: 'summary', label: 'Summary' },
+    { id: 'charts', label: 'Charts' },
+    ...(stations.length > 1 || settings.visitorGroups?.length > 1 ? [{ id: 'places', label: 'By place' }] : []),
+    ...(result?.lifelike ? [{ id: 'behavior', label: 'Behavior' }] : []),
+  ];
+  // A tab that has gone away, such as Behavior after Lifelike visitors is turned off, falls back to the summary.
+  const shown = resultTabs.some((t) => t.id === tab) ? tab : 'summary';
 
   function downloadSpreadsheet() {
-    const rows = resultsRows({ name, settings, result, seed, model: MODEL_VERSION, comparison, busiest: run.busiest, samples: run.samples });
+    const rows = resultsRows({
+      name,
+      settings,
+      result,
+      seed,
+      model: MODEL_VERSION,
+      comparison,
+      busiest: run.busiest,
+      samples: run.samples,
+    });
     const file = fileName(name, 'results.csv');
     downloadText(file, toCsv(rows), 'text/csv;charset=utf-8');
     setSaved(file);
@@ -72,7 +100,8 @@ export function ResultsPanel({ name, settings, venue, network, seed, comparison 
         )}
       </div>
       <p role="status" className="text-sm text-neutral-600 empty:hidden">
-        {saved && `Saved ${saved} to your downloads. It includes ${comparison ? 'the staffing comparison and ' : ''}every result below.`}
+        {saved &&
+          `Saved ${saved} to your downloads. It includes ${comparison ? 'the staffing comparison and ' : ''}every result below.`}
       </p>
       {result ? (
         <>
@@ -88,82 +117,120 @@ export function ResultsPanel({ name, settings, venue, network, seed, comparison 
           <p className="text-sm text-neutral-600">
             From the simulated event shown above, start to finish. Waits add up time in line at every place.
           </p>
-          <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Card label="Average wait" value={formatWait(result.meanWait)} />
-            <Card label="Middle wait" note="Half wait less than this" value={formatWait(result.medianWait)} />
-            <Card label="Long wait" note="19 out of 20 wait less than this" value={formatWait(result.p95Wait)} />
-            <Card label="Longest line" note="People waiting at one place" value={formatCount(result.peakQueue)} />
-            {run.busiest && (
-              <Card
-                label="Busiest spot"
-                note={`Over a minute${run.busiest.near ? `, near ${run.busiest.near}` : ''}${
-                  run.busiest.density > 0 ? `, at ${clockText(run.busiest.time)}` : ''
-                }`}
-                value={densityText(run.busiest.density).replace(' people per m²', '')}
-                unit="people per m²"
-              />
+          <Tabs
+            label="Results"
+            className="mt-3"
+            value={shown}
+            onChange={setTab}
+            tabs={resultTabs}
+          >
+            {shown === 'summary' && (
+              <>
+                <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <Card label="Average wait" value={formatWait(result.meanWait)} />
+                  <Card label="Middle wait" note="Half wait less than this" value={formatWait(result.medianWait)} />
+                  <Card label="Long wait" note="19 out of 20 wait less than this" value={formatWait(result.p95Wait)} />
+                  <Card label="Longest line" note="People waiting at one place" value={formatCount(result.peakQueue)} />
+                  {run.busiest && (
+                    <Card
+                      label="Busiest spot"
+                      note={`Over a minute${run.busiest.near ? `, near ${run.busiest.near}` : ''}${
+                        run.busiest.density > 0 ? `, at ${clockText(run.busiest.time)}` : ''
+                      }`}
+                      value={densityText(run.busiest.density).replace(' people per m²', '')}
+                      unit="people per m²"
+                    />
+                  )}
+                  <Card label="Finished per hour" value={formatCount(result.perHour)} />
+                  <Card
+                    label="Not finished"
+                    note={`Of ${formatCount(total)} people: ${formatCount(result.leftEarly)} left early, ${formatCount(result.stillThere)} still there at the end`}
+                    value={formatCount(result.unfinished)}
+                  />
+                  {settings.patienceMinutes && !settings.lifelike && (
+                    <Card
+                      label="Gave up"
+                      note="Left or skipped a long line. Included in “Not finished”"
+                      value={formatCount(result.gaveUp)}
+                    />
+                  )}
+                </dl>
+                {paced.length > 0 && (
+                  <p className="mt-3">
+                    {limit ? (
+                      <>
+                        <strong className="font-semibold">{limit.name} limits the whole event.</strong> It can keep up
+                        with {formatCount(arrivalsPerHour(limit, stations, settings))} people arriving per hour.
+                      </>
+                    ) : (
+                      <>
+                        <strong className="font-semibold">No single place limits the event.</strong> The slowest ones
+                        can each keep up with{' '}
+                        {formatCount(Math.min(...paced.map((s) => arrivalsPerHour(s, stations, settings))))} people
+                        arriving per hour.
+                      </>
+                    )}
+                  </p>
+                )}
+
+                <TimeSpent spent={result.timeSpent} />
+              </>
             )}
-            <Card label="Finished per hour" value={formatCount(result.perHour)} />
-            <Card
-              label="Not finished"
-              note={`Of ${formatCount(total)} people: ${formatCount(result.leftEarly)} left early, ${formatCount(result.stillThere)} still there at the end`}
-              value={formatCount(result.unfinished)}
-            />
-            {settings.patienceMinutes && !settings.lifelike && (
-              <Card
-                label="Gave up"
-                note="Left or skipped a long line. Included in “Not finished”"
-                value={formatCount(result.gaveUp)}
-              />
+
+            {shown === 'charts' && (
+              <Suspense fallback={<p className="text-sm text-neutral-600">Loading charts…</p>}>
+                <ResultsCharts settings={settings} run={run} />
+              </Suspense>
             )}
-          </dl>
-          {paced.length > 0 && (
-            <p className="mt-3">
-              {limit ? (
-                <>
-                  <strong className="font-semibold">{limit.name} limits the whole event.</strong> It can keep up with{' '}
-                  {formatCount(arrivalsPerHour(limit, stations, settings))} people arriving per hour.
-                </>
-              ) : (
-                <>
-                  <strong className="font-semibold">No single place limits the event.</strong> The slowest ones can each
-                  keep up with {formatCount(Math.min(...paced.map((s) => arrivalsPerHour(s, stations, settings))))} people
-                  arriving per hour.
-                </>
-              )}
-            </p>
-          )}
 
-          <Suspense fallback={<p className="mt-5 text-sm text-neutral-600">Loading charts…</p>}>
-            <ResultsCharts settings={settings} run={run} />
-          </Suspense>
+            {shown === 'behavior' && <BehaviorResults result={result} stations={stations} />}
 
-          <TimeSpent spent={result.timeSpent} />
-          {result.lifelike && <BehaviorResults result={result} stations={stations} />}
-
-          {stations.length > 1 && (
-            <Table
-              caption="By place"
-              headers={['Place', 'Served', 'Average wait', 'Long wait (19 in 20)', 'Longest line']}
-              rows={stations.map((s, i) => {
-                const p = result.places[i];
-                if (kindOf(s) === 'scheduled') {
-                  return [s.name, formatCount(p.served ?? p.visits), 'No line', '—', `${formatCount(p.peakInside)} at once`];
+            {shown === 'places' && (
+              <>
+                {
+                  <Table
+                    caption="By place"
+                    headers={['Place', 'Served', 'Average wait', 'Long wait (19 in 20)', 'Longest line']}
+                    rows={stations.map((s, i) => {
+                      const p = result.places[i];
+                      if (kindOf(s) === 'scheduled') {
+                        return [
+                          s.name,
+                          formatCount(p.served ?? p.visits),
+                          'No line',
+                          '—',
+                          `${formatCount(p.peakInside)} at once`,
+                        ];
+                      }
+                      return [
+                        s.name,
+                        formatCount(p.served ?? p.visits),
+                        formatWait(p.meanWait),
+                        formatWait(p.p95Wait),
+                        formatCount(p.peakLine),
+                      ];
+                    })}
+                  />
                 }
-                return [s.name, formatCount(p.served ?? p.visits), formatWait(p.meanWait), formatWait(p.p95Wait), formatCount(p.peakLine)];
-              })}
-            />
-          )}
-          {settings.visitorGroups?.length > 1 && (
-            <Table
-              caption="By visitor group"
-              headers={['Group', 'People', 'Middle wait', 'Long wait (19 in 20)', 'Not finished']}
-              rows={settings.visitorGroups.map((g, i) => {
-                const r = result.groups[i];
-                return [g.name, formatCount(r.people), formatWait(r.medianWait), formatWait(r.p95Wait), formatCount(r.unfinished)];
-              })}
-            />
-          )}
+                {settings.visitorGroups?.length > 1 && (
+                  <Table
+                    caption="By visitor group"
+                    headers={['Group', 'People', 'Middle wait', 'Long wait (19 in 20)', 'Not finished']}
+                    rows={settings.visitorGroups.map((g, i) => {
+                      const r = result.groups[i];
+                      return [
+                        g.name,
+                        formatCount(r.people),
+                        formatWait(r.medianWait),
+                        formatWait(r.p95Wait),
+                        formatCount(r.unfinished),
+                      ];
+                    })}
+                  />
+                )}
+              </>
+            )}
+          </Tabs>
         </>
       ) : (
         <p className="mt-1 text-sm text-neutral-700">Fix the problems shown in red to see results.</p>
@@ -186,7 +253,10 @@ function AboutResults() {
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>People arrive in the pattern you chose, alone or in groups of up to four, with a mix of ages.</li>
-          <li>Service times vary around the averages you entered. Staff work the whole event without breaks, and nobody is late or absent.</li>
+          <li>
+            Service times vary around the averages you entered. Staff work the whole event without breaks, and nobody is
+            late or absent.
+          </li>
           <li>People walk a short open route, slow down in crowded areas and don’t push past each other.</li>
           <li>
             With Lifelike visitors on, behavior numbers come from published research where we found it and our own
