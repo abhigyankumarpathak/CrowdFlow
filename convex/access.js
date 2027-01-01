@@ -3,9 +3,21 @@ import { ConvexError } from 'convex/values';
 import { components } from './_generated/api';
 import { checkWorkspaceId } from './checks';
 
-export async function currentUserId(ctx) {
+/** The account signed in, as stored: a Google sign-in added to another account is still its own row. */
+export async function signedInUserId(ctx) {
   const id = await getAuthUserId(ctx);
   return id && (await ctx.db.get('users', id)) ? id : null;
+}
+
+/** The account that is acting. A Google sign-in added to an account acts as that account. */
+export async function currentUserId(ctx) {
+  const id = await signedInUserId(ctx);
+  if (!id) return null;
+  const link = await ctx.db
+    .query('userLinks')
+    .withIndex('by_user', (q) => q.eq('userId', id))
+    .unique();
+  return link ? link.primaryId : id;
 }
 
 export async function requireUser(ctx) {
@@ -16,6 +28,11 @@ export async function requireUser(ctx) {
 
 export async function usernameOf(ctx, userId) {
   return (await ctx.runQuery(components.authUsername.public.getUsername, { userId })) ?? 'Unknown user';
+}
+
+/** The username, or null for an account made with Google that hasn't chosen one yet. */
+export function maybeUsername(ctx, userId) {
+  return ctx.runQuery(components.authUsername.public.getUsername, { userId });
 }
 
 export function membership(ctx, planId, userId) {

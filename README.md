@@ -17,7 +17,7 @@ For a plain-language explanation of what the site does and how, read [How CrowdF
 - **Crowd density:** how crowded each spot has been over time, in people per square meter, or its busiest minute, or right now, in both views
 - **Results:** waits, longest lines, people finished and not finished, a dashboard of charts, a CSV download and a printable summary
 - **Compare staffing and layout:** tries every way to share the same staff, and small moves of tables and places, then shows the best plan side by side with yours
-- **Accounts and sharing:** keep plans on every device, share a view-only link, and invite people to edit
+- **Accounts and sharing:** sign in with a username or Google, keep plans on every device, share a view-only link, and invite people to edit
 
 ## Run it on your computer
 

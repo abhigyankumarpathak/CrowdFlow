@@ -57,7 +57,7 @@ No extra staff, no extra cost: the same six people, placed differently. These ar
 | Hosting | Render | |
 | Simulation | Our own engine in plain JavaScript | Runs in the browser, with no server time per run |
 
-**Privacy.** An account is optional and needs only a username and password: no names or emails. **Import from a picture** can read the picture with Anthropic's Claude: the browser sends a smaller copy with location data removed, CrowdFlow's server passes it on for that one reading and never stores it, and daily and monthly limits cap the cost. Organizers who prefer can use their own AI chat instead, so the picture goes only to the service they choose. Either way CrowdFlow checks the resulting layout file and shows a preview before saving.
+**Privacy.** An account is optional and needs only a username and password, or a Google sign-in: no names or emails. From Google, CrowdFlow keeps only an anonymous account number. **Import from a picture** can read the picture with Anthropic's Claude: the browser sends a smaller copy with location data removed, CrowdFlow's server passes it on for that one reading and never stores it, and daily and monthly limits cap the cost. Organizers who prefer can use their own AI chat instead, so the picture goes only to the service they choose. Either way CrowdFlow checks the resulting layout file and shows a preview before saving.
 
 ## What CrowdFlow can and cannot claim
 

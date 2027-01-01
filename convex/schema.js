@@ -115,7 +115,18 @@ export const comparisonValidator = v.object({
 });
 
 export default defineSchema({
-  users: defineTable({}),
+  // `google` marks an account made by signing in with Google. Nothing from the Google profile is kept.
+  users: defineTable({ google: v.optional(v.boolean()) }),
+
+  // A Google sign-in added to an existing account: signing in with Google opens the primary account.
+  userLinks: defineTable({ userId: v.id('users'), primaryId: v.id('users') })
+    .index('by_user', ['userId'])
+    .index('by_primary', ['primaryId']),
+
+  // Someone signed in is about to add Google. Holds a hash of a one-time code for 15 minutes.
+  linkRequests: defineTable({ primaryId: v.id('users'), codeHash: v.string(), expiresAt: v.number() })
+    .index('by_code', ['codeHash'])
+    .index('by_primary', ['primaryId']),
 
   plans: defineTable({
     // A plan belongs to an account, or to one browser until it is added to an account.

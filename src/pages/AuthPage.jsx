@@ -3,10 +3,12 @@ import {
   useSignInWithUsernamePassword,
   useSignUpWithUsernamePassword,
 } from '@convex-dev/auth/methods/username-password/react';
-import { useConvexAuth } from 'convex/react';
+import { useConvexAuth, useQuery } from 'convex/react';
 import { useEffect, useState } from 'react';
 import { api } from '../../convex/_generated/api';
 import { AppHeader } from '../components/AppHeader';
+import { GoogleButton } from '../components/GoogleButton';
+import { useGoogleProblem } from '../lib/googleProblem';
 import { Link } from '../components/Link';
 import { describeAuthError } from '../lib/passwordErrors';
 import { navigate, replacePath } from '../lib/router';
@@ -62,13 +64,17 @@ export function SignUpPage() {
 
 function AuthForm({ title, intro, button, pending, submit, autoComplete, usernameHint, passwordHint, children }) {
   const { isAuthenticated } = useConvexAuth();
+  const me = useQuery(api.users.me);
+  const googleProblem = useGoogleProblem();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (isAuthenticated) replacePath(nextPath());
-  }, [isAuthenticated]);
+    if (!isAuthenticated || !me) return;
+    // A new account made with Google chooses a username first.
+    replacePath(me.needsUsername ? `/account?next=${encodeURIComponent(nextPath())}` : nextPath());
+  }, [isAuthenticated, me]);
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -86,7 +92,23 @@ function AuthForm({ title, intro, button, pending, submit, autoComplete, usernam
         </button>
         <h1 className="mt-6 text-3xl leading-tight font-semibold tracking-tight">{title}</h1>
         {intro && <p className="mt-2 text-neutral-700">{intro}</p>}
-        <form className="panel mt-6 grid gap-4" onSubmit={onSubmit}>
+        <div className="panel mt-6">
+          <GoogleButton />
+          {googleProblem && (
+            <p role="alert" className="mt-2 text-sm text-red-800">
+              {googleProblem}
+            </p>
+          )}
+          <p className="mt-2 text-sm text-neutral-600">
+            CrowdFlow keeps only an anonymous number from Google to recognize you, never your name, email or picture.
+          </p>
+        </div>
+        <p className="my-4 flex items-center gap-3 text-sm text-neutral-600" aria-hidden="true">
+          <span className="h-px flex-1 bg-neutral-300" />
+          or with a username
+          <span className="h-px flex-1 bg-neutral-300" />
+        </p>
+        <form className="panel grid gap-4" onSubmit={onSubmit}>
           <div>
             <label htmlFor="username" className="block text-sm font-medium">
               Username

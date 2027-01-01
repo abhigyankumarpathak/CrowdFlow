@@ -9,7 +9,7 @@ export function AccountLink() {
   if (me === undefined) return null;
   return me ? (
     <Link to="/account" className="btn max-w-48">
-      <span className="truncate">{me.username}</span>
+      <span className="truncate">{me.username ?? 'Your account'}</span>
     </Link>
   ) : (
     <Link to={`/sign-in?next=${encodeURIComponent(path)}`} className="btn">

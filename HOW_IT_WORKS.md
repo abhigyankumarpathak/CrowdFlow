@@ -259,7 +259,7 @@ Automated tests cover each of these.
 ## Accounts, sharing and privacy
 
 - **Without an account,** a plan belongs to the browser you made it in. Clearing the browser's data removes your access.
-- **With an account,** your plans open on any device. You only need a username and password. We don't ask for your name or email address, so we can't reset a forgotten password yet.
+- **With an account,** your plans open on any device. Sign up with a username and password, or with Google. We don't ask for your name or email address, so we can't reset a forgotten password yet. With Google, CrowdFlow keeps only an anonymous number Google gives it to recognize you, never your name, email or picture, and you choose a username so people can share plans with you. If you already have a username account, **Add Google sign-in** on your account page lets you sign in either way.
 - **View-only link:** anyone with the link can watch the plan and save their own copy, but can't change yours. You can turn it off at any time.
 - **Invited editors** can change the plan with you live. Only the owner can share or delete it.
 
