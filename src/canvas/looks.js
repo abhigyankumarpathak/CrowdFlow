@@ -1,4 +1,5 @@
 import { placeColor } from '../sim/places';
+import { queuePath } from '../sim/venue';
 
 /**
  * How the venue and the people look, shared by the top view and the 3D view
@@ -39,6 +40,50 @@ export const FLOOR_LOOK = {
 };
 /** Walkways: a paved path with edges, and arrows when one-way. */
 export const WALKWAY_LOOK = { path: '#cdc6b6', edge: '#8f8778', arrow: '#ffffff' };
+
+/** Rope posts along a hand-shaped line, in both views. */
+export const ROPE_LOOK = { rope: '#8b1d2c', post: '#3f3f46', top: '#d4d4d8' };
+
+/**
+ * The two ropes either side of a hand-shaped line and the posts that hold
+ * them, in meters, or null for an automatic line. Posts stand at every corner
+ * and at most 2 meters apart.
+ */
+export function ropeLines(object) {
+  const path = queuePath(object);
+  if (!path) return null;
+  const points = path.points.filter((p, i, all) => i === 0 || p[0] !== all[i - 1][0] || p[1] !== all[i - 1][1]);
+  if (points.length < 2) return null;
+  const half = 0.45;
+  const normal = (a, b) => {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const length = Math.hypot(dx, dy) || 1;
+    return [-dy / length, dx / length];
+  };
+  const side = (sign) =>
+    points.map((p, i) => {
+      const before = i > 0 ? normal(points[i - 1], p) : null;
+      const after = i < points.length - 1 ? normal(p, points[i + 1]) : null;
+      let [nx, ny] = before && after ? [before[0] + after[0], before[1] + after[1]] : (before ?? after);
+      const length = Math.hypot(nx, ny) || 1;
+      [nx, ny] = [nx / length, ny / length];
+      // Corners reach out further so the gap between the ropes stays the same.
+      const reach = half / Math.max(0.5, before && after ? nx * before[0] + ny * before[1] : 1);
+      return [p[0] + sign * nx * reach, p[1] + sign * ny * reach];
+    });
+  const sides = [side(1), side(-1)];
+  const posts = [];
+  for (const rope of sides) {
+    for (let i = 0; i < rope.length; i++) {
+      posts.push(rope[i]);
+      if (i === rope.length - 1) break;
+      const [a, b] = [rope[i], rope[i + 1]];
+      const gaps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2);
+      for (let k = 1; k < gaps; k++) posts.push([a[0] + ((b[0] - a[0]) * k) / gaps, a[1] + ((b[1] - a[1]) * k) / gaps]);
+    }
+  }
+  return { ropes: sides, posts };
+}
 
 /** Thickness of the outer walls, in meters. */
 export const ROOM_WALL = 0.2;

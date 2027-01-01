@@ -102,7 +102,28 @@ export function moveObjects(venue, ids, dx, dy) {
   const sy = limit(dy, -Math.min(...moving.map((o) => o.y)), Math.min(...moving.map((o) => venue.height - o.y - o.h)));
   if (!sx && !sy) return venue;
   const moved = new Set(moving.map((o) => o.id));
-  return { ...venue, objects: venue.objects.map((o) => (moved.has(o.id) ? { ...o, x: o.x + sx, y: o.y + sy } : o)) };
+  const shift = (o) => carryQueue(o, { ...o, x: o.x + sx, y: o.y + sy }, venue);
+  return { ...venue, objects: venue.objects.map((o) => (moved.has(o.id) ? shift(o) : o)) };
+}
+
+/**
+ * A place's hand-shaped line goes wherever the place goes: moved by the same
+ * amount, and turned with it a quarter turn clockwise.
+ */
+export function carryQueue(before, after, venue) {
+  if (!before.queue || !after.queue) return after;
+  if (!venue) throw new Error('carryQueue needs the venue');
+  const [bx, by] = [before.x + before.w / 2, before.y + before.h / 2];
+  const [ax, ay] = [after.x + after.w / 2, after.y + after.h / 2];
+  const turned = before.w !== before.h && before.w === after.h && before.h === after.w && before.w !== after.w;
+  const queue = after.queue.map(([x, y]) => (turned ? [ax - (y - by), ay + (x - bx)] : [x + ax - bx, y + ay - by]));
+  return { ...after, queue: insideVenue(queue, venue) };
+}
+
+/** Line corners kept inside the venue, in the middle of a grid square. */
+function insideVenue(queue, { width, height }) {
+  const keep = (v, max) => Math.min(max - CELL / 2, Math.max(CELL / 2, (Math.floor(v / CELL) + 0.5) * CELL));
+  return queue.map(([x, y]) => [keep(x, width), keep(y, height)]);
 }
 
 /** Change one object's own label, color or lock, leaving out anything set back to its default. */
@@ -154,6 +175,10 @@ export function duplicateObjects(plan, ids) {
         : addObject(next, { type: object.type, item: object.item, w: object.w, h: object.h }, fits ? { at: spot } : { near: object });
     if (!added) break; // a plan holds up to 12 places
     const own = { ...(object.label && { label: object.label }), ...(object.color && { color: object.color }) };
+    if (object.queue) {
+      const copy = added.venue.objects.find((o) => o.id === added.id);
+      own.queue = carryQueue(object, { ...copy, queue: object.queue }, added.venue).queue;
+    }
     if (object.group) {
       if (!groups.has(object.group)) groups.set(object.group, crypto.randomUUID());
       own.group = groups.get(object.group);
@@ -354,7 +379,9 @@ export function resizeVenue(venue, width, height) {
     let y = o.y + o.h >= venue.height - edge && o.y > edge ? height - h : o.y;
     x = Math.min(Math.max(0, x), width - w);
     y = Math.min(Math.max(0, y), height - h);
-    return x === o.x && y === o.y && w === o.w && h === o.h ? o : { ...o, x, y, w, h };
+    if (x === o.x && y === o.y && w === o.w && h === o.h && !o.queue) return o;
+    // A shaped line moves with its place and stays inside the new size.
+    return o.queue ? carryQueue(o, { ...o, x, y, w, h }, { width, height }) : { ...o, x, y, w, h };
   });
   return { ...venue, width, height, objects };
 }

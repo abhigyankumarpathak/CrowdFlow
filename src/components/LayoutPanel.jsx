@@ -67,7 +67,7 @@ export function LayoutPanel({ settings, venue, network, found, onFound, onWatch,
           <p className="text-sm text-neutral-600">
             Tries moving your places, tables and displays up to 3 m, turning them
             {staffed > 1 ? ', and sharing staff differently' : ''}. Walls, entrances and exits stay where they are, nothing
-            is added and every route stays open. Anything you lock or group stays put too. Large events can take a few minutes.
+            is added and every route stays open. Anything you lock or group, and any place whose line you shaped, stays put too. Large events can take a few minutes.
           </p>
         </div>
         {searching ? (

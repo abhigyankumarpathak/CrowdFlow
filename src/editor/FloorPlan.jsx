@@ -36,6 +36,8 @@ export function FloorPlan({
   heatMode = null,
   placing = null,
   onPlace = null,
+  shaping = false,
+  onShape = null,
 }) {
   const canvasRef = useRef(null);
   const boxRef = useRef(null);
@@ -254,6 +256,13 @@ export function FloorPlan({
     if (pointers.current.size > 0) return;
     pan.current = null;
     if (!was || was.moved || event.type === 'pointercancel') return;
+    if (shaping) {
+      // Each tap adds the next corner of a line shaped by hand, in the middle of a grid square.
+      const [x, y] = toVenue(event);
+      const middle = (v, max) => Math.min(max - CELL / 2, Math.max(CELL / 2, (Math.floor(v / CELL) + 0.5) * CELL));
+      onShape([middle(x, venue.width), middle(y, venue.height)]);
+      return;
+    }
     if (placing) {
       // A tap puts one down where it fits; keep tapping to add more in a row.
       const spot = placement(venue, placing, toVenue(event));
@@ -313,7 +322,7 @@ export function FloorPlan({
           ref={canvasRef}
           role="img"
           aria-label="Floor plan with simulated people"
-          className={`absolute inset-0 h-full w-full ${placing ? 'cursor-crosshair' : view.zoom > 1 ? 'cursor-move' : ''}`}
+          className={`absolute inset-0 h-full w-full ${placing || shaping ? 'cursor-crosshair' : view.zoom > 1 ? 'cursor-move' : ''}`}
         />
         {placing && ghost && (
           <div
@@ -337,7 +346,7 @@ export function FloorPlan({
               aria-pressed={selectedIds.includes(object.id)}
               aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown R Delete Meta+D"
               aria-description={object.locked ? 'Locked' : undefined}
-              className={`absolute touch-none rounded-sm ${placing ? 'pointer-events-none' : ''} ${
+              className={`absolute touch-none rounded-sm ${placing || shaping ? 'pointer-events-none' : ''} ${
                 object.locked ? 'cursor-default' : dragged?.ids?.includes(object.id) || dragged?.id === object.id ? 'cursor-grabbing' : 'cursor-grab'
               } ${selectedIds.includes(object.id) ? 'outline-3 outline-offset-2 outline-blue-600' : ''}`}
               // Thin objects get extra invisible space, so they are easy to grab.

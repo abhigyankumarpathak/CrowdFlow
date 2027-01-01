@@ -16,7 +16,8 @@ import { buildVenue, CELL } from './venue';
 /** Object types the search may move. Walls, entrances, exits and scenery stay where they are. */
 export const MOVABLE = new Set(['table', 'booth', 'station']);
 /** Locked objects, and objects grouped with others, are never moved by the search. */
-const movable = (object) => MOVABLE.has(object.type) && !object.locked && !object.group;
+// A place whose line the organizer shaped by hand stays where they put it.
+const movable = (object) => MOVABLE.has(object.type) && !object.locked && !object.group && !object.queue;
 /** Steps tried for each object, in meters, plus a quarter turn. */
 const SHIFTS = [
   [-3, 0], [3, 0], [0, -3], [0, 3],

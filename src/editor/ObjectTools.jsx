@@ -11,7 +11,24 @@ const SWATCHES = ['#1e3a8a', '#2563eb', '#0f766e', '#15803d', '#ca8a04', '#c2410
  * a quarter turn, duplicate, lock and delete. The same things work on the
  * plan: drag a corner to resize, R turns, arrow keys move, Command-D duplicates.
  */
-export function ObjectTools({ object, name, venue, color, onChange, onSet, onLabel, onColor, onLock, onUngroup, onDuplicate, onDelete, canDelete }) {
+export function ObjectTools({
+  object,
+  name,
+  venue,
+  color,
+  onChange,
+  onSet,
+  onLabel,
+  onColor,
+  onLock,
+  onUngroup,
+  onDuplicate,
+  onDelete,
+  canDelete,
+  line = null,
+  onShapeLine,
+  onAutoLine,
+}) {
   const locked = Boolean(object.locked);
   const scenery = object.type === 'scenery' ? SCENERY[object.item] : null;
   return (
@@ -19,6 +36,7 @@ export function ObjectTools({ object, name, venue, color, onChange, onSet, onLab
       {scenery && <p className="max-w-prose text-sm text-neutral-700">{scenery.about}</p>}
       {object.type === 'floor' && <FloorFields object={object} onSet={onSet} />}
       {object.type === 'walkway' && <WalkwayFields object={object} onSet={onSet} />}
+      {line && <LineFields line={line} shaped={Boolean(object.queue)} onShape={onShapeLine} onAuto={onAutoLine} />}
       <div className="flex flex-wrap items-end gap-3">
         {object.type !== 'station' && <LabelField value={object.label ?? ''} placeholder={name} onChange={onLabel} />}
         <ColorField value={color} hasOwn={object.type === 'station' ? color !== undefined : Boolean(object.color)} onChange={onColor} />
@@ -139,6 +157,41 @@ function FloorFields({ object, onSet }) {
         {how === 'slow' && 'People walk a quarter slower here and go around it when the way around is short.'}
         {how === 'closed' && 'Nobody walks here. It blocks the way like a wall.'}
       </p>
+    </div>
+  );
+}
+
+/**
+ * How many people fit in a place's line, a warning when more have waited
+ * there in this run, and shaping the line by hand with rope posts.
+ */
+function LineFields({ line, shaped, onShape, onAuto }) {
+  const short = line.peak > line.room;
+  return (
+    <div className="grid gap-2">
+      <p className={`max-w-prose text-sm ${short ? 'text-red-800' : 'text-neutral-700'}`}>
+        {short ? (
+          <>
+            <strong className="font-semibold">The line is too short.</strong> It has room for {line.room} people, and up to {line.peak} have
+            waited here so far in this run, so the rest stand bunched at its end. Give it more space or shape it by hand.
+          </>
+        ) : (
+          <>
+            {shaped ? 'Line shaped by hand, with rope posts' : 'The line forms on its own'}: room for {line.room} people
+            {line.peak ? `, and up to ${line.peak} have waited here so far in this run.` : '.'}
+          </>
+        )}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={onShape}>
+          {shaped ? 'Reshape the line' : 'Shape the line by hand'}
+        </button>
+        {shaped && (
+          <button type="button" className="btn" onClick={onAuto}>
+            Let the line form on its own
+          </button>
+        )}
+      </div>
     </div>
   );
 }

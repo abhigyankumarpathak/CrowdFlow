@@ -1,7 +1,7 @@
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
 import { isGround } from '../sim/floors';
-import { FLOOR_LOOK, OUTDOOR, ROOM, ROOM_WALL, SCENERY_LOOK, WALKWAY_LOOK, lookOf, onWhite, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
+import { FLOOR_LOOK, OUTDOOR, ROOM, ROOM_WALL, ROPE_LOOK, SCENERY_LOOK, WALKWAY_LOOK, lookOf, ropeLines, onWhite, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
 
 /** Colors of each kind of object, shared with the 3D view. */
 export const OBJECT_STYLE = {
@@ -164,6 +164,33 @@ function drawObject(ctx, object, name, scale, look) {
     });
     nameTag(ctx, name, x + w / 2, y + h / 2 + (across ? -post * 2.4 : 0), own ?? style.text, scale);
   }
+}
+
+/** Ropes and posts along a hand-shaped line. */
+function drawRopes(ctx, object, scale) {
+  const lines = ropeLines(object);
+  if (!lines) return;
+  ctx.save();
+  ctx.strokeStyle = ROPE_LOOK.rope;
+  ctx.lineWidth = Math.max(1.5, scale * 0.06);
+  ctx.lineJoin = 'round';
+  for (const rope of lines.ropes) {
+    ctx.beginPath();
+    rope.forEach(([x, y], i) => (i ? ctx.lineTo(x * scale, y * scale) : ctx.moveTo(x * scale, y * scale)));
+    ctx.stroke();
+  }
+  const radius = Math.max(2, scale * 0.08);
+  for (const [x, y] of lines.posts) {
+    ctx.beginPath();
+    ctx.arc(x * scale, y * scale, radius, 0, Math.PI * 2);
+    ctx.fillStyle = ROPE_LOOK.post;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x * scale - radius * 0.3, y * scale - radius * 0.3, radius * 0.4, 0, Math.PI * 2);
+    ctx.fillStyle = ROPE_LOOK.top;
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /** The color of a painted floor or walkway. */
@@ -610,6 +637,8 @@ function paintVenue(ctx, venue, names, scale, looks) {
   // Overhead scenery (tents, banners) is see-through and goes on top; trees spread over what is near them.
   const rank = (o) => order[o.type] + (o.type === 'scenery' && (o.item === 'tent' || o.item === 'banner') ? 1 : 0);
   const objects = venue.objects.filter((o) => !isGround(o)).sort((a, b) => rank(a) - rank(b));
+  // Rope posts along lines shaped by hand, on the floor under everything that stands.
+  for (const object of venue.objects) if (object.queue) drawRopes(ctx, object, scale);
   for (const object of objects) {
     if (OBJECT_STYLE[object.type]) drawObject(ctx, object, names.get(object.id) ?? '', scale, looks.get(object.id));
   }

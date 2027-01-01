@@ -79,6 +79,7 @@ export const venueValidator = v.object({
       material: v.optional(v.string()), // a painted floor's finish, such as 'grass'
       walk: v.optional(v.string()), // a floor that is 'slow' to walk on or 'closed'; missing means normal
       oneWay: v.optional(v.string()), // a one-way walkway's direction: 'right', 'down', 'left' or 'up'
+      queue: v.optional(v.array(v.array(v.number()))), // corners of a place's line shaped by hand, as [x, y] in meters
     }),
   ),
 });

@@ -17,6 +17,7 @@ import {
   removeObjects,
   resizeVenue,
   setLocked,
+  carryQueue,
   ungroupObjects,
   updateObject,
   withGroups,
@@ -41,6 +42,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
   const [noWebGL, setNoWebGL] = useState(false);
   const [heatMode, setHeatMode] = useState(null); // null (off), 'now' or 'peak'
   const [placing, setPlacing] = useState(null); // a catalog item being put down, one or more times
+  const [shaping, setShaping] = useState(null); // the id of the place whose line is being shaped by hand
   const [prefs, setPrefs] = useState(loadCatalogPrefs);
   const backToTop = useCallback(() => {
     setView('2d');
@@ -98,17 +100,40 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
     setPlacing(item);
   }
 
-  // Escape stops placing, as does leaving the top view.
+  // Escape stops placing or shaping a line, as does leaving the top view.
   useEffect(() => {
-    if (!placing) return undefined;
-    const onKey = (event) => event.key === 'Escape' && setPlacing(null);
+    if (!placing && !shaping) return undefined;
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return;
+      setPlacing(null);
+      setShaping(null);
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [placing]);
+  }, [placing, shaping]);
   const placingNow = building ? placing : null;
+  const shapingNow = building ? (venue.objects.find((o) => o.id === shaping && o.type === 'station') ?? null) : null;
+
+  /** How many people fit in each place's line, and the most who have waited there so far in this run. */
+  function lineRoom(object) {
+    const index = settings.stations.findIndex((s) => s.id === object.stationId);
+    if (index < 0) return null;
+    return { room: network.lines?.[index]?.slots.length ?? 0, peak: simulation?.stations[index]?.peakLine ?? 0 };
+  }
+
+  function setQueue(object, queue) {
+    changeVenue(updateObject(venue, object.id, { queue: queue?.length ? queue : undefined }));
+  }
+
+  function startShaping(object) {
+    setPlacing(null);
+    setSelection([object.id]);
+    setShaping(object.id);
+    if (object.queue) setQueue(object, null);
+  }
 
   function moveObject(moved) {
-    onChange({ venue: { ...venue, objects: venue.objects.map((o) => (o.id === moved.id ? moved : o)) } });
+    onChange({ venue: { ...venue, objects: venue.objects.map((o) => (o.id === moved.id ? carryQueue(o, moved, venue) : o)) } });
   }
 
   function apply(next) {
@@ -222,6 +247,28 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
         </div>
       )}
 
+      {shapingNow && (
+        <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-800/40 bg-blue-50 p-3 text-sm text-neutral-900">
+          <p className="max-w-prose">
+            <strong className="font-semibold">Shaping the line for {objectName(shapingNow, venue, settings.stations)}.</strong>{' '}
+            {shapingNow.queue
+              ? `Keep clicking to add corners. Room for ${lineRoom(shapingNow)?.room ?? 0} people.`
+              : 'Click the floor plan where the line should go, starting beside the counter, then at each corner.'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn" disabled={!shapingNow.queue} onClick={() => setQueue(shapingNow, shapingNow.queue.slice(0, -1))}>
+              Remove last corner
+            </button>
+            <button type="button" className="btn" disabled={!shapingNow.queue} onClick={() => setQueue(shapingNow, null)}>
+              Start over
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => setShaping(null)}>
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
       {noWebGL && view === '2d' && (
         <p role="status" className="mt-3 text-sm text-neutral-700">
           The 3D view couldn’t start in this browser, so you’re seeing the top view. It shows the same simulation.
@@ -267,6 +314,8 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
           onMove={moveObject}
           placing={placingNow}
           onPlace={(spot) => add(placingNow, spot)}
+          shaping={Boolean(shapingNow)}
+          onShape={(point) => shapingNow && (shapingNow.queue?.length ?? 0) < 30 && setQueue(shapingNow, [...(shapingNow.queue ?? []), point])}
         />
         )}
       </div>
@@ -311,6 +360,9 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
             onLock={(locked) => changeVenue(setLocked(venue, [selected.id], locked))}
             onUngroup={() => changeVenue(ungroupObjects(venue, withGroups(venue, [selected.id])))}
             onDuplicate={duplicate}
+            line={selected.type === 'station' ? lineRoom(selected) : null}
+            onShapeLine={() => startShaping(selected)}
+            onAutoLine={() => setQueue(selected, null)}
           />
           <p className="mt-2 text-sm text-neutral-600">
             {selected.locked

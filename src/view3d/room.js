@@ -21,7 +21,7 @@ import {
 } from 'three';
 import { OBJECT_STYLE, paintGround } from '../canvas/draw';
 import { isGround } from '../sim/floors';
-import { OUTDOOR, ROOM, SCENERY_LOOK, doorGaps, onWhite, readableText, tint, wallStretches } from '../canvas/looks';
+import { OUTDOOR, ROOM, ROPE_LOOK, SCENERY_LOOK, doorGaps, onWhite, readableText, ropeLines, tint, wallStretches } from '../canvas/looks';
 
 /** The room and its furniture, built from the plan. Meters; the plan's y is z here. */
 
@@ -449,6 +449,7 @@ export function buildRoom(venue, names, shadow, looks = new Map()) {
     labels.push(label);
     root.add(label);
   });
+  for (const object of venue.objects) if (object.queue) root.add(buildRopes(object));
   for (const object of venue.objects) {
     const style = OBJECT_STYLE_3D[object.type];
     if (!style || isGround(object)) continue;
@@ -463,6 +464,38 @@ export function buildRoom(venue, names, shadow, looks = new Map()) {
     root.add(label);
   }
   return { root, sides, ceiling, labels };
+}
+
+/** Rope posts along a hand-shaped line, with the rope hanging between them. */
+function buildRopes(object) {
+  const group = new Group();
+  const lines = ropeLines(object);
+  if (!lines) return group;
+  const post = lit(ROPE_LOOK.post);
+  const top = lit(ROPE_LOOK.top);
+  const rope = lit(ROPE_LOOK.rope);
+  const height = 0.95;
+  for (const [x, z] of lines.posts) {
+    const pole = round(0.03, height, post, 8);
+    pole.position.set(x, height / 2, z);
+    const base = round(0.14, 0.03, post, 12);
+    base.position.set(x, 0.015, z);
+    const cap = round(0.045, 0.05, top, 8);
+    cap.position.set(x, height, z);
+    group.add(pole, base, cap);
+  }
+  for (const line of lines.ropes) {
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]];
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (length < 0.01) continue;
+      const piece = box(length, 0.035, 0.035, rope);
+      piece.position.set((a[0] + b[0]) / 2, height - 0.1, (a[1] + b[1]) / 2);
+      piece.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+      group.add(piece);
+    }
+  }
+  return group;
 }
 
 // The same colors as the top view, so both views read as one product.

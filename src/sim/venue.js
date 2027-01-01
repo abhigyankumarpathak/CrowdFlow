@@ -86,6 +86,12 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
 
   const taken = new Set(doors);
   const lines = objects.map((object, i) => {
+    // A line the organizer shaped by hand follows their points, as far as it is free.
+    const shaped = shapedLine(object, sides[i], grid, taken, area);
+    if (shaped) {
+      for (const cell of shaped.slots) taken.add(cell);
+      return { ...shaped, object };
+    }
     const options = sides[i]
       .filter(({ front }) => area[front])
       .map((side) => ({ ...side, slots: lineCells(side, grid, taken) }));
@@ -259,6 +265,67 @@ function flood({ cols, rows, blocked }, start) {
     }
   }
   return seen;
+}
+
+/**
+ * Where a hand-shaped line runs, in meters: from two cells out in front of the
+ * side that faces the first point, through each point in turn. Null when the
+ * line is automatic. Drawing the rope posts uses the same path.
+ */
+export function queuePath(object) {
+  const points = object.queue;
+  if (!points?.length) return null;
+  const { x, y, w, h } = object;
+  const [dx, dy] = [points[0][0] - (x + w / 2), points[0][1] - (y + h / 2)];
+  const across = Math.abs(dx) / Math.max(w, CELL) > Math.abs(dy) / Math.max(h, CELL);
+  const out = across ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dy) || 1];
+  const cell = (v) => (Math.floor(v / CELL + 1e-9) + 0.5) * CELL;
+  // The middle of that side, two cells out: the same spot where an automatic line starts.
+  const start = across
+    ? [cell(out[0] > 0 ? x + w : x - CELL) + 2 * CELL * out[0], cell(y + h / 2)]
+    : [cell(x + w / 2), cell(out[1] > 0 ? y + h : y - CELL) + 2 * CELL * out[1]];
+  return { out, points: [start, ...points] };
+}
+
+function shapedLine(object, sides, grid, taken, area) {
+  const path = queuePath(object);
+  if (!path) return null;
+  const side = sides.find((s) => s.out[0] === path.out[0] && s.out[1] === path.out[1] && area[s.front]);
+  if (!side) return null;
+  const { cols, rows, blocked } = grid;
+  const free = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows && !blocked[r * cols + c] && !taken.has(r * cols + c);
+  const slots = [];
+  const seen = new Set();
+  let [c, r] = [Math.floor(path.points[0][0] / CELL), Math.floor(path.points[0][1] / CELL)];
+  if (!free(c, r)) return null;
+  slots.push(r * cols + c);
+  seen.add(r * cols + c);
+  // Step from cell to neighboring cell along each stretch, so the line never cuts a corner or crosses an obstacle.
+  for (let i = 1; i < path.points.length; i++) {
+    const [tc, tr] = [Math.floor(path.points[i][0] / CELL), Math.floor(path.points[i][1] / CELL)];
+    const [sc, sr] = [c, r];
+    const steps = Math.max(Math.abs(tc - sc), Math.abs(tr - sr));
+    for (let k = 1; k <= steps; k++) {
+      const nc = Math.round(sc + ((tc - sc) * k) / steps);
+      const nr = Math.round(sr + ((tr - sr) * k) / steps);
+      const moves = nc !== c && nr !== r ? [[nc, r], [c, nr]] : [];
+      const corner = moves.find(([mc, mr]) => free(mc, mr) && !seen.has(mr * cols + mc));
+      if (moves.length && !corner) return finish();
+      for (const [mc, mr] of [...(corner ? [corner] : []), [nc, nr]]) {
+        if (mc === c && mr === r) continue;
+        if (!free(mc, mr) || seen.has(mr * cols + mc)) return finish();
+        [c, r] = [mc, mr];
+        slots.push(r * cols + c);
+        seen.add(r * cols + c);
+        if (slots.length >= MAX_LINE_CELLS) return finish();
+      }
+    }
+  }
+  return finish();
+
+  function finish() {
+    return slots.length >= 2 ? { ...side, slots } : null;
+  }
 }
 
 /**

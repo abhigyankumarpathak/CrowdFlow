@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exampleSettings, exampleVenue } from '../lib/defaults';
 import { settingsProblems } from '../sim/settings';
 import { buildVenue } from '../sim/venue';
-import { GROUND_ITEMS, PALETTE, PLACE_ITEMS, SCENERY_ITEMS, addAnother, addObject, duplicateObjects, groupObjects, moveObjects, objectName, placement, removeObject, removeObjects, resizeVenue, setLocked, snapInside, MIN_SIDE, nudge, resizeObject, rotateObject, setSize, snapRect, ungroupObjects, updateObject, withGroups } from './objects';
+import { GROUND_ITEMS, PALETTE, PLACE_ITEMS, SCENERY_ITEMS, addAnother, carryQueue, addObject, duplicateObjects, groupObjects, moveObjects, objectName, placement, removeObject, removeObjects, resizeVenue, setLocked, snapInside, MIN_SIDE, nudge, resizeObject, rotateObject, setSize, snapRect, ungroupObjects, updateObject, withGroups } from './objects';
 import { runSimulation } from '../sim/simulation';
 
 const plan = () => ({ settings: exampleSettings(), venue: exampleVenue() });
@@ -286,5 +286,36 @@ describe('floors and walkways', () => {
     const turned = rotateObject(walkway, venue);
     expect(turned).toMatchObject({ w: 1.5, h: 6, oneWay: 'down' });
     expect(rotateObject(rotateObject(rotateObject(turned, venue), venue), venue).oneWay).toBe('right');
+  });
+});
+
+describe('lines shaped by hand', () => {
+  const withQueue = () => {
+    const venue = exampleVenue();
+    return { ...venue, objects: venue.objects.map((o) => (o.id === 'station-check-in' ? { ...o, queue: [[7.75, 6.25], [11.75, 6.25]] } : o)) };
+  };
+
+  it('move with their place', () => {
+    const moved = moveObjects(withQueue(), ['station-check-in'], 2, 1);
+    expect(moved.objects.find((o) => o.id === 'station-check-in').queue).toEqual([[9.75, 7.25], [13.75, 7.25]]);
+  });
+
+  it('turn with their place and stay inside the venue', () => {
+    const venue = withQueue();
+    const station = venue.objects.find((o) => o.id === 'station-check-in');
+    const turned = carryQueue(station, rotateObject(station, venue), venue);
+    // The counter's middle stays at (7.5, 2.5); the first corner was 3.75 m below it and now sits 3.75 m to its left.
+    expect(turned.queue[0]).toEqual([3.75, 2.75]);
+    for (const [x, y] of carryQueue(station, { ...station, x: 26, y: 18 }, venue).queue) {
+      expect(x).toBeLessThan(30);
+      expect(y).toBeLessThan(20);
+    }
+  });
+
+  it('are copied with a duplicated place', () => {
+    const plan = { settings: exampleSettings(), venue: withQueue() };
+    const next = duplicateObjects(plan, ['station-check-in']);
+    const copy = next.venue.objects.find((o) => o.id === next.ids[0]);
+    expect(copy.queue).toEqual([[8.75, 7.25], [12.75, 7.25]]);
   });
 });

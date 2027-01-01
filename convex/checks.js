@@ -102,6 +102,15 @@ export function checkVenue(venue) {
     if (o.type !== 'floor' && (o.material !== undefined || o.walk !== undefined)) throw new ConvexError('Only floors have a finish.');
     if (o.walk !== undefined && o.walk !== 'slow' && o.walk !== 'closed') throw new ConvexError('A floor is slow, closed or normal.');
     if (o.oneWay !== undefined && (o.type !== 'walkway' || !Object.hasOwn(ONE_WAY, o.oneWay))) throw new ConvexError('Unknown walkway direction.');
+    if (o.queue !== undefined) {
+      if (o.type !== 'station') throw new ConvexError('Only places have a line.');
+      inRange(o.queue.length, 1, 30, 'Number of corners in a line');
+      for (const point of o.queue) {
+        if (point.length !== 2) throw new ConvexError('Each corner of a line is an x and a y.');
+        inRange(point[0], 0, venue.width, 'Line corner x');
+        inRange(point[1], 0, venue.height, 'Line corner y');
+      }
+    }
     if (o.label !== undefined) inRange(o.label.trim().length, 1, 40, 'Label length');
     if (o.color !== undefined && !/^#[0-9a-f]{6}$/.test(o.color)) throw new ConvexError('Colors must look like #1e3a8a.');
     if (o.group !== undefined && (o.group.length < 1 || o.group.length > 64)) throw new ConvexError('Invalid group.');

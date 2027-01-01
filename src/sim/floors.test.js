@@ -79,3 +79,55 @@ describe('walkways', () => {
     expect(through(leftward, 7, 8)).toBe(true);
   });
 });
+
+describe('lines shaped by hand', () => {
+  const shaped = (queue) => {
+    const venue = exampleVenue();
+    return {
+      ...venue,
+      objects: venue.objects.map((o) => (o.id === 'station-check-in' ? { ...o, queue } : o)),
+    };
+  };
+  const slotsOf = (venue) => buildVenue(venue, settings.stations).lines[0].slots;
+  const point = (network, cellIndex) => network.point(cellIndex);
+
+  it('follow the points, one cell to the next', () => {
+    const venue = shaped([[7.75, 8.25], [11.75, 8.25]]);
+    const network = buildVenue(venue, settings.stations);
+    const { slots, out } = network.lines[0];
+    expect(out).toEqual([0, 1]);
+    expect(point(network, slots[0])).toEqual([7.75, 4.25]);
+    expect(point(network, slots.at(-1))).toEqual([11.75, 8.25]);
+    // Each slot is next to the one before it, never diagonal.
+    for (let i = 1; i < slots.length; i++) {
+      const [a, b] = [point(network, slots[i - 1]), point(network, slots[i])];
+      expect(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1])).toBeCloseTo(CELL);
+    }
+    expect(slots).toHaveLength(8 + 8 + 1);
+  });
+
+  it('stop where something blocks the way', () => {
+    // The wall at x 13 to 13.5 cuts the second stretch.
+    const slots = slotsOf(shaped([[7.75, 6.25], [20, 6.25]]));
+    const network = buildVenue(shaped([[7.75, 6.25], [20, 6.25]]), settings.stations);
+    expect(Math.max(...slots.map((s) => point(network, s)[0]))).toBeLessThan(13);
+  });
+
+  it('stop at the edge of the venue', () => {
+    expect(slotsOf(shaped([[7.75, -1]]))).toHaveLength(2);
+  });
+
+  it('fall back to an automatic line when its first spot is taken', () => {
+    const venue = shaped([[7.75, 8.25]]);
+    venue.objects.push({ id: 'in-the-way', type: 'table', x: 7, y: 4, w: 2, h: 1 });
+    expect(slotsOf(venue).length).toBeGreaterThan(5);
+  });
+
+  it('run a simulation where everyone still ends in one outcome', () => {
+    const network = buildVenue(shaped([[7.75, 8.25], [11.75, 8.25], [11.75, 12.25], [4.25, 12.25]]), settings.stations);
+    const results = runSimulation(settings, { seed: 2, network });
+    expect(results.stillThere).toBeGreaterThanOrEqual(0);
+    expect(results.finished + results.leftEarly + results.stillThere).toBe(results.finished + results.unfinished);
+    expect(results.finished).toBeGreaterThan(0);
+  });
+});
