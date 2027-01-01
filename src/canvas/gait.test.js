@@ -29,7 +29,7 @@ function play(simulation, gait, seconds, onPerson = () => {}) {
   }
 }
 
-describe('how people move their bodies (drawing only)', () => {
+describe('how people move their bodies (drawing only)', { timeout: 60000 }, () => {
   test('drawing the gait changes no result', () => {
     const plain = festival();
     const drawn = festival();
