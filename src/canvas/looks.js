@@ -148,13 +148,15 @@ export function laneDividers(line) {
   const dividers = [];
   for (let k = 0; k + 1 < runs.length; k++) {
     const [a, b] = [runs[k], runs[k + 1]];
+    // Only lanes side by side get a divider; the step out to a second block of lanes has none.
+    if (Math.abs(b.offset - a.offset) !== 2) continue;
     const lo = Math.max(Math.min(a.from, a.to), Math.min(b.from, b.to));
     const hi = Math.min(Math.max(a.from, a.to), Math.max(b.from, b.to));
     // The two lanes meet at the end where the first one stopped; the divider stops a cell short of it.
     const metFar = a.to > a.from || (a.to === a.from && k % 2 === 0);
     const [d0, d1] = metFar ? [lo - 0.5, hi - 1] : [lo + 1, hi + 0.5];
     if (d1 - d0 < 0.9) continue;
-    dividers.push({ from: at(d0, a.offset + 1), to: at(d1, a.offset + 1), need: b.first + 1 });
+    dividers.push({ from: at(d0, (a.offset + b.offset) / 2), to: at(d1, (a.offset + b.offset) / 2), need: b.first + 1 });
   }
   return dividers;
 }

@@ -7,7 +7,7 @@ For recording a narrated screen demo of the live site: https://crowdflow-wil6.on
 - Open the site once beforehand. Render can take up to a minute to wake the site after a quiet spell.
 - Use a fresh browser window (or a private one) so the plans page shows the ready-made examples without old plans.
 - For a cleaner recording of the simulation itself, **Present full screen** (next to Crowd density) fills the screen with the view and fades its controls while playing. Press Escape to return to the page for the staffing steps.
-- Every number below is what the site itself produced for the food distribution example, checked on 2027-01-01 with model version 8. If the simulation is updated, play it through once and read the numbers off the screen instead.
+- Every number below is what the site itself produced for the food distribution example, checked on 2027-01-01 with model version 9. If the simulation is updated, play it through once and read the numbers off the screen instead.
 
 | Time | Do this | Say this |
 |---|---|---|
@@ -19,7 +19,7 @@ For recording a narrated screen demo of the live site: https://crowdflow-wil6.on
 | 0:55 | Scroll up to **How should you share your 6 staff?** Click **Compare staffing**. It takes a few seconds. | "Now let CrowdFlow test every way to share the same six volunteers. Each plan gets thirty simulated events with exactly the same visitors." |
 | 1:05 | Point to the answer: **Move 1 person from Pickup to Check-in.** | "The answer, in plain words: move one volunteer from pickup to check-in." |
 | 1:12 | Click **Watch side by side**. Choose **60×**, then **Play**. | "Here are both plans side by side, with the same crowd arriving at the same moments. On the right, the check-in line stays shorter." |
-| 1:30 | Scroll to the table under the two views. | "Averaged over thirty events: the middle wait drops from twenty-two and a half minutes to nineteen. Finished per hour rises from 140 to 164. And people who don't get through fall from 109 to 59, almost half. Same six volunteers, no extra cost." |
+| 1:30 | Scroll to the table under the two views. | "Averaged over thirty events: the middle wait drops from about twenty and a half minutes to nineteen. Finished per hour rises from 147 to 170. And people who don't get through fall from 94 to 45, more than half. Same six volunteers, no extra cost." |
 | 1:45 | Click **Use the suggested staffing**. Point to **Undo** in the bar that appears. | "One click applies it, and you can undo it." |
 | 1:52 | Stay on the plan. | "CrowdFlow compares plans under the assumptions you enter. It doesn't certify a venue as safe, so always follow your venue's rules and the fire code. But it helps you find the problem before the doors open." |
 
@@ -29,11 +29,11 @@ From the live site's food distribution scenario, staffing comparison (30 simulat
 
 | Measure | 3 at check-in, 3 at pickup | 4 at check-in, 2 at pickup |
 |---|---|---|
-| Middle wait | 22 min 31 sec | 19 min 11 sec |
-| Long wait (19 in 20) | 1 hr 5 min | 59 min 52 sec |
-| Longest line | 98 | 96 |
-| Finished per hour | 140 | 164 |
-| Not finished | 109 | 59 |
+| Middle wait | 20 min 34 sec | 18 min 55 sec |
+| Long wait (19 in 20) | 44 min 39 sec | 39 min 39 sec |
+| Longest line | 99 | 97 |
+| Finished per hour | 147 | 170 |
+| Not finished | 94 | 45 |
 
 ## If something goes wrong
 

@@ -2,6 +2,7 @@ import { BASE_INTEREST, NOTICED } from './behavior';
 import { createRandom, normal } from './rng';
 import { CELL } from './venue';
 import { routePlace } from './walking';
+import { placeSpot } from './spots';
 
 /**
  * Lifelike visitors: people who judge lines by how long they look, give up in
@@ -300,12 +301,19 @@ export function createLifelike(engine) {
     for (const p of group.members) if (p.finishedAt === null) p.finishedAt = at;
   }
 
-  /** Stand still until a set time, then think again. */
+  /**
+   * Stand aside until a set time, then think again. Nobody stands in one spot
+   * for long: after a few minutes they move to another quiet spot nearby.
+   */
   function idle(group, cell, at, until, why) {
-    remember(group, why);
+    const L = group.life;
+    if (L.idleUntil !== until) remember(group, why);
+    L.idleUntil = until;
+    L.idles = (L.idles ?? 0) + 1;
     headFor(group, null);
+    const stand = Math.min(until - at, V.standMinutes * 60 * (0.7 + 0.6 * L.random()));
     // Step aside to a quiet spot nearby and wait there, not in front of a counter or in a doorway.
-    group.life.goal = { idle: true, cell: engine.wait(group, cell, at, until - at) };
+    L.goal = { idle: true, cell: engine.wait(group, cell, at, stand, L.idles) };
   }
 
   // ---- arriving and choosing what to do next ----
@@ -429,10 +437,16 @@ export function createLifelike(engine) {
     if (!kept.length) {
       if (waitUntil < end) {
         const until = Math.min(end, waitUntil);
+        // With time to fill, people browse a booth or sit down rather than stand around.
         const wander = noticed.filter((b) => !L.booths.has(b) && L.interest[stations[b].category] > 0.3);
-        if (wander.length && L.wanders && until - at > 300) {
+        if (wander.length && until - at > 300 && (L.wanders || L.random() < 0.5)) {
           const b = wander[Math.floor(L.random() * wander.length)];
           return go(group, b, cell, at, { booth: true, browse: true });
+        }
+        if (seats.length && until - at > 600 && at - L.lastRest > 600) {
+          const s = pickOption(group, { options: seats }, from);
+          remember(group, `sat down at ${names[s]} to pass about ${minutes(until - at)} min`);
+          return go(group, s, cell, at, { pass: true });
         }
         return idle(group, cell, at, until, `waiting about ${minutes(until - at)} min for what comes next`);
       }
@@ -532,6 +546,11 @@ export function createLifelike(engine) {
         if (engaged) stats.engaged++;
       }
     }
+    // A group stays at a place for one shared time, so nobody is left waiting for the others.
+    if (station.kind === 'stay' && group.members.length > 1) {
+      const shared = group.members.reduce((sum, p) => sum + p.service[i], 0) / group.members.length;
+      for (const p of group.members) p.service[i] = shared;
+    }
     station.joinedPeople += group.members.length;
     // For places that share a job: time from first joining any of their lines, to compare switchers with others.
     if (L.goal?.stop?.options.length > 1) L.goal.stop.lineSince ??= group.clock;
@@ -601,7 +620,12 @@ export function createLifelike(engine) {
     // A pressing need: someone holds the place while others go, or a person alone has to leave it.
     const need = urgentNeed(group, t);
     if (need?.need === 'restroom' && station.category !== 'restroom') {
-      if (group.members.length > 1 && L.random() < V.holdSpot && split(group, station, need.who, need.places, cell, 'restroom')) return false;
+      // One keeps the place only if the others should be back before the front: nobody waits long for them.
+      const trip = Math.min(
+        ...need.places.map((r) => (2 * distance(pointOf(cell), r)) / group.speed + perceivedWait(group, r) + V.restroomWomenSeconds),
+      );
+      const keep = group.members.length > 1 && trip < 0.8 * remaining;
+      if (keep && L.random() < V.holdSpot && split(group, station, need.who, need.places, cell, 'restroom')) return false;
       if (L.random() < 0.5 || group.members.length === 1) {
         leaveLine(group, station, waited, false);
         remember(group, `left the line at ${names[i]} for the restroom; will come back`);
@@ -702,6 +726,11 @@ export function createLifelike(engine) {
     const L = group.life;
     const i = group.stop;
     const station = stations[i];
+    // An audience leaves from where each group stood, not all from one spot at the stage.
+    if (network && station.kind === 'scheduled' && cell === station.network?.front) {
+      const spot = placeSpot(network, station, group.members[0].server, 0.5);
+      cell = (spot && cellAt([spot.x, spot.y])) ?? cell;
+    }
     const goal = L.goal ?? {};
     if (goal.stop) {
       const k = L.pending.indexOf(goal.stop);

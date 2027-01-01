@@ -17,7 +17,7 @@ const USE = { seating: 'resting', restroom: 'comfort', water: 'comfort' };
 /** Fixed time step in seconds. Playback speed never changes it. */
 export const TIME_STEP = 0.5;
 /** Raise this when a change to the model changes results, so saved comparisons are not shown as current. */
-export const MODEL_VERSION = 8;
+export const MODEL_VERSION = 9;
 
 /**
  * The oldest model whose saved results are still current for this plan.
@@ -26,6 +26,8 @@ export const MODEL_VERSION = 8;
  * only Lifelike visitors (switching counts the walk; people who are leaving
  * because they're done may stop at a booth on the way out). Version 6 changed
  * only Lifelike visitors' routes (found faster, rerouted only around crowds).
+ * Versions 7 to 9 changed only Lifelike visitors too (9: shorter stands, shared
+ * stay times, booth rows, lines that fold away from the entrance).
  */
 export function oldestCurrentModel(settings) {
   if (settings.lifelike) return MODEL_VERSION;
@@ -377,7 +379,8 @@ export function createSimulation(settings, { seed, network = null, fixedService 
           return index;
         },
         /** Step aside to a quiet spot nearby and stay there until `seconds` have passed. Returns that spot's cell. */
-        wait(group, cell, at, seconds) {
+        /** Stand aside at a quiet spot near `cell`; `turn` picks a different spot each time. */
+        wait(group, cell, at, seconds, turn = 0) {
           setState(group.members, 'walking');
           // Without walking there is no route, so stand on a spot that goes nowhere.
           if (!network) {
@@ -385,7 +388,7 @@ export function createSimulation(settings, { seed, network = null, fixedService 
             if (!walking.includes(group)) walking.push(group);
             return cell;
           }
-          const spot = network.quietSpot(cell, group.id);
+          const spot = network.quietSpot(cell, group.id + 7 * turn);
           const route = network.route(cell, spot);
           startWalk(group, route, at, { at: 1, seconds: Math.max(0, seconds - route.length / group.speed) });
           if (!walking.includes(group)) walking.push(group);

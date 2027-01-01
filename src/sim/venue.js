@@ -44,6 +44,10 @@ export const FRONTS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] 
 const LANES = { staffed: { cells: MAX_LINE_CELLS, lane: 12 }, other: { cells: 40, lane: 6 } };
 /** With Lifelike visitors, lines keep this far (2.5 m) from entrances and exits, so nobody queues in a doorway. */
 const DOOR_CLEARANCE = 5;
+/** With Lifelike visitors, people wait at a booth in rows along its front, at most this many rows deep. */
+const BOOTH_ROWS = 4;
+/** With Lifelike visitors, the extra effort of walking through the staff space behind a counter. */
+const STAFF_COST = 20;
 
 /**
  * Turn a drawn venue into a walkable grid with a line area for every station.
@@ -132,9 +136,11 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
       .filter(({ front }) => area[front])
       .map((side) => ({
         ...side,
-        ...(avoidLines
-          ? laneLine(side, grid, taken, fromEntrance, LANES[isStaffed(stations[i]) ? 'staffed' : 'other'])
-          : { slots: lineCells(side, grid, taken) }),
+        ...(avoidLines && stations[i].category === 'booth'
+          ? boothRows(side, grid, taken)
+          : avoidLines
+            ? laneLine(side, grid, taken, fromEntrance, LANES[isStaffed(stations[i]) ? 'staffed' : 'other'])
+            : { slots: lineCells(side, grid, taken) }),
       }));
     const longest = options.reduce((a, b) => (b.slots.length > a.slots.length ? b : a));
     // The side the organizer chose, if people can reach it.
@@ -161,6 +167,16 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
       for (const cell of line.slots) for (const c of costs) c[cell] += LINE_COST;
     }
   }
+  if (avoidLines) {
+    // Lifelike visitors keep out of the space behind a counter, where the staff stand, unless there is no other way.
+    lines.forEach((line, i) => {
+      if (!isStaffed(stations[i])) return;
+      for (const cell of staffCells(objects[i], line.out, grid)) {
+        taken.add(cell);
+        for (const c of costs) c[cell] += STAFF_COST;
+      }
+    });
+  }
   const crowding = crowdingArea(grid);
   // Where a Lifelike group can wait for a while without standing in a line, at a counter or in a doorway.
   const busy = avoidLines ? busyCells(grid, lines, taken) : null;
@@ -176,6 +192,8 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
   const greed = avoidLines ? 1.4 : 1;
   return {
     problems: [],
+    /** Whether this network was built for Lifelike visitors. */
+    lifelike: avoidLines,
     outdoor: Boolean(venue.outdoor),
     grid,
     entrances: entrances.filter((cell) => area[cell]),
@@ -534,6 +552,37 @@ function nearDoors(venue, { cols, rows }) {
  * `lanes` describes each straight run, for drawing the dividers; it changes
  * nothing in the simulation.
  */
+/**
+ * A booth's line as rows along its front, center first, a row at a time: people
+ * crowd around a booth rather than queue in single file.
+ */
+function boothRows({ front, out, sideLength }, grid, taken) {
+  const { cols, rows, blocked } = grid;
+  const free = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows && !blocked[r * cols + c] && !taken.has(r * cols + c);
+  const [c0, r0] = [front % cols, Math.floor(front / cols)];
+  const along = [Math.abs(out[1]), Math.abs(out[0])];
+  const half = Math.max(0, Math.floor((sideLength / CELL - 1) / 2));
+  const offsets = [0];
+  for (let k = 1; k <= half; k++) offsets.push(k, -k);
+  const slots = [];
+  // The first row leaves room for the people at the booth.
+  for (let depth = 2; depth < 2 + BOOTH_ROWS; depth++) {
+    for (const k of offsets) {
+      const [c, r] = [c0 + out[0] * depth + along[0] * k, r0 + out[1] * depth + along[1] * k];
+      if (free(c, r)) slots.push(r * cols + c);
+    }
+  }
+  return { slots: slots.length ? slots : [front] };
+}
+
+/** The cells just behind a counter, opposite the side people come to, where its staff stand. */
+function staffCells(object, out, grid) {
+  if (!out) return [];
+  const { x, y, w, h } = object;
+  const strip = out[1] > 0 ? { x, y: y - 1, w, h: 1 } : out[1] < 0 ? { x, y: y + h, w, h: 1 } : out[0] > 0 ? { x: x - 1, y, w: 1, h } : { x: x + w, y, w: 1, h };
+  return cellsOf(strip, grid).filter((cell) => !grid.blocked[cell]);
+}
+
 function laneLine({ front, out }, grid, taken, fromEntrance, { cells: most, lane: laneCells }) {
   const { cols, rows, blocked } = grid;
   const free = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows && !blocked[r * cols + c] && !taken.has(r * cols + c);
@@ -549,22 +598,37 @@ function laneLine({ front, out }, grid, taken, fromEntrance, { cells: most, lane
     const slots = [r0 * cols + c0];
     const lanes = [{ first: 0, offset: 0, from: 0, to: 0 }];
     if (!free(c0, r0)) return { slots, lanes, side };
-    let [c, r, depth, offset, way] = [c0, r0, 0, 0, 1];
+    let [c, r, depth, offset, way, base, turn, blocks] = [c0, r0, 0, 0, 1, 0, 1, 1];
     while (slots.length < most) {
       const [nc, nr] = [c + out[0] * way, r + out[1] * way];
       const lane = lanes[lanes.length - 1];
-      if (depth + way >= 0 && depth + way < laneCells && free(nc, nr)) {
+      if (depth + way >= base && depth + way < base + laneCells && free(nc, nr)) {
         [c, r, depth] = [nc, nr, depth + way];
         lane.to = depth;
         slots.push(r * cols + c);
         continue;
       }
       // Fold: two cells to the side, then back the other way.
-      const [tc, tr] = [c + side[0], r + side[1]];
-      const [lc, lr] = [c + 2 * side[0], r + 2 * side[1]];
-      if (!free(tc, tr) || !free(lc, lr)) break;
-      slots.push(tr * cols + tc, lr * cols + lc);
-      [c, r, offset, way] = [lc, lr, offset + 2, -way];
+      const [tc, tr] = [c + side[0] * turn, r + side[1] * turn];
+      const [lc, lr] = [c + 2 * side[0] * turn, r + 2 * side[1] * turn];
+      // At the far end, with no room for the lane after next, start the second block now rather
+      // than end the line beside the counter.
+      const back = depth - base; // the lane after next turns at the near end, this many cells back
+      const near = (k) => free(c + k * side[0] * turn - out[0] * back, r + k * side[1] * turn - out[1] * back);
+      const cornered = way === 1 && blocks < 2 && !(near(3) && near(4));
+      if (!cornered && free(tc, tr) && free(lc, lr)) {
+        slots.push(tr * cols + tc, lr * cols + lc);
+        [c, r, offset, way] = [lc, lr, offset + 2 * turn, -way];
+        lanes.push({ first: slots.length - 1, offset, from: depth, to: depth });
+        continue;
+      }
+      // Out of room to the side at the far end of a lane: a second block of lanes
+      // starts further out and folds back the other way.
+      const [jc, jr] = [c + out[0], r + out[1]];
+      const [kc, kr] = [c + 2 * out[0], r + 2 * out[1]];
+      if (way !== 1 || blocks >= 2 || !free(jc, jr) || !free(kc, kr)) break;
+      slots.push(jr * cols + jc, kr * cols + kc);
+      [c, r, depth, base, turn, blocks] = [kc, kr, depth + 2, depth + 2, -turn, blocks + 1];
       lanes.push({ first: slots.length - 1, offset, from: depth, to: depth });
     }
     return { slots, lanes, side };
@@ -572,7 +636,12 @@ function laneLine({ front, out }, grid, taken, fromEntrance, { cells: most, lane
   const options = [build(1), build(-1)];
   const away = (o) => o.slots.reduce((sum, cell) => sum + Math.max(0, fromEntrance?.[cell] ?? 0), 0) / o.slots.length;
   const [a, b] = options;
-  const best = b.slots.length > a.slots.length || (b.slots.length === a.slots.length && away(b) > away(a)) ? b : a;
+  // Fold away from the entrance when that way still has room for a long line (30 m); else take the longer way.
+  const enough = Math.min(most, 60);
+  const best =
+    a.slots.length >= enough && b.slots.length >= enough
+      ? away(b) > away(a) ? b : a
+      : b.slots.length > a.slots.length || (b.slots.length === a.slots.length && away(b) > away(a)) ? b : a;
   return { slots: best.slots, lanes: { start: [(c0 + 0.5) * CELL, (r0 + 0.5) * CELL], out, side: best.side, runs: best.lanes } };
 }
 

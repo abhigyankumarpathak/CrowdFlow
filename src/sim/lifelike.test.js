@@ -146,6 +146,8 @@ describe('groups', () => {
   it('that split up to keep a place in line always come back together', () => {
     const { settings, venue } = scenario('food', { crowd: 'families', needs: true, attendance: 600 });
     settings.behavior = { holdSpot: 1, restroomHours: 1.5, childRestroomHours: 1 };
+    // Enough stalls that the restroom trip is shorter than the wait: only then does one keep the place.
+    settings.stations = settings.stations.map((s) => (s.category === 'restroom' ? { ...s, spots: 12 } : s));
     const simulation = run(settings, venue, 7);
     expect(simulation.summary().lifelike.splits).toBeGreaterThan(5);
     for (const p of simulation.people) {
@@ -214,4 +216,65 @@ describe('speed', () => {
     // Even at 10x speed the page shows 20 steps a second; this is far below that budget.
     expect((performance.now() - t0) / steps).toBeLessThan(2);
   }, 60000);
+});
+
+describe('waiting around', () => {
+  it('never keeps anyone standing in one spot for long', () => {
+    const { settings, venue } = scenario('food', { needs: true });
+    const network = buildVenue(venue, settings.stations, { avoidLines: true });
+    const simulation = createSimulation(settings, { seed: 2, network });
+    const since = new Map();
+    let longest = 0;
+    while (simulation.step()) {
+      for (const p of simulation.people) {
+        const goal = p.group.life?.goal;
+        if (!goal?.idle) continue;
+        if (!since.has(goal)) since.set(goal, simulation.time);
+        longest = Math.max(longest, simulation.time - since.get(goal));
+      }
+    }
+    expect(since.size).toBeGreaterThan(20);
+    // One stand lasts at most the limit, plus the short walk to the spot.
+    expect(longest).toBeLessThan(V.standMinutes * 60 * 1.3 + 120);
+  });
+
+  it('draws everyone waiting for their group inside the venue', () => {
+    const { settings, venue } = scenario('conference', { needs: true, attendance: 400 });
+    const again = createSimulation(settings, { seed: 1, network: buildVenue(venue, settings.stations, { avoidLines: true }), bodies: true });
+    let outside = 0;
+    while (again.step()) {
+      if (again.time % 60) continue;
+      for (const p of again.people) {
+        if (!p.body || p.state !== 'gathering') continue;
+        if (p.body.x < 0 || p.body.y < 0 || p.body.x > venue.width || p.body.y > venue.height) outside++;
+      }
+    }
+    expect(outside).toBe(0);
+  }, 60000);
+});
+
+describe('booths and shows', () => {
+  it('have people wait at a booth in rows along its front', () => {
+    const { settings, venue } = scenario('career');
+    const network = buildVenue(venue, settings.stations, { avoidLines: true });
+    const booth = settings.stations.findIndex((s) => s.category === 'booth');
+    const { slots, out } = network.lines[booth];
+    // The first row runs along the booth: the same distance out, side by side.
+    const depth = (cell) => (out[0] ? cell % network.grid.cols : Math.floor(cell / network.grid.cols));
+    expect(new Set(slots.slice(0, 5).map(depth)).size).toBe(1);
+    expect(slots.length).toBeGreaterThan(10);
+  });
+
+  it('let an audience leave from where each group stood', () => {
+    const { settings, venue } = scenario('festival');
+    const stage = settings.stations.findIndex((s) => s.category === 'stage');
+    const network = buildVenue(venue, settings.stations, { avoidLines: true });
+    const simulation = createSimulation(settings, { seed: 3, network });
+    const end = settings.stations[stage].endMinute * 60;
+    while (simulation.time < end + 2) simulation.step();
+    const starts = new Set(
+      simulation.people.filter((p) => p.group.visits?.some((v) => v.options?.includes(stage)) && p.group.route).map((p) => p.group.route.points[0].join()),
+    );
+    expect(starts.size).toBeGreaterThan(10);
+  });
 });

@@ -24,6 +24,16 @@ The festival's long wait rises about 13% and about 11 more people do not finish.
 
 Every change is under 10%, and about 3 people per example, in either direction. The behavior rates in the sections below were not rerun for versions 7 and 8.
 
+**Version 9 (2027-01-01)** followed a third tester list, with Lifelike visitors on. Nobody stands in one spot for more than about 3 minutes (a new behavior number, `standMinutes`, our estimate); people with 5 or more minutes to fill browse a booth or sit down. A group at a stay-a-while place leaves after one shared time. One member keeps the place in line only when the restroom trip should end before the front. Audiences leave a talk from where each group stood. People wait at booths in rows along the front. Long lines fold away from the entrance and continue in a second block of lanes instead of piling up at the end. People keep out of the staff space behind counters. The examples changed too: four restroom stalls at the food distribution instead of two, registration and badge desks turned to face the entrance, a second restroom block at the orientation and the conference, more stalls at the festival, and the festival's family games moved away from the food truck line. Rerun on seeds 1 to 5, from version 8:
+
+| Scenario | Middle wait | Long wait (95th) | Finished | Not finished |
+|---|---|---|---|---|
+| Food distribution | 23 min 0 s to 20 min 31 s | 63 min 39 s to 44 min 7 s | 290.6 to 306.0 | 109.4 to 94.0 |
+| Career fair | 5 min 16 s to 6 min 3 s | 12 min 33 s to 13 min 27 s | 583.8 to 577.2 | 16.2 to 22.8 |
+| Outdoor festival | 2 min 58 s to 2 min 46 s | 25 min 10 s to 21 min 30 s | 1,435.0 to 1,423.8 | 65.0 to 76.2 |
+
+The food distribution's long wait falls by about a third, mostly because its restroom line no longer holds people up (four stalls instead of two). About 7 more people leave the career fair and 11 more leave the festival, about 1% of each crowd; most of them leave after repeated long waits. We tried a shorter wait before coming back to a line (8 minutes instead of 15), but twice as many people then gave up on a stop they came for, so it stays at 15. People still open the food distribution in a line of 44 to 52 (seeds 1 to 5). The behavior rates in the sections below were not rerun for versions 7 to 9.
+
 ## 1. The engine's arithmetic
 
 This check is on the code itself, not on real-world behavior. Check-in takes 60 seconds, pickup takes 30, demand is continuous and walking is off. After warm-up the steady throughput must match the capacity of the slower station.
@@ -65,7 +75,7 @@ The simulation never serves more than a place's capacity, and it leaves at least
 
 | Behavior | Source | Target | CrowdFlow | Difference |
 |---|---|---|---|---|
-| People in line when a food distribution opens | Nutrition Policy Institute (2025), eight sites with lines | About 56 on average | 46 to 57 (food scenario, seeds 1–5) | Within the range. Sites varied a lot. |
+| People in line when a food distribution opens | Nutrition Policy Institute (2025), eight sites with lines | About 56 on average | 44 to 52 in version 9, 46 to 57 before (food scenario, seeds 1–5) | Within the range. Sites varied a lot. |
 | Visible line length drives joining, not the true wait | Lu, Musalem, Olivares and Schilkrut (2013) | People respond to the count they can see. Adding servers changes little. | Joining depends on the head count. Extra servers count only partly (`serverAwareness` 0.6). | Direction matches. The size is our estimate. |
 | Chance of not joining rises smoothly with line length | Lu et al. (2013), as above | A smooth rise, not a fixed threshold | Smooth S-shaped curve. Tested to rise steadily. | Matches. |
 | Waits look longer than they are | Hornik (1984), **unverified** | About 36% overestimate | 36% average, with a wide spread | The value is taken from summaries only. |
@@ -120,7 +130,7 @@ Staffing and service times set capacity and matter most, as the benchmark shows.
 
 What this means:
 
-- **With needs on, restroom capacity matters a lot at the food distribution.** It has two restroom spots for 400 people. When people need to go more often, or each visit takes longer, restroom lines grow and more people leave. That is a useful warning for organizers, but the size of the effect rests on our estimates.
+- **With needs on, restroom capacity matters a lot at the food distribution.** When these runs were made it had two restroom spots for 400 people (four since version 9). When people need to go more often, or each visit takes longer, restroom lines grow and more people leave. That is a useful warning for organizers, but the size of the effect rests on our estimates.
 - **Energy settings change how many people leave worn out**, mostly in groups with children and people standing in long lines.
 - **Patience mainly changes how long people wait, not how many finish.** More patient visitors stay in line longer, so the median wait doubles while the share not finished barely moves.
 - With needs off, which is the default, the restroom and energy numbers have no effect.

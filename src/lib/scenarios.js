@@ -37,7 +37,7 @@ function foodDistribution() {
   settings.stations = [
     { ...settings.stations[0] },
     { ...settings.stations[1] },
-    place('restroom', 'restrooms', 'Restrooms', { spots: 2, visitPercent: 15 }),
+    place('restroom', 'restrooms', 'Restrooms', { spots: 4, visitPercent: 15 }),
     place('seating', 'seating', 'Rest area', { spots: 16, serviceSeconds: 600, visitPercent: 15 }),
   ];
   settings.visitorGroups = [
@@ -117,9 +117,9 @@ function careerFair() {
     objects: [
       door('entrance', 1, 0, 11, 1.5, 3),
       door('exit', 1, 38.5, 11, 1.5, 3),
-      // Registration volunteers stand between the desk and the wall, facing the students coming in.
-      at('registration', 4, 5, 1, 4, 'right'),
-      at('info', 4, 18, 2, 1, 'up'),
+      // Registration volunteers face the entrance; the line runs back toward the wall below the doors, clear of the booths.
+      at('registration', 8, 16, 1, 3, 'left'),
+      at('info', 3, 4, 1, 2, 'right'),
       // Booths face the aisle between the two rows.
       ...boothIds.map((id, i) => at(id, boothSpots[i][0], boothSpots[i][1], 3, 2, i < 3 ? 'down' : 'up')),
       at('restrooms', 34, 0, 4, 2.5, 'down'),
@@ -146,8 +146,8 @@ function festival() {
       place('food', 'food-1', 'Food trucks', { staff: 3, serviceSeconds: 60 }),
       place('food', 'food-2', 'Food stand', { staff: 3, serviceSeconds: 60 }),
       place('water', 'water', 'Water station', { spots: 3 }),
-      place('restroom', 'restrooms-1', 'Restrooms west', { spots: 6 }),
-      place('restroom', 'restrooms-2', 'Restrooms east', { spots: 6 }),
+      place('restroom', 'restrooms-1', 'Restrooms west', { spots: 10 }),
+      place('restroom', 'restrooms-2', 'Restrooms east', { spots: 10 }),
       place('stage', 'stage', 'Main stage', { spots: 400, startMinute: 60, endMinute: 150 }),
       place('merch', 'merch', 'Merchandise', { staff: 1, serviceSeconds: 60 }),
       place('photo', 'photo', 'Photo spot', { spots: 1 }),
@@ -209,7 +209,7 @@ function festival() {
       at('stage', 18, 1, 14, 4, 'down'),
       at('merch', 36, 21, 3, 1.5, 'down'),
       at('photo', 14, 22, 2, 2, 'down'),
-      at('games', 7, 18, 4, 4),
+      at('games', 26, 14, 5, 4),
       at('seating', 30, 27, 6, 4),
       at('firstaid', 46, 24, 2, 2, 'left'),
       piece('table', 1, 20, 28, 2, 1),
@@ -327,7 +327,8 @@ function schoolOrientation() {
       ...clubs.map((name, i) => place('booth', clubIds[i], name, { spots: 6, serviceSeconds: 180 })),
       place('merch', 'store', 'School store', { staff: 1 }),
       // Everyone leaves the talk at once, so the restrooms get a rush; two sets of 4 stalls.
-      place('restroom', 'restrooms', 'Restrooms', { spots: 8 }),
+      place('restroom', 'restrooms', 'Restrooms', { spots: 14 }),
+      place('restroom', 'restrooms-2', 'Restrooms by the store', { spots: 10 }),
       place('seating', 'cafeteria', 'Cafeteria tables', { spots: 30, serviceSeconds: 600 }),
     ],
     visitorGroups: [
@@ -341,7 +342,7 @@ function schoolOrientation() {
           stop('talk', 85),
           ...clubIds.map((id, i) => stop(id, [50, 40, 35, 30][i])),
           stop('store', 30),
-          stop('restrooms', 30),
+          stop(['restrooms', 'restrooms-2'], 30),
           stop('cafeteria', 25),
         ],
       },
@@ -366,11 +367,13 @@ function schoolOrientation() {
       piece('wall', 3, 28, 10, 12, 0.5),
       // The audience stands in the auditorium in front of the stage.
       at('talk', 13, 1, 14, 4, 'down'),
-      at('check-in', 5, 15, 1, 3, 'right'),
+      // Check-in volunteers face the entrance; the line runs back toward the wall above the doors.
+      at('check-in', 9, 17, 1, 2.5, 'left'),
       at('id-cards', 5, 25, 2, 1, 'up'),
       ...clubIds.map((id, i) => at(id, 11 + 6 * i, 14, 3, 2, 'down')),
       at('store', 12, 24.5, 3, 1.5, 'up'),
-      at('restrooms', 34, 12, 4, 2.5, 'down'),
+      at('restrooms', 37.5, 11, 2.5, 5, 'left'),
+      at('restrooms-2', 16, 26, 4, 2, 'up'),
       at('cafeteria', 20, 21, 6, 4),
       decor('scenery', 1, 2.5, 12, 1, 0.5, { item: 'sign', label: 'Check in here', icon: 'info' }),
       decor('scenery', 1, 30, 25, 0.5, 0.5, { item: 'plant' }),
@@ -400,6 +403,7 @@ function conference() {
       ...exhibitors.map((name, i) => place('booth', exhibitorIds[i], name, { spots: 5, serviceSeconds: 240 })),
       place('info', 'help', 'Help desk', { staff: 1 }),
       place('restroom', 'restrooms', 'Restrooms', { spots: 10 }),
+      place('restroom', 'restrooms-2', 'Restrooms north', { spots: 8 }),
       place('seating', 'lounge', 'Lounge', { spots: 30, serviceSeconds: 900 }),
     ],
     visitorGroups: [
@@ -412,7 +416,7 @@ function conference() {
           stop('coffee', 70),
           stop('keynote', 80),
           ...exhibitorIds.map((id, i) => stop(id, [45, 40, 35, 25][i])),
-          stop('restrooms', 35),
+          stop(['restrooms', 'restrooms-2'], 35),
           stop('lounge', 30),
           stop('help', 10),
         ],
@@ -421,7 +425,7 @@ function conference() {
         id: 'visitors',
         name: 'Exhibit hall visitors',
         share: 25,
-        stops: [stop(['badges-1', 'badges-2']), ...exhibitorIds.map((id, i) => stop(id, [60, 50, 40, 30][i])), stop('coffee', 40), stop('restrooms', 20)],
+        stops: [stop(['badges-1', 'badges-2']), ...exhibitorIds.map((id, i) => stop(id, [60, 50, 40, 30][i])), stop('coffee', 40), stop(['restrooms', 'restrooms-2'], 20)],
       },
     ],
   };
@@ -434,15 +438,16 @@ function conference() {
       decor('floor', 2, 31, 1, 12, 6, { material: 'stage' }),
       door('entrance', 1, 0, 13, 1.5, 4),
       door('exit', 1, 43.5, 13, 1.5, 4),
-      // Badge volunteers stand between the desk and the wall, facing people coming in.
-      at('badges-1', 5, 7, 1, 3, 'right'),
-      at('badges-2', 5, 20, 1, 3, 'right'),
+      // Badge volunteers face the entrance, one desk on each side of the way in.
+      at('badges-1', 8, 8, 1, 3, 'left'),
+      at('badges-2', 8, 19, 1, 3, 'left'),
       at('coffee', 18, 1, 4, 1.5, 'down'),
       at('keynote', 32, 2, 10, 4, 'down'),
       // Exhibitors face the aisle between the two rows.
       ...exhibitorIds.map((id, i) => at(id, [12, 24, 12, 24][i], [10, 10, 20, 20][i], 3, 2, i < 2 ? 'down' : 'up')),
       at('help', 8, 27, 2, 1, 'up'),
       at('restrooms', 39, 26, 5, 2.5, 'up'),
+      at('restrooms-2', 26, 0, 5, 2.5, 'down'),
       at('lounge', 33, 18, 6, 4),
       piece('table', 1, 23, 1.25, 2, 1),
       decor('scenery', 1, 17, 15, 3, 0.5, { item: 'banner', label: 'Exhibit hall' }),

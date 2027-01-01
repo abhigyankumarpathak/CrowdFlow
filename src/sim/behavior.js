@@ -105,6 +105,11 @@ export const BEHAVIOR = {
     label: 'Wait before trying a line again after giving up',
     source: 'Our estimate.',
   },
+  standMinutes: {
+    value: 3, range: [1, 15], step: 1, unit: 'min', group: 'lines',
+    label: 'Longest time standing in one spot before moving on',
+    source: 'Our estimate, so people waiting for something drift and browse instead of standing still.',
+  },
   frustrationLimit: {
     value: 2, range: [1, 6], step: 1, unit: 'waits', group: 'lines',
     label: 'Bad waits before people leave the event',
