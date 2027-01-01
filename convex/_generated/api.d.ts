@@ -11,6 +11,7 @@
 import type * as access from "../access.js";
 import type * as auth from "../auth.js";
 import type * as checks from "../checks.js";
+import type * as pictures from "../pictures.js";
 import type * as plans from "../plans.js";
 import type * as runs from "../runs.js";
 import type * as sharing from "../sharing.js";
@@ -26,6 +27,7 @@ declare const fullApi: ApiFromModules<{
   access: typeof access;
   auth: typeof auth;
   checks: typeof checks;
+  pictures: typeof pictures;
   plans: typeof plans;
   runs: typeof runs;
   sharing: typeof sharing;

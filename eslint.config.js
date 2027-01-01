@@ -13,6 +13,8 @@ export default [
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  // Convex functions read their settings, such as the API key, from the server's environment.
+  { files: ['convex/**/*.js'], languageOptions: { globals: { process: 'readonly' } } },
   { files: ['src/**/*.{js,jsx}'], ...reactHooks.configs.flat.recommended },
   { files: ['src/**/*.jsx'], ...reactRefresh.configs.vite },
   {

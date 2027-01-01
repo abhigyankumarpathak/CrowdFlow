@@ -149,4 +149,11 @@ export default defineSchema({
     comparison: comparisonValidator,
     createdAt: v.number(),
   }).index('by_plan', ['planId', 'createdAt']),
+
+  // Pictures read with AI: a count per person (account or browser) per day, and "all" for the whole site.
+  // Never the picture itself.
+  pictureReads: defineTable({ who: v.string(), day: v.string(), count: v.number() }).index('by_who_day', ['who', 'day']),
+
+  // What reading pictures has cost this month, in cents, so it stays under the cap.
+  aiSpend: defineTable({ month: v.string(), cents: v.number() }).index('by_month', ['month']),
 });

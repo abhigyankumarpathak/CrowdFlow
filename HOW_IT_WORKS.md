@@ -297,15 +297,25 @@ Turn on **Crowd density** above the venue to color the floor by how crowded it i
 
 ## Import from a picture
 
-Drawing a venue by hand takes time, so you can start from a picture instead:
+Drawing a venue by hand takes time, so you can start from a picture instead. Choose **Import from a picture** on the plans page or above a venue. There are two ways to read it.
 
-1. Choose **Import from a picture** on the plans page or above a venue, then **Copy prompt**.
-2. Paste the prompt into an AI chat you already use, such as Claude, ChatGPT or Gemini, and attach a photo, a screenshot or a floor plan. If the chat asks for a real measurement, such as the width of the room, give it one: sizes decide how far people walk.
-3. Bring the file back: drop it in, choose it, or paste the reply.
+**Read with AI** (the quickest way):
 
-**CrowdFlow never receives your picture and never calls an AI service.** The picture only goes to the chat you choose, so avoid pictures that show faces or private details. CrowdFlow only reads the small text file the chat writes.
+1. Choose or drop a photo, screenshot, sketch or floor plan.
+2. If you know the real width of the venue, enter it: sizes decide how far people walk.
+3. Choose **Read the picture**. It usually takes under a minute and a half.
 
-The file is treated as untrusted. CrowdFlow checks it in your browser and again when the plan is saved. It also explains anything it can't use, with a request you can paste back into the chat to fix it. Pieces that stick out of the room are pulled inside, and names are cleaned up. Before you save, the preview shows the venue, anything missing (such as an exit), the chat's notes about its guesses and the real width, which rescales everything.
+CrowdFlow sends a smaller copy of the picture to Anthropic's Claude (Sonnet 5.6) to read. The copy is made in your browser: at most 1,568 pixels across, which is all the AI needs, and redrawn so location data saved with a photo is left out. CrowdFlow doesn't store or log the picture; it only counts readings. Avoid pictures that show faces or private details. If pieces are missing or in the wrong place, **Read it again more carefully** uses Claude Opus 5.6, which is slower.
+
+Each person (an account, or a browser without one) can read 5 pictures a day. The whole site also has a daily and a monthly limit, so a shared link can't run up the cost. A reading that fails doesn't count.
+
+**Use your own AI chat** (free, no limit, and the way to go when reading is unavailable):
+
+1. Choose **Copy prompt**.
+2. Paste the prompt into an AI chat you already use, such as Claude, ChatGPT or Gemini, and attach the picture. If the chat asks for a real measurement, give it one.
+3. Bring the file back: drop it in, choose it, or paste the reply. This way the picture goes only to the chat you choose.
+
+Either way, the result is treated as untrusted. CrowdFlow checks it in your browser and again when the plan is saved, and explains anything it can't use. With your own chat, it gives you a request to paste back to fix it. Pieces that stick out of the room are pulled inside, and names are cleaned up. Before you save, the preview shows the venue, anything missing (such as an exit), the chat's notes about its guesses and the real width, which rescales everything.
 
 **The result is a starting point to check, not an exact copy.** The chat guesses sizes and positions, and it never guesses staff, service times or attendance; places start with one staff member and typical service times. You can create a new plan from the file or replace the venue of the plan you're in, and undo that right away.
 

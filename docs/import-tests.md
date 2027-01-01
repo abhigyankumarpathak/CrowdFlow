@@ -1,6 +1,14 @@
 # Import from a picture: test log
 
-CrowdFlow never reads pictures itself. An organizer's own AI chat reads the picture and writes a `crowdflow-venue.json` file, and CrowdFlow checks that file. So the import is only as good as the chat's reading, and this page records how well that works on real pictures.
+There are two ways to read a picture. **Read with AI** sends a smaller copy to Claude Sonnet 5.6 (Opus 5.6 for **Read it again more carefully**) through CrowdFlow's server. **Use your own AI chat** has the organizer's chat write a `crowdflow-venue.json` file. Both end in the same venue file and the same checks, so the import is only as good as the reading. This page records how well that works on real pictures.
+
+`src/lib/pictureRead.test.js` covers Read with AI with saved replies, so tests never call the API or cost anything:
+- a reply becomes a venue file that passes the usual checks and makes a plan
+- a picture that isn't a venue gives a plain reason, and a broken piece is caught
+- the reply schema uses only what structured outputs support
+- costs follow the model that answered, every early stop has plain words, and days are counted in UTC
+
+For Read with AI, add rows with "Sonnet 5.6" or "Opus 5.6 (careful)" as the AI chat, so the two models can be compared on the same pictures.
 
 ## What's already tested in code
 
