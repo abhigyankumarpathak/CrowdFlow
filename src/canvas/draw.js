@@ -486,17 +486,33 @@ function drawScenery(ctx, object, name, scale) {
     }
     case 'tent': {
       // A four-sided roof seen from above: see-through, so the people underneath still show.
+      const trim = main === look.main ? look.dark : main;
       ctx.fillStyle = 'rgba(248, 250, 252, 0.55)';
       ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = main === look.main ? look.dark : main;
-      ctx.lineWidth = Math.max(1.5, m(0.06));
-      ctx.strokeRect(x, y, w, h);
+      // Two of the four roof panels tinted, like a striped canopy, with faint ridges between them.
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = trim;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + w, y);
+      ctx.lineTo(x + w / 2, y + h / 2);
+      ctx.moveTo(x, y + h);
+      ctx.lineTo(x + w, y + h);
+      ctx.lineTo(x + w / 2, y + h / 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(30, 30, 30, 0.18)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.lineTo(x + w, y + h);
       ctx.moveTo(x + w, y);
       ctx.lineTo(x, y + h);
       ctx.stroke();
+      ctx.strokeStyle = trim;
+      ctx.lineWidth = Math.max(1.5, m(0.06));
+      ctx.strokeRect(x, y, w, h);
       break;
     }
     default:

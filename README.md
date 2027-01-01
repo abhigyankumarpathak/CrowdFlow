@@ -1,19 +1,22 @@
 # CrowdFlow
 
-CrowdFlow helps event organizers compare staffing plans before the doors open. Enter your event, draw the venue, watch a simulated crowd, and see how to share the same staff between stations for shorter waits.
+CrowdFlow helps event organizers compare staffing and layout plans before the doors open. Start from an example or an empty venue, build the space, watch a simulated crowd move through it from above or in 3D, and see how to share the same staff, or move a few tables, for shorter waits.
 
-This is a working prototype. **Try it:** https://crowdflow-wil6.onrender.com
+Built for the Diamond Challenge 2027, Business Innovation track. **Try it:** https://crowdflow-wil6.onrender.com
 
 For a plain-language explanation of what the site does and how, read [How CrowdFlow works](HOW_IT_WORKS.md).
 
 ## What it does
 
-- **Event setup:** attendance, length, arrival pattern, staff, service times and how many visitors use each station
-- **Venue editor:** add, drag and delete entrances, exits, walls, tables and displays, plus places from a catalog: staffed stations, self-service places such as restrooms, places to stay such as booths and seating, and scheduled talks
-- **Simulation:** people arrive alone or in groups, choose stations, walk around obstacles at their own pace, wait in line, get served and leave
-- **3D view:** watch the same simulation in 3D, from an orbiting camera, from overhead or walking through the room. The top view and the 3D view show one run, so they always match
-- **Results:** waits, longest line, people served per hour and people not finished
-- **Compare staffing:** tests ways to split the same staff and recommends the best one
+- **Examples:** seven estimated layouts that play in one click (food distribution, campus career fair, outdoor festival, stadium entrance, school orientation, conference, and a spring fair in a park), or an empty venue for your own event
+- **Event setup:** attendance, length, arrival pattern, opening time, staff, service times, visitor groups with their own stops, and the kind of crowd
+- **Venue builder:** a catalog with pictures, search and favorites; places, doors, walls, furniture and scenery at real size; painted floors that can be slow or closed; walkways, including one-way; lines shaped by hand with rope posts; names, colors and icons on anything; resize, turn, group, lock, duplicate, undo and zoom; indoors or outdoors with color themes; saved pieces to reuse in any plan
+- **Import from a picture:** your own AI chat reads a photo or floor plan and writes a venue file; CrowdFlow never sees the picture
+- **Simulation:** people arrive alone or in groups, walk around obstacles at their own pace, slow down in crowds, wait in line, get served and leave. **Lifelike visitors** judge lines by how they look, give up or come back later, visit booths, skip things and get tired, hungry or need a restroom
+- **Two views, one run:** the top view and the 3D view show the same simulation. Follow any person to see their traits and last decisions. Play at any speed and jump to any moment
+- **Heat map:** people per square meter, right now or the busiest minute, in both views
+- **Results:** waits, longest lines, people finished and not finished, a dashboard of charts, a CSV download and a printable summary
+- **Compare staffing and layout:** tries every way to share the same staff, and small moves of tables and places, then shows the best plan side by side with yours
 - **Accounts and sharing:** keep plans on every device, share a view-only link, and invite people to edit
 
 ## Run it on your computer
@@ -65,11 +68,11 @@ Checks: `npm test`, `npm run lint` and `npm run build`.
 
 ## Limits
 
-- Results are estimates that depend on the numbers you enter. They have not been compared with real events.
-- CrowdFlow does not show that a venue is safe. Follow your venue's rules and the fire code.
+- Results are estimates that depend on the numbers you enter. They have not been compared with real events. `docs/accuracy.md` compares the model with research where we could.
+- CrowdFlow does not show that a venue is safe, and the heat map's colors are display settings, not safety limits. Follow your venue's rules and the fire code. Emergency exits are drawn only; evacuations are not simulated.
 - Group sizes, walking speeds and pauses are estimates and can't be changed yet. Lifelike behavior numbers can be changed, and most are our estimates.
-- Crowding slows people down, but there is no crowding map yet. With Lifelike visitors off, people can walk through another station's line.
-- Very long lines may be drawn as a "+ more" label when they don't fit.
+- With Lifelike visitors off, people can walk through another station's line.
+- Saved pieces are kept in the browser they were saved in.
 - An account is optional. Without one, plans are linked to one browser.
 - Forgotten passwords can't be reset yet.
 - If two people change the same part of a plan at the same moment, the last change is kept.
