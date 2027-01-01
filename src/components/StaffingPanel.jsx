@@ -15,7 +15,7 @@ const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
  * screen, kept by the page so the downloads can include it. Without `onSave`,
  * new ones stay on this screen.
  */
-export function StaffingPanel({ settings, venue, network, saved, local, onLocal, onSave }) {
+export function StaffingPanel({ settings, venue, network, saved, local, onLocal, onSave, onWatch = null, onApply = null }) {
   const [progress, setProgress] = useState(null);
   const [notSaved, setNotSaved] = useState(false);
   const job = useRef(0);
@@ -81,14 +81,22 @@ export function StaffingPanel({ settings, venue, network, saved, local, onLocal,
             Compare again for a new answer.
           </p>
         )}
-        {upToDate && !running && <Comparison comparison={latest.comparison} stations={settings.stations} showGaveUp={Boolean(settings.patienceMinutes) && !settings.lifelike} />}
+        {upToDate && !running && (
+          <Comparison
+            comparison={latest.comparison}
+            stations={settings.stations}
+            showGaveUp={Boolean(settings.patienceMinutes) && !settings.lifelike}
+            onWatch={onWatch}
+            onApply={onApply}
+          />
+        )}
         {notSaved && <p className="mt-2 text-sm text-red-800">This comparison could not be saved.</p>}
       </div>
     </section>
   );
 }
 
-function Comparison({ comparison, stations: all, showGaveUp }) {
+function Comparison({ comparison, stations: all, showGaveUp, onWatch, onApply }) {
   const { headline, detail, rows, current, best, improved, trials, splitsTested, search } = comparison;
   const columns = all.flatMap((s, i) => (isStaffed(s) ? [i] : []));
   const stations = columns.map((i) => all[i]);
@@ -105,6 +113,20 @@ function Comparison({ comparison, stations: all, showGaveUp }) {
       </div>
       <div id={tableId} hidden={!open}>
         <p className="mt-1 max-w-prose">{detail}</p>
+        {improved && (onWatch || onApply) && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {onWatch && (
+              <button type="button" className="btn" onClick={() => onWatch(comparison)}>
+                Watch side by side
+              </button>
+            )}
+            {onApply && (
+              <button type="button" className="btn btn-primary" onClick={() => onApply(comparison)}>
+                Use this staffing
+              </button>
+            )}
+          </div>
+        )}
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm tabular-nums">
             <caption className="pb-2 text-left text-neutral-600">

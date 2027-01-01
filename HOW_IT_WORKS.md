@@ -29,7 +29,7 @@ This describes the site as it is now. [What comes next](#what-comes-next) lists 
 | 3D view | Watch the same run in 3D from an orbiting camera, from overhead, or walking through the room at eye level. Staff stand behind each station. Editing stays in the top view |
 | Heat map | Color the floor by how many people stand in each square meter, right now or at the busiest minute so far, in both views. [More below](#heat-map) |
 | Results | See average, middle and long waits, the longest line, the busiest spot, people finished per hour, and people not finished. Charts show the line at each place over time, how long people waited, people arriving, finishing and leaving over time, and the busiest spot over time, for everyone or one visitor group. Every chart can show its numbers as a table |
-| Compare staffing | Find the best way to share the same number of staff |
+| Compare staffing | Find the best way to share the same number of staff. Watch your plan and the suggested one side by side, in step, with exactly the same arrivals, see how every measure changed (results that got worse are labeled as clearly as those that got better), and use the suggested staffing with one click, which you can undo |
 | Download results | Download a spreadsheet (CSV) with the plan, every result and the staffing comparison, or print a one- to two-page summary or save it as a PDF |
 | Accounts | Open your plans on any device. This is optional |
 | Sharing | Send a view-only link, or invite people to edit with you live |
@@ -287,5 +287,4 @@ The file is treated as untrusted. CrowdFlow checks it in your browser and again 
 
 The goal is for building an event to feel like building your own theme park in a game, with numbers you can plan with:
 
-- Side-by-side comparisons
 - Layout suggestions, more lifelike animation, and more ways to decorate a venue

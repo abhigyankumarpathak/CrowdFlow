@@ -10,6 +10,9 @@ import { ResultsPanel } from '../components/ResultsPanel';
 import { SharePanel } from '../components/SharePanel';
 import { StaffingPanel } from '../components/StaffingPanel';
 import { VenueEditor } from '../editor/VenueEditor';
+import { BeforeAfter } from '../components/BeforeAfter';
+import { withStaff } from '../sim/compare';
+import { isStaffed } from '../sim/places';
 import { addAnother } from '../editor/objects';
 import { SEED } from '../lib/defaults';
 import { usePlanDraft } from '../lib/usePlanDraft';
@@ -49,7 +52,8 @@ function PlanWorkspace({ plan, workspaceId }) {
   const [sharing, setSharing] = useState(false);
   const [localRun, setLocalRun] = useState(null);
   const [importing, setImporting] = useState(false);
-  const [replaced, setReplaced] = useState(false); // the venue was just replaced from a picture
+  const [notice, setNotice] = useState(null); // a big change that can be undone from a floating bar
+  const [watching, setWatching] = useState(false); // before and after, side by side
   const createPlan = useMutation(api.plans.create);
   const target = { workspaceId, planId: plan._id };
   const saved = useQuery(api.runs.latest, target);
@@ -59,6 +63,15 @@ function PlanWorkspace({ plan, workspaceId }) {
     () => buildVenue(venue, settings.stations, { avoidLines: Boolean(settings.lifelike) }),
     [venue, settings.stations, settings.lifelike],
   );
+  const comparison = currentComparison(localRun, saved, settings, venue);
+  // The comparison object stays the same until a new comparison, so the side-by-side run isn't restarted.
+  const suggested = useMemo(() => (comparison ? withStaff(settings, comparison.best.staff) : null), [settings, comparison]);
+
+  function applyStaffing(chosen) {
+    change({ settings: withStaff(settings, chosen.best.staff) });
+    setWatching(false);
+    setNotice(`Staffing changed: ${staffText(settings, chosen.best.staff)}.`);
+  }
 
   return (
     <>
@@ -95,7 +108,26 @@ function PlanWorkspace({ plan, workspaceId }) {
             local={localRun}
             onLocal={setLocalRun}
             onSave={(run) => saveRun({ ...target, seed: SEED, ...run })}
+            onWatch={() => setWatching(true)}
+            onApply={applyStaffing}
           />
+          {watching && comparison?.improved && (
+            <BeforeAfter
+              before={{ label: 'Your plan', detail: staffText(settings, comparison.current.staff), settings, venue, network }}
+              after={{
+                label: 'Suggested',
+                detail: staffText(settings, comparison.best.staff),
+                settings: suggested,
+                venue,
+                network,
+              }}
+              seed={SEED}
+              averages={{ before: comparison.current, after: comparison.best, trials: comparison.trials }}
+              applyLabel="Use the suggested staffing"
+              onApply={() => applyStaffing(comparison)}
+              onClose={() => setWatching(false)}
+            />
+          )}
           <VenueEditor
             settings={settings}
             venue={venue}
@@ -110,7 +142,7 @@ function PlanWorkspace({ plan, workspaceId }) {
             venue={venue}
             network={network}
             seed={SEED}
-            comparison={currentComparison(localRun, saved, settings, venue)}
+            comparison={comparison}
           />
         </div>
       </main>
@@ -128,22 +160,30 @@ function PlanWorkspace({ plan, workspaceId }) {
           const next = { ...settings, ...imported.settings };
           if (!imported.settings.visitorGroups) delete next.visitorGroups;
           change({ settings: next, venue: imported.venue });
-          setReplaced(true);
+          setNotice('The venue was replaced with the one from your picture.');
           setImporting(false);
         }}
       />
-      {replaced && (
+      {notice && (
         <UndoBar
-          message="The venue was replaced with the one from your picture."
+          message={notice}
           onUndo={() => {
             undoStep();
-            setReplaced(false);
+            setNotice(null);
           }}
-          onDismiss={() => setReplaced(false)}
+          onDismiss={() => setNotice(null)}
         />
       )}
     </>
   );
+}
+
+/** "4 at Check-in, 2 at Pickup" for a way of sharing staff. */
+function staffText(settings, staff) {
+  return settings.stations
+    .map((s, i) => (isStaffed(s) ? `${staff[i]} at ${s.name}` : null))
+    .filter(Boolean)
+    .join(', ');
 }
 
 /**
