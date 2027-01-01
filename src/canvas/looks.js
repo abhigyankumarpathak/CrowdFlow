@@ -29,6 +29,50 @@ export const OUTDOOR = {
   fenceTop: '#5c4f3f',
 };
 
+/**
+ * Color themes for the whole venue: the floor, walls, inside walls and
+ * tables, indoors and out. Names, signs and people keep their own colors, and
+ * every name sits on a white tag, so text stays readable on every theme.
+ */
+export const THEMES = {
+  classic: { label: 'Classic', room: {}, outdoor: {} },
+  warm: {
+    label: 'Warm',
+    room: { floor: '#d4bf9f', floorFromAbove: '#e0ceb2', wall: '#efe3d0', trim: '#7a5c43', divider: '#cbb494', tableTop: '#c8a47a', outside: '#e8e0d4' },
+    outdoor: { ground: '#a9b56d', groundFromAbove: '#b6c17a', fence: '#8a6a48', fenceTop: '#5f4530', outside: '#d3d1b4' },
+  },
+  cool: {
+    label: 'Cool',
+    room: { floor: '#c9d1d8', floorFromAbove: '#d7dee4', wall: '#e4e9ee', trim: '#56677a', divider: '#b6c1cb', tableTop: '#d3d9df', outside: '#dfe4e9' },
+    outdoor: { ground: '#8db497', groundFromAbove: '#9bbfa3', fence: '#66727e', fenceTop: '#48525d', outside: '#c5d1cb' },
+  },
+  bright: {
+    label: 'Bright',
+    room: { floor: '#e8e6e1', floorFromAbove: '#f3f1ed', wall: '#fbfaf7', trim: '#9a958e', divider: '#dad6cf', tableTop: '#ebe4d9', outside: '#eef0f2' },
+    outdoor: { ground: '#acd08f', groundFromAbove: '#b9d99d', fence: '#a08d74', fenceTop: '#7d6b55', outside: '#dbe5d2' },
+  },
+  evening: {
+    label: 'Evening',
+    room: {
+      floor: '#6c6864',
+      floorFromAbove: '#7a7672',
+      wall: '#8a857f',
+      trim: '#3a3633',
+      divider: '#5b5651',
+      tableTop: '#a58d72',
+      outside: '#4a4d52',
+      grid: 'rgba(255, 255, 255, 0.08)',
+    },
+    outdoor: { ground: '#5f7a4f', groundFromAbove: '#6b875a', fence: '#5a4a3a', fenceTop: '#3d3228', outside: '#3f4a3c' },
+  },
+};
+
+/** The room and outdoor colors of a venue, from its theme. Missing or unknown means classic. */
+export function venueLook(venue) {
+  const theme = THEMES[venue?.theme] ?? THEMES.classic;
+  return { room: { ...ROOM, ...theme.room }, outdoor: { ...OUTDOOR, ...theme.outdoor } };
+}
+
 /** Painted floors, in both views. An organizer's own color replaces these. */
 export const FLOOR_LOOK = {
   grass: '#8fb36f',

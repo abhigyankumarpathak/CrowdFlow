@@ -196,7 +196,15 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
                 Import from a picture
               </button>
             )}
-            <VenueSize venue={venue} onResize={(width, height) => onChange({ venue: resizeVenue(venue, width, height) })} />
+            <VenueSize
+              venue={venue}
+              onResize={(width, height) => onChange({ venue: resizeVenue(venue, width, height) })}
+              onLook={(changes) => {
+                const next = { ...venue, ...changes };
+                for (const key of Object.keys(changes)) if (changes[key] === undefined) delete next[key];
+                onChange({ venue: next });
+              }}
+            />
           </div>
         ) : (
           <p className="text-sm text-neutral-600">

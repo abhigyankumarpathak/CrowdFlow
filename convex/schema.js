@@ -52,6 +52,7 @@ export const venueValidator = v.object({
   width: v.number(),
   height: v.number(),
   outdoor: v.optional(v.boolean()), // grass and a fence instead of a floor and walls
+  theme: v.optional(v.string()), // the venue's colors, such as 'warm'; missing means classic
   objects: v.array(
     v.object({
       id: v.string(),

@@ -1,7 +1,7 @@
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
 import { isGround } from '../sim/floors';
-import { FLOOR_LOOK, OUTDOOR, ROOM, ROOM_WALL, ROPE_LOOK, SCENERY_LOOK, WALKWAY_LOOK, lookOf, ropeLines, onWhite, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
+import { FLOOR_LOOK, OUTDOOR, ROOM, ROOM_WALL, ROPE_LOOK, venueLook, SCENERY_LOOK, WALKWAY_LOOK, lookOf, ropeLines, onWhite, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
 
 /** Colors of each kind of object, shared with the 3D view. */
 export const OBJECT_STYLE = {
@@ -31,14 +31,18 @@ const FONT = 'system-ui, sans-serif';
 const SHADOW = 'rgba(20, 24, 28, 0.28)';
 
 const speckles = {};
+// The colors of the venue being painted, from its theme. Previews use the classic colors.
+let room = ROOM;
+let yard = OUTDOOR;
 /** The same speckled floor, or grass, as the 3D view, as a repeating pattern. */
 function floorPattern(ctx, outdoor) {
-  const key = outdoor ? 'grass' : 'floor';
+  const base = outdoor ? yard.groundFromAbove : room.floorFromAbove;
+  const key = `${outdoor ? 'grass' : 'floor'}${base}`;
   if (!speckles[key]) {
     const speckle = document.createElement('canvas');
     speckle.width = speckle.height = 128;
     const c = speckle.getContext('2d');
-    c.fillStyle = outdoor ? OUTDOOR.groundFromAbove : ROOM.floorFromAbove;
+    c.fillStyle = base;
     c.fillRect(0, 0, 128, 128);
     for (let i = 0; i < (outdoor ? 1400 : 650); i++) {
       const v = Math.sin(i * 91.7) * 43758.5453;
@@ -99,7 +103,7 @@ function drawObject(ctx, object, name, scale, look) {
   const own = object.color;
   if (object.type === 'wall') {
     raised(ctx, scale, () => {
-      ctx.fillStyle = own ?? ROOM.divider;
+      ctx.fillStyle = own ?? room.divider;
       ctx.fillRect(x, y, w, h);
     });
     ctx.strokeStyle = 'rgba(255,255,255,0.5)';
@@ -107,7 +111,7 @@ function drawObject(ctx, object, name, scale, look) {
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   } else if (object.type === 'table') {
     raised(ctx, scale, () => {
-      ctx.fillStyle = own ?? ROOM.tableTop;
+      ctx.fillStyle = own ?? room.tableTop;
       roundRect(ctx, x, y, w, h, m(0.04));
       ctx.fill();
     });
@@ -570,6 +574,16 @@ export function drawVenue(ctx, venue, names, scale, looks = new Map()) {
 }
 
 function paintVenue(ctx, venue, names, scale, looks) {
+  ({ room, outdoor: yard } = venueLook(venue));
+  try {
+    paintVenueIn(ctx, venue, names, scale, looks);
+  } finally {
+    room = ROOM;
+    yard = OUTDOOR;
+  }
+}
+
+function paintVenueIn(ctx, venue, names, scale, looks) {
   const width = venue.width * scale;
   tagRoom = width;
   const height = venue.height * scale;
@@ -581,7 +595,7 @@ function paintVenue(ctx, venue, names, scale, looks) {
   const grounds = venue.objects.filter(isGround).sort((a, b) => (a.type === 'walkway') - (b.type === 'walkway'));
   for (const object of grounds) drawGround(ctx, object, names.get(object.id) ?? '', scale);
 
-  ctx.strokeStyle = ROOM.grid;
+  ctx.strokeStyle = room.grid;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let x = 1; x < venue.width; x++) {
@@ -609,19 +623,19 @@ function paintVenue(ctx, venue, names, scale, looks) {
         // A fence: a rail with posts every 2.5 meters.
         const across = side === 'top' || side === 'bottom';
         const rail = Math.max(2, t * 0.45);
-        ctx.fillStyle = OUTDOOR.fence;
+        ctx.fillStyle = yard.fence;
         if (across) ctx.fillRect(x, y + (h - rail) / 2, w, rail);
         else ctx.fillRect(x + (w - rail) / 2, y, rail, h);
-        ctx.fillStyle = OUTDOOR.fenceTop;
+        ctx.fillStyle = yard.fenceTop;
         for (let d = 0; d <= (across ? w : h); d += 2.5 * scale) {
           if (across) ctx.fillRect(x + d - rail, y, rail * 2, h);
           else ctx.fillRect(x, y + d - rail, w, rail * 2);
         }
         continue;
       }
-      ctx.fillStyle = ROOM.wall;
+      ctx.fillStyle = room.wall;
       ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = ROOM.trim;
+      ctx.fillStyle = room.trim;
       const edge = Math.max(1, t * 0.22);
       if (side === 'top') ctx.fillRect(x, y + h - edge, w, edge);
       if (side === 'bottom') ctx.fillRect(x, y, w, edge);

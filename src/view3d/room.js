@@ -21,7 +21,7 @@ import {
 } from 'three';
 import { OBJECT_STYLE, paintGround } from '../canvas/draw';
 import { isGround } from '../sim/floors';
-import { OUTDOOR, ROOM, ROPE_LOOK, SCENERY_LOOK, doorGaps, onWhite, readableText, ropeLines, tint, wallStretches } from '../canvas/looks';
+import { OUTDOOR, ROOM, ROPE_LOOK, SCENERY_LOOK, doorGaps, onWhite, readableText, ropeLines, tint, venueLook, wallStretches } from '../canvas/looks';
 
 /** The room and its furniture, built from the plan. Meters; the plan's y is z here. */
 
@@ -32,6 +32,9 @@ const PLACE_HEIGHTS = { booth: 2.2, stage: 0.6, room: 2.3, area: 0.5 };
 const DOOR_HEIGHT = 2.3;
 
 const lit = (color, extra) => new MeshLambertMaterial({ color, ...extra });
+// The colors of the venue being built, from its theme.
+let room = ROOM;
+let yard = OUTDOOR;
 
 function box(w, h, d, material) {
   return new Mesh(new BoxGeometry(w, h, d), material);
@@ -57,7 +60,7 @@ function canvasTexture(width, height, paint) {
 /** Repeatable speckled floor. A fixed pattern, not random, so it looks the same every time. */
 function floorTexture(outdoor) {
   const texture = canvasTexture(256, 256, (c, w, h) => {
-    c.fillStyle = outdoor ? OUTDOOR.ground : ROOM.floor;
+    c.fillStyle = outdoor ? yard.ground : room.floor;
     c.fillRect(0, 0, w, h);
     for (let i = 0; i < (outdoor ? 5200 : 2600); i++) {
       const v = Math.sin(i * 91.7) * 43758.5453;
@@ -149,17 +152,17 @@ function buildObject(object, style, name, shadow, look) {
     piece.add(blob);
   };
   if (object.type === 'wall') {
-    const wall = box(w, HEIGHTS.wall, h, lit(own ?? ROOM.divider));
+    const wall = box(w, HEIGHTS.wall, h, lit(own ?? room.divider));
     wall.position.y = HEIGHTS.wall / 2;
     ground(w + 0.8, h + 0.8);
     piece.add(wall);
   } else if (object.type === 'table') {
     ground(w * 1.3, h * 1.4);
-    const top = box(w, 0.05, h, lit(own ?? ROOM.tableTop));
+    const top = box(w, 0.05, h, lit(own ?? room.tableTop));
     top.position.y = HEIGHTS.table;
     piece.add(top);
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const leg = box(0.05, HEIGHTS.table, 0.05, lit(ROOM.tableLeg));
+      const leg = box(0.05, HEIGHTS.table, 0.05, lit(room.tableLeg));
       leg.position.set(sx * (w / 2 - 0.08), HEIGHTS.table / 2, sz * (h / 2 - 0.08));
       piece.add(leg);
     }
@@ -171,7 +174,7 @@ function buildObject(object, style, name, shadow, look) {
     const color = look?.color ?? style.fill;
     const sign = new MeshBasicMaterial({ map: signTexture(name, color) });
     const side = lit(color);
-    const top = lit(ROOM.counterTop);
+    const top = lit(room.counterTop);
     const faces = w >= h ? [side, side, top, side, sign, sign] : [sign, sign, top, side, side, side];
     const counter = new Mesh(new BoxGeometry(w, HEIGHTS.station, h), faces);
     counter.position.y = HEIGHTS.station / 2;
@@ -361,6 +364,16 @@ function buildPlace(piece, { w, h }, { color, style, category }, ground) {
  * camera can be lowered to show the inside, like a dollhouse.
  */
 export function buildRoom(venue, names, shadow, looks = new Map()) {
+  ({ room, outdoor: yard } = venueLook(venue));
+  try {
+    return buildRoomIn(venue, names, shadow, looks);
+  } finally {
+    room = ROOM;
+    yard = OUTDOOR;
+  }
+}
+
+function buildRoomIn(venue, names, shadow, looks) {
   const { width, height } = venue;
   const root = new Group();
 
@@ -369,7 +382,7 @@ export function buildRoom(venue, names, shadow, looks = new Map()) {
   floorMap.repeat.set(width / 6, height / 6);
   const floor = flat(width, height, lit('#ffffff', { map: floorMap }), 0);
   floor.position.set(width / 2, 0, height / 2);
-  const outside = flat(400, 400, lit(outdoor ? OUTDOOR.outside : ROOM.outside), -0.02);
+  const outside = flat(400, 400, lit(outdoor ? yard.outside : room.outside), -0.02);
   outside.position.set(width / 2, -0.02, height / 2);
   root.add(outside, floor, gridLines(width, height));
   // Outdoors, a low fence stands in for the walls; there is no ceiling or wall over the gates.
@@ -384,8 +397,8 @@ export function buildRoom(venue, names, shadow, looks = new Map()) {
   ].map((side) => {
     const tall = new Group();
     const low = new Group();
-    const paint = lit(outdoor ? OUTDOOR.fence : ROOM.wall);
-    const trim = lit(outdoor ? OUTDOOR.fenceTop : ROOM.trim);
+    const paint = lit(outdoor ? yard.fence : room.wall);
+    const trim = lit(outdoor ? yard.fenceTop : room.trim);
     // Stretches that reach a corner run on past it, so the corners close.
     const stretches = wallStretches(venue, side.name).map(([a, b]) => [
       a <= 0 ? -0.2 : a,

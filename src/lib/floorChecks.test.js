@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkVenue } from '../../convex/checks';
+import { THEME_NAMES, checkVenue } from '../../convex/checks';
+import { THEMES } from '../canvas/looks';
 import { exampleVenue } from './defaults';
 
 const withObjects = (...objects) => {
@@ -17,5 +18,13 @@ describe('saving floors and walkways', () => {
     expect(() => checkVenue(withObjects({ id: 'f', type: 'floor', material: 'lava', x: 1, y: 1, w: 4, h: 4 }))).toThrow();
     expect(() => checkVenue(withObjects({ id: 'f', type: 'floor', material: 'grass', walk: 'fast', x: 1, y: 1, w: 4, h: 4 }))).toThrow();
     expect(() => checkVenue(withObjects({ id: 't', type: 'table', oneWay: 'up', x: 1, y: 1, w: 2, h: 1 }))).toThrow();
+  });
+});
+
+describe('color themes', () => {
+  it('are the same ones the database accepts', () => {
+    expect(Object.keys(THEMES)).toEqual(THEME_NAMES);
+    expect(() => checkVenue({ ...exampleVenue(), theme: 'warm' })).not.toThrow();
+    expect(() => checkVenue({ ...exampleVenue(), theme: 'neon' })).toThrow();
   });
 });

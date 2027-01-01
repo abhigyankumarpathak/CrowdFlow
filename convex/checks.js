@@ -83,8 +83,12 @@ export function checkSettings(s) {
   }
 }
 
+/** The venue color themes, by name. The same names as THEMES in src/canvas/looks.js. */
+export const THEME_NAMES = ['classic', 'warm', 'cool', 'bright', 'evening'];
+
 export function checkVenue(venue) {
   inRange(venue.width, 5, 200, 'Venue width');
+  if (venue.theme !== undefined && !THEME_NAMES.includes(venue.theme)) throw new ConvexError('Unknown color theme.');
   inRange(venue.height, 5, 200, 'Venue height');
   inRange(venue.objects.length, 0, LIMITS.objects, 'Number of objects');
   const ids = new Set();
