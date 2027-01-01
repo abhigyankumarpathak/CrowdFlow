@@ -85,6 +85,8 @@ export function checkSettings(s) {
 
 /** The venue color themes, by name. The same names as THEMES in src/canvas/looks.js. */
 export const THEME_NAMES = ['classic', 'warm', 'cool', 'bright', 'evening'];
+/** The icons an object can show. The same names as ICONS in src/canvas/icons.js. */
+export const ICON_NAMES = ['info', 'food', 'drink', 'restroom', 'firstaid', 'music', 'star', 'heart', 'arrow', 'alert'];
 
 export function checkVenue(venue) {
   inRange(venue.width, 5, 200, 'Venue width');
@@ -115,6 +117,7 @@ export function checkVenue(venue) {
         inRange(point[1], 0, venue.height, 'Line corner y');
       }
     }
+    if (o.icon !== undefined && !ICON_NAMES.includes(o.icon)) throw new ConvexError('Unknown icon.');
     if (o.label !== undefined) inRange(o.label.trim().length, 1, 40, 'Label length');
     if (o.color !== undefined && !/^#[0-9a-f]{6}$/.test(o.color)) throw new ConvexError('Colors must look like #1e3a8a.');
     if (o.group !== undefined && (o.group.length < 1 || o.group.length > 64)) throw new ConvexError('Invalid group.');

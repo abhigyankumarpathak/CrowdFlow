@@ -1,6 +1,7 @@
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
 import { isGround } from '../sim/floors';
+import { drawIcon } from './icons';
 import { FLOOR_LOOK, OUTDOOR, ROOM, ROOM_WALL, ROPE_LOOK, venueLook, SCENERY_LOOK, WALKWAY_LOOK, lookOf, ropeLines, onWhite, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
 
 /** Colors of each kind of object, shared with the 3D view. */
@@ -678,6 +679,13 @@ function paintVenueIn(ctx, venue, names, scale, looks) {
   for (const object of venue.objects) if (object.queue) drawRopes(ctx, object, scale);
   for (const object of objects) {
     if (OBJECT_STYLE[object.type]) drawObject(ctx, object, names.get(object.id) ?? '', scale, looks.get(object.id));
+  }
+  // The organizer's icons, in a corner of each object so they never cover its name.
+  const size = Math.max(14, Math.min(22, scale * 0.6));
+  for (const object of venue.objects) {
+    if (!object.icon) continue;
+    const color = onWhite(object.color ?? looks.get(object.id)?.color ?? '#1d1d1f');
+    drawIcon(ctx, object.icon, object.x * scale + size / 2 + 1, object.y * scale + size / 2 + 1, size, color);
   }
 }
 

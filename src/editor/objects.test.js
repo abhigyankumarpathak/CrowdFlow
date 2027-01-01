@@ -319,3 +319,13 @@ describe('lines shaped by hand', () => {
     expect(copy.queue).toEqual([[8.75, 7.25], [12.75, 7.25]]);
   });
 });
+
+describe('copies', () => {
+  it('keep a floor’s finish, walking, icon and color', () => {
+    const venue = exampleVenue();
+    venue.objects.push({ id: 'f', type: 'floor', material: 'sand', walk: 'slow', icon: 'alert', color: '#ca8a04', x: 2, y: 8, w: 4, h: 4 });
+    const next = duplicateObjects({ settings: exampleSettings(), venue }, ['f']);
+    const copy = next.venue.objects.find((o) => o.id === next.ids[0]);
+    expect(copy).toMatchObject({ type: 'floor', material: 'sand', walk: 'slow', icon: 'alert', color: '#ca8a04' });
+  });
+});

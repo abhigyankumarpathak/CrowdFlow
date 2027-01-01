@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { ICONS } from '../canvas/icons';
 import { FLOORS, FLOOR_WALK, ONE_WAY } from '../sim/floors';
 import { SCENERY } from '../sim/scenery';
 import { MIN_SIDE, rotateObject, setSize } from './objects';
@@ -42,6 +43,7 @@ export function ObjectTools({
         {object.type !== 'station' && <LabelField value={object.label ?? ''} placeholder={name} onChange={onLabel} />}
         <ColorField value={color} hasOwn={object.type === 'station' ? color !== undefined : Boolean(object.color)} onChange={onColor} />
       </div>
+      <IconField value={object.icon} onChange={(icon) => onSet({ icon })} />
       <div className="flex flex-wrap items-end gap-2">
         <SizeField label="Width (m)" value={object.w} max={venue.width} disabled={locked} onChange={(w) => onChange(setSize(object, w, object.h, venue))} />
         <SizeField label="Length (m)" value={object.h} max={venue.height} disabled={locked} onChange={(h) => onChange(setSize(object, object.w, h, venue))} />
@@ -114,6 +116,35 @@ export function LockIcon({ open = false, className = 'size-4' }) {
       <rect x="4" y="9" width="12" height="8" rx="1.5" />
       <path d={open ? 'M7 9V6.5a3 3 0 0 1 5.8-1' : 'M7 9V6.5a3 3 0 0 1 6 0V9'} />
     </svg>
+  );
+}
+
+/** An icon shown in a corner of the object in both views, or none. */
+function IconField({ value, onChange }) {
+  return (
+    <fieldset>
+      <legend className="text-sm">Icon</legend>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        <button type="button" className={`btn ${!value ? 'btn-on' : ''}`} aria-pressed={!value} onClick={() => onChange(undefined)}>
+          None
+        </button>
+        {Object.entries(ICONS).map(([key, icon]) => (
+          <button
+            key={key}
+            type="button"
+            className={`btn px-2.5 ${value === key ? 'btn-on' : ''}`}
+            aria-pressed={value === key}
+            aria-label={icon.label}
+            title={icon.label}
+            onClick={() => onChange(key)}
+          >
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={icon.path} />
+            </svg>
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

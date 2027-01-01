@@ -20,6 +20,7 @@ import {
   Vector3,
 } from 'three';
 import { OBJECT_STYLE, paintGround } from '../canvas/draw';
+import { drawIcon } from '../canvas/icons';
 import { isGround } from '../sim/floors';
 import { OUTDOOR, ROOM, ROPE_LOOK, SCENERY_LOOK, doorGaps, onWhite, readableText, ropeLines, tint, venueLook, wallStretches } from '../canvas/looks';
 
@@ -91,6 +92,14 @@ function ceilingTexture(width, depth) {
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.repeat.set(width / 4, depth / 4);
   return texture;
+}
+
+/** An organizer's icon on a round badge that always faces the camera, `size` meters across. */
+function makeIcon(key, color, size = 0.8) {
+  const texture = canvasTexture(128, 128, (c) => drawIcon(c, key, 64, 64, 120, color));
+  const sprite = new Sprite(new SpriteMaterial({ map: texture, transparent: true }));
+  sprite.scale.set(size, size, 1);
+  return sprite;
 }
 
 /** A label that always faces the camera. Its height in the scene is `size` meters. */
@@ -456,9 +465,15 @@ function buildRoomIn(venue, names, shadow, looks) {
     patch.position.x = object.x + object.w / 2;
     patch.position.z = object.y + object.h / 2;
     root.add(patch);
+    if (object.icon) {
+      const icon = makeIcon(object.icon, onWhite(object.color ?? '#1d1d1f'));
+      icon.position.set(object.x + object.w / 2, 0.35, object.y + object.h / 2);
+      labels.push(icon);
+      root.add(icon);
+    }
     if (!object.label) return;
     const label = makeLabel(names.get(object.id) ?? object.label);
-    label.position.set(object.x + object.w / 2, 0.9, object.y + object.h / 2);
+    label.position.set(object.x + object.w / 2, object.icon ? 1.2 : 0.9, object.y + object.h / 2);
     labels.push(label);
     root.add(label);
   });
@@ -469,10 +484,18 @@ function buildRoomIn(venue, names, shadow, looks) {
     const name = names.get(object.id) ?? '';
     const look = looks.get(object.id);
     root.add(buildObject(object, style, name, shadow, look));
+    if (object.icon) {
+      const icon = makeIcon(object.icon, onWhite(object.color ?? look?.color ?? '#1d1d1f'));
+      const top = (look && PLACE_HEIGHTS[look.style]) ?? HEIGHTS[object.type] ?? 1;
+      icon.position.set(object.x + object.w / 2, top + 0.15, object.y + object.h / 2);
+      labels.push(icon);
+      root.add(icon);
+    }
     if (object.type === 'wall' || (object.type === 'table' && !object.label) || object.type === 'scenery') continue;
     const label = makeLabel(name, { color: look?.color ?? object.color ?? style.text });
     const top = (look && PLACE_HEIGHTS[look.style]) ?? HEIGHTS[object.type] ?? DOOR_HEIGHT;
-    label.position.set(object.x + object.w / 2, top + 0.6, object.y + object.h / 2);
+    // With an icon, the name floats above it.
+    label.position.set(object.x + object.w / 2, top + 0.6 + (object.icon ? 0.45 : 0), object.y + object.h / 2);
     labels.push(label);
     root.add(label);
   }

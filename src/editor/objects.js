@@ -180,7 +180,10 @@ export function duplicateObjects(plan, ids) {
         ? addObject(next, { type: 'station', w: object.w, h: object.h }, { copyOf: object.stationId, ...(fits ? { at: spot } : { near: object }) })
         : addObject(next, { type: object.type, item: object.item, w: object.w, h: object.h }, fits ? { at: spot } : { near: object });
     if (!added) break; // a plan holds up to 12 places
-    const own = { ...(object.label && { label: object.label }), ...(object.color && { color: object.color }) };
+    // A copy keeps everything the organizer chose, such as its name, color, icon and floor finish.
+    const own = {};
+    for (const key of OWN_KEYS) if (object[key] !== undefined) own[key] = object[key];
+    if (object.type === 'station') delete own.label;
     if (object.queue) {
       const copy = added.venue.objects.find((o) => o.id === added.id);
       own.queue = carryQueue(object, { ...copy, queue: object.queue }, added.venue).queue;
@@ -390,7 +393,7 @@ export function insertPiece(plan, piece, at) {
   for (const stored of piece.objects) {
     const spot = { x: stored.x + x0, y: stored.y + y0 };
     const own = {};
-    for (const key of ['item', 'label', 'color', 'material', 'walk', 'oneWay']) if (stored[key] !== undefined) own[key] = stored[key];
+    for (const key of OWN_KEYS) if (stored[key] !== undefined) own[key] = stored[key];
     if (stored.group) {
       if (!groups.has(stored.group)) groups.set(stored.group, crypto.randomUUID());
       own.group = groups.get(stored.group);
@@ -411,6 +414,9 @@ export function insertPiece(plan, piece, at) {
   }
   return { ...next, ids };
 }
+
+/** What an organizer can set on an object, kept when it is copied or saved as a piece. */
+const OWN_KEYS = ['item', 'label', 'color', 'icon', 'material', 'walk', 'oneWay'];
 
 /** Smallest and largest venue, in meters. */
 export const VENUE_SIZE = [10, 150];
