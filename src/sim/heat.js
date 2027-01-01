@@ -62,6 +62,9 @@ export function createHeat(simulation) {
   const peak = new Float32Array(size);
   const recent = Array.from({ length: HEAT_AVERAGE }, () => new Float32Array(size));
   const sum = new Float32Array(size);
+  // Every measurement added up, for the average over the whole event so far.
+  const total = new Float64Array(size); // 64-bit, so a long event adds up without drift
+  const average = new Float32Array(size);
   let measured = 0;
   const timeline = [];
   let measuredAt = -1;
@@ -167,6 +170,8 @@ export function createHeat(simulation) {
     now: measure,
     /** The highest one-minute average density each square has had so far. */
     peak,
+    /** Each square's average density over the event so far: how crowded it has been over time. */
+    average,
     /** The busiest square so far, by one-minute average: density, where (meters) and when (seconds). */
     highest,
     /** The busiest square's one-minute average density at each measurement: [{ time, density }]. */
@@ -182,9 +187,11 @@ export function createHeat(simulation) {
       for (let i = 0; i < size; i++) {
         sum[i] += density[i] - slot[i];
         slot[i] = density[i];
-        const average = Math.max(0, sum[i]) / count;
-        if (average > peak[i]) peak[i] = average;
-        if (average > top) [top, topAt] = [average, i];
+        total[i] += density[i];
+        average[i] = total[i] / measured;
+        const minute = Math.max(0, sum[i]) / count;
+        if (minute > peak[i]) peak[i] = minute;
+        if (minute > top) [top, topAt] = [minute, i];
       }
       timeline.push({ time, density: top });
       if (top > highest.density) {

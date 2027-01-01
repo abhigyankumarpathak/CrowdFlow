@@ -17,7 +17,7 @@ const USE = { seating: 'resting', restroom: 'comfort', water: 'comfort' };
 /** Fixed time step in seconds. Playback speed never changes it. */
 export const TIME_STEP = 0.5;
 /** Raise this when a change to the model changes results, so saved comparisons are not shown as current. */
-export const MODEL_VERSION = 6;
+export const MODEL_VERSION = 7;
 
 /**
  * The oldest model whose saved results are still current for this plan.

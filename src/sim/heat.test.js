@@ -32,6 +32,30 @@ describe('heat map measure', () => {
       expect(heat.highest.x).toBeGreaterThan(0);
       expect(heat.highest.x).toBeLessThan(venue.width);
     });
+
+    test(`${key}: the over-time map is each spot's average since the event began`, () => {
+      const simulation = createSimulation(settings, { seed: 3, network, heat: true });
+      const { heat } = simulation;
+      const sums = new Float64Array(heat.cols * heat.rows);
+      let measurements = 0;
+      // Add up "now" at every measurement by hand, and compare. This reads "now" just after each
+      // measurement (at most one time step later), so the two agree closely but not exactly.
+      while (simulation.step()) {
+        if (heat.timeline.length > measurements) {
+          measurements = heat.timeline.length;
+          heat.now().forEach((d, i) => (sums[i] += d));
+        }
+      }
+      let busiest = 0;
+      for (let i = 0; i < sums.length; i++) {
+        expect(heat.average[i]).toBeCloseTo(sums[i] / measurements, 2);
+        // An average over the whole event is never above the spot's busiest minute.
+        expect(heat.average[i]).toBeLessThanOrEqual(heat.peak[i] + 1e-4);
+        busiest = Math.max(busiest, heat.average[i]);
+      }
+      // Lines build up over time, so some spot is clearly crowded on average.
+      expect(busiest).toBeGreaterThan(0.5);
+    }, 60000);
   }
 
   test('nobody inside means no crowding', () => {

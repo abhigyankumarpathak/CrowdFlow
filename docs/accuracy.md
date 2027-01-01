@@ -4,6 +4,16 @@ CrowdFlow compares plans under stated assumptions. It does not predict exactly w
 
 All results below come from the automated tests (`npm test`) or from running the three ready-made scenarios with seeds 1 to 5. Model version 6, 2026-12-31. The sensitivity runs in section 5 were made with version 5; version 6 changed only how Lifelike visitors find routes, and the scenario figures moved by less than 1% when rerun.
 
+**Version 7 (2027-01-01)** changed which side each place is served from, with Lifelike visitors on: a long side facing the entrance, with restroom doors on a long wall. The figures below were measured with version 6. Rerun with version 7 on seeds 1 to 5:
+
+| Scenario | Middle wait | Long wait (95th) | Finished | Not finished |
+|---|---|---|---|---|
+| Food distribution | unchanged (22 min 47 s) | unchanged (67 min 44 s) | unchanged (293.4) | unchanged (106.6) |
+| Career fair | 5 min 51 s to 5 min 37 s | 12 min 15 s to 11 min 46 s | 577.4 to 581.8 | 22.6 to 18.2 |
+| Outdoor festival | 3 min 9 s to 3 min 8 s | 23 min 42 s to 26 min 52 s | 1,443.8 to 1,433.0 | 56.2 to 67.0 |
+
+The festival's long wait rises about 13% and about 11 more people do not finish. Its bag check, food trucks, water station and restrooms all moved to a different side; we have not traced which change causes most of the rise. The behavior rates in the sections below were not rerun for version 7 and may differ by similar amounts for the career fair and festival.
+
 ## 1. The engine's arithmetic
 
 This check is on the code itself, not on real-world behavior. Check-in takes 60 seconds, pickup takes 30, demand is continuous and walking is off. After warm-up the steady throughput must match the capacity of the slower station.

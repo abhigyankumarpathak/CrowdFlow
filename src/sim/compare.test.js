@@ -41,6 +41,15 @@ describe('staffing comparison', () => {
     expect(detail).toContain('only shift the line to Pickup');
   });
 
+  it('says when the middle wait gets longer, as well as a longer line', () => {
+    const stations = [{ name: 'Badges' }, { name: 'Coffee bar' }];
+    const current = { staff: [3, 3], medianWait: 153, p95Wait: 1314, unfinished: 16, peakQueues: [22, 40] };
+    const best = { staff: [2, 4], medianWait: 164, p95Wait: 1195, unfinished: 11, peakQueues: [25, 38] };
+    const { detail } = explain({ current, best, rows: [best, current], improved: true, splitsTested: 5 }, stations);
+    expect(detail).toContain('The trade-off: the middle wait rises from 2 min 33 sec to 2 min 44 sec');
+    expect(detail).toContain('Also, the longest line grows at Badges from 22 to 25 people.');
+  });
+
   it('does not invent an improvement when nobody waits', async () => {
     const { settings, network } = plan([3, 3], { attendance: 5 });
     const result = await compareStaffing(settings, network);

@@ -14,7 +14,7 @@ For a plain-language explanation of what the site does and how, read [How CrowdF
 - **Import from a picture:** your own AI chat reads a photo or floor plan and writes a venue file; CrowdFlow never sees the picture
 - **Simulation:** people arrive alone or in groups, walk around obstacles at their own pace, slow down in crowds, wait in line, get served and leave. **Lifelike visitors** judge lines by how they look, give up or come back later, visit booths, skip things and get tired, hungry or need a restroom
 - **Two views, one run:** the top view and the 3D view show the same simulation. Follow any person to see their traits and last decisions. Play at any speed and jump to any moment. 3D works best with 8 GB of memory (RAM) or more and a recent graphics chip; on older computers the top view runs smoothly
-- **Heat map:** people per square meter, right now or the busiest minute, in both views
+- **Heat map:** how crowded each spot has been over time, in people per square meter, or its busiest minute, or crowd density right now, in both views
 - **Results:** waits, longest lines, people finished and not finished, a dashboard of charts, a CSV download and a printable summary
 - **Compare staffing and layout:** tries every way to share the same staff, and small moves of tables and places, then shows the best plan side by side with yours
 - **Accounts and sharing:** keep plans on every device, share a view-only link, and invite people to edit

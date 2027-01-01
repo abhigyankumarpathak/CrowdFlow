@@ -2,6 +2,9 @@ import { formatCount, formatWait, people } from '../lib/format';
 import { isClearlyBetter } from './compare';
 import { sameJob } from './settings';
 
+/** A middle wait this much longer (seconds) is reported as a trade-off. */
+const MEDIAN_WORSE_SECONDS = 5;
+
 /** Turn a comparison into plain sentences an organizer can act on. */
 export function explain({ current, best, rows, improved, splitsTested }, stations, visitorGroups) {
   if (splitsTested === 1) {
@@ -34,12 +37,20 @@ export function explain({ current, best, rows, improved, splitsTested }, station
     .map((line, i) => ({ line, before: current.peakQueues[i], name: stations[i].name }))
     .filter(({ line, before }) => line - before >= 3)
     .map(({ line, before, name }) => `at ${name} from ${formatCount(before)} to ${people(line)}`);
-  if (growth.length) sentences.push(`The trade-off: the longest line grows ${growth.join(' and ')}.`);
+  // Anything that gets worse is said, the first as "The trade-off" and the rest with "Also".
+  const before = sentences.length;
+  const lead = () => (sentences.length > before ? 'Also,' : 'The trade-off:');
+  if (best.medianWait - current.medianWait >= MEDIAN_WORSE_SECONDS) {
+    sentences.push(
+      `${lead()} the middle wait rises from ${formatWait(current.medianWait)} to ${formatWait(best.medianWait)}, so half of people wait a little longer.`,
+    );
+  }
+  if (growth.length) sentences.push(`${lead()} the longest line grows ${growth.join(' and ')}.`);
   const fewer = fewerServed(current, best, stations, visitorGroups);
   if (fewer.length) {
     const several = fewer.length > 1 || fewer[0].places > 1;
     sentences.push(
-      `${growth.length ? 'Also,' : 'The trade-off:'} about ${fewer.map((f) => f.text).join(' and about ')}, because more people skip ${several ? 'them' : 'it'} or give up there.`,
+      `${lead()} about ${fewer.map((f) => f.text).join(' and about ')}, because more people skip ${several ? 'them' : 'it'} or give up there.`,
     );
   }
   return { headline: `${moves(current.staff, best.staff, stations)}.`, detail: sentences.join(' ') };

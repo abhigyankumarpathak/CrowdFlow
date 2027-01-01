@@ -34,6 +34,7 @@ export function FloorPlan({
   pickedId = null,
   onPick,
   heatMode = null,
+  network = null,
   placing = null,
   onPlace = null,
   shaping = false,
@@ -138,7 +139,7 @@ export function FloorPlan({
     ctx.setTransform(ratio, 0, 0, ratio, -ox * ratio, -oy * ratio);
     const names = new Map(shown.objects.map((o) => [o.id, objectName(o, shown, settings.stations)]));
     const counters = stationCounters(shown, settings.stations);
-    const looks = placeLooks(shown, settings.stations);
+    const looks = placeLooks(shown, settings.stations, network ?? simulation?.network);
     let frame;
     const paint = () => {
       drawVenue(ctx, shown, names, scale, looks);

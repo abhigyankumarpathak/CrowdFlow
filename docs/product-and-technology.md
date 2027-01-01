@@ -14,7 +14,7 @@ CrowdFlow lets an organizer try an event before it happens. It is built first fo
 
 1. **Describe the event:** how many people are coming, when they arrive, how many staff or volunteers there are, and how long each visitor takes at each place.
 2. **Build the venue:** place entrances, exits, walls, tables and the places people visit (check-in, pickup, food, restrooms, booths, stages, security and more). Start from a ready-made scenario, from an empty room, or from a picture of the venue.
-3. **Watch a simulated crowd:** every expected visitor walks, waits, gets served and leaves, from above or in 3D. A heat map colors the floor where people crowd together.
+3. **Watch a simulated crowd:** every expected visitor walks, waits, gets served and leaves, from above or in 3D. A heat map colors the floor by how crowded each spot has been over time.
 4. **Get an answer:** CrowdFlow tests every way to share the same staff and says which works best, in plain words. It shows both plans side by side with the same crowd, and applies the better one with one click that can be undone.
 
 **The question it answers first:** with six volunteers, how many should handle check-in and how many should hand out food?

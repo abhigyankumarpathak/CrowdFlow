@@ -3,6 +3,7 @@ import { PERSON_COLORS } from '../canvas/draw';
 import { ViewSwitch } from '../components/ViewSwitch';
 import { RECOMMENDED_MEMORY_GB, weakDeviceReason } from '../lib/device';
 import { HeatLegend, HeatToggle } from '../components/HeatMap';
+import { DEFAULT_HEAT_MODE } from '../lib/heatBands';
 import { MAX_STATIONS, settingsProblems } from '../sim/settings';
 import { createSimulation } from '../sim/simulation';
 import { FloorPlan } from './FloorPlan';
@@ -45,7 +46,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
   const [picked, setPicked] = useState(null); // { settings, network, seed, id } of the person being followed
   const [noWebGL, setNoWebGL] = useState(false);
   const [weakDevice] = useState(weakDeviceReason);
-  const [heatMode, setHeatMode] = useState(null); // null (off), 'now' or 'peak'
+  const [heatMode, setHeatMode] = useState(null); // null (off), 'average', 'peak' or 'now'
   const [placing, setPlacing] = useState(null); // a catalog item being put down, one or more times
   const [shaping, setShaping] = useState(null); // the id of the place whose line is being shaped by hand
   const [prefs, setPrefs] = useState(loadCatalogPrefs);
@@ -284,7 +285,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <ViewSwitch view={view} onChange={setView} />
-        <HeatToggle on={Boolean(heatMode)} disabled={!simulation} onChange={(on) => setHeatMode(on ? 'now' : null)} />
+        <HeatToggle on={Boolean(heatMode)} disabled={!simulation} onChange={(on) => setHeatMode(on ? DEFAULT_HEAT_MODE : null)} />
         <p className="text-sm text-neutral-700">
           {view === '2d'
             ? editable
@@ -404,6 +405,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
               pickedId={pickedId}
               onPick={pick}
               heatMode={heatMode}
+              network={network}
             />
           </Suspense>
         ) : (
@@ -421,6 +423,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
           pickedId={pickedId}
           onPick={pick}
           heatMode={heatMode}
+          network={network}
           onDelete={remove}
           onMove={moveObject}
           placing={placingNow}

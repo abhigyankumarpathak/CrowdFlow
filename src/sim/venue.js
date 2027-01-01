@@ -10,6 +10,14 @@ export const ROUTE_VARIANTS = 6;
 const LINE_HALF_WIDTH = 8;
 const LINE_COST = 6; // extra effort of walking through a line area
 const MAX_LINE_CELLS = 160;
+/**
+ * With Lifelike visitors, a place is served from the long side that people
+ * reach first from the entrance, as long as that side has room for a line:
+ * at least this many cells (10 m), or half the longest line any side allows.
+ */
+const ENOUGH_LINE_CELLS = 20;
+/** A restroom's door goes on a long wall if a line of at least this many people fits there. */
+const ENOUGH_RESTROOM_CELLS = 4;
 const OBSTACLES = new Set(['wall', 'table', 'booth', 'station']);
 /** Whether an object stops people walking through it. */
 const blocks = (object) =>
@@ -85,6 +93,8 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
   if (!area) return { problems };
 
   const taken = new Set(doors);
+  // With Lifelike visitors, how many steps each cell is from the nearest entrance. Older plans keep the longest line.
+  const fromEntrance = avoidLines ? stepsFrom(grid, entrances.filter((cell) => area[cell])) : null;
   const lines = objects.map((object, i) => {
     // A line the organizer shaped by hand follows their points, as far as it is free.
     const shaped = shapedLine(object, sides[i], grid, taken, area);
@@ -95,7 +105,10 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
     const options = sides[i]
       .filter(({ front }) => area[front])
       .map((side) => ({ ...side, slots: lineCells(side, grid, taken) }));
-    const best = options.reduce((a, b) => (b.slots.length > a.slots.length ? b : a));
+    const longest = options.reduce((a, b) => (b.slots.length > a.slots.length ? b : a));
+    const best = fromEntrance
+      ? facingArrivals(options, object, longest, fromEntrance, stations[i].category === 'restroom')
+      : longest;
     for (const cell of best.slots) taken.add(cell);
     return { ...best, object };
   });
@@ -256,6 +269,49 @@ function sideCells({ x, y, w, h }, { cols, rows, blocked }) {
     result.push({ front: r * cols + c, out: [dx, dy], sideLength: dx ? h : w });
   }
   return result;
+}
+
+/** Steps on foot from the nearest of several cells to every cell; -1 where none can be reached. */
+function stepsFrom({ cols, rows, blocked }, starts) {
+  const steps = new Int32Array(cols * rows).fill(-1);
+  let ring = [];
+  for (const cell of starts) {
+    if (blocked[cell] || steps[cell] >= 0) continue;
+    steps[cell] = 0;
+    ring.push(cell);
+  }
+  for (let d = 1; ring.length; d++) {
+    const next = [];
+    for (const cell of ring) {
+      const c = cell % cols;
+      const r = Math.floor(cell / cols);
+      for (const [dx, dy] of SIDES) {
+        if (c + dx < 0 || r + dy < 0 || c + dx >= cols || r + dy >= rows) continue;
+        const n = (r + dy) * cols + c + dx;
+        if (steps[n] < 0 && !blocked[n]) {
+          steps[n] = d;
+          next.push(n);
+        }
+      }
+    }
+    ring = next;
+  }
+  return steps;
+}
+
+/**
+ * The side people are served from: a long side (so staff stand along the
+ * counter, and a small building's door is on its long wall), the one nearest
+ * the entrance on foot, where the line has room. Falls back to any side with
+ * room, then to the side with the longest line. A restroom needs only a short line, so its door nearly always goes on a long wall.
+ */
+function facingArrivals(options, object, longest, fromEntrance, restroom = false) {
+  const enough = Math.min(restroom ? ENOUGH_RESTROOM_CELLS : ENOUGH_LINE_CELLS, longest.slots.length / 2);
+  const roomy = options.filter((o) => o.slots.length >= enough);
+  const long = roomy.filter((o) => o.sideLength >= Math.max(object.w, object.h) - 1e-9);
+  const pool = long.length ? long : roomy;
+  const far = (o) => (fromEntrance[o.front] < 0 ? Infinity : fromEntrance[o.front]);
+  return pool.reduce((a, b) => (far(b) < far(a) || (far(b) === far(a) && b.slots.length > a.slots.length) ? b : a), pool[0] ?? longest);
 }
 
 /** Every cell that can be reached on foot from a starting cell. */

@@ -30,6 +30,7 @@ export const WALL_HEIGHT = 3.2;
 export const HEIGHTS = { wall: 2.4, booth: 2.2, station: 1.05, table: 0.75 };
 /** Heights of places that are not counters, for their labels. */
 const PLACE_HEIGHTS = { booth: 2.2, stage: 0.6, room: 2.3, area: 0.5 };
+const DOOR_COLOR = '#3b3f46';
 const DOOR_HEIGHT = 2.3;
 
 const lit = (color, extra) => new MeshLambertMaterial({ color, ...extra });
@@ -332,14 +333,16 @@ function buildScenery(piece, object, ground) {
 }
 
 /** A stand, a stage, a small building such as restrooms, or an area people use from inside. */
-function buildPlace(piece, { w, h }, { color, style, category }, ground) {
+function buildPlace(piece, { w, h }, { color, style, category, front: side = null }, ground) {
+  // The side people are served from, in the piece's own x and z (the plan's y).
+  const [sx, sz] = side ?? [0, 1];
   if (style === 'booth') {
     ground(w + 0.6, h + 0.6);
-    const front = Math.min(0.6, h / 2);
-    const counter = box(w, 0.95, front, lit(tint(color, 0.85)));
-    counter.position.set(0, 0.475, h / 2 - front / 2);
-    const back = box(w, HEIGHTS.booth, 0.08, lit(color));
-    back.position.set(0, HEIGHTS.booth / 2, -h / 2 + 0.04);
+    const front = Math.min(0.6, (sx ? w : h) / 2);
+    const counter = sx ? box(front, 0.95, h, lit(tint(color, 0.85))) : box(w, 0.95, front, lit(tint(color, 0.85)));
+    counter.position.set(sx * (w / 2 - front / 2), 0.475, sz * (h / 2 - front / 2));
+    const back = sx ? box(0.08, HEIGHTS.booth, h, lit(color)) : box(w, HEIGHTS.booth, 0.08, lit(color));
+    back.position.set(-sx * (w / 2 - 0.04), HEIGHTS.booth / 2, -sz * (h / 2 - 0.04));
     piece.add(counter, back, flat(w, h, lit(tint(color, 0.8))));
   } else if (style === 'stage') {
     ground(w + 1, h + 1);
@@ -352,7 +355,11 @@ function buildPlace(piece, { w, h }, { color, style, category }, ground) {
     ground(w + 0.8, h + 0.8);
     const walls = box(w, PLACE_HEIGHTS.room, h, [lit(tint(color, 0.6)), lit(tint(color, 0.6)), lit(color), lit(tint(color, 0.6)), lit(tint(color, 0.45)), lit(tint(color, 0.45))]);
     walls.position.y = PLACE_HEIGHTS.room / 2;
-    piece.add(walls);
+    // A door on the wall people come in through.
+    const doorWidth = Math.min(1.1, (sx ? h : w) * 0.4);
+    const door = sx ? box(0.06, 2.05, doorWidth, lit(DOOR_COLOR)) : box(doorWidth, 2.05, 0.06, lit(DOOR_COLOR));
+    door.position.set(sx * (w / 2 + 0.02), 1.025, sz * (h / 2 + 0.02));
+    piece.add(walls, door);
   } else {
     piece.add(flat(w, h, lit(tint(color, 0.75))));
     if (category === 'seating') {

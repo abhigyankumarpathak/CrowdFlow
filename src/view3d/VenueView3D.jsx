@@ -41,6 +41,7 @@ export default function VenueView3D({
   pickedId = null,
   onPick,
   heatMode = null,
+  network = null,
 }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
@@ -56,7 +57,7 @@ export default function VenueView3D({
   );
   // The counter for each station, in the simulation's station order, so staff stand behind the right one.
   const counters = useMemo(() => stationCounters(venue, settings.stations), [venue, settings.stations]);
-  const looks = useMemo(() => placeLooks(venue, settings.stations), [venue, settings.stations]);
+  const looks = useMemo(() => placeLooks(venue, settings.stations, network), [venue, settings.stations, network]);
 
   useEffect(() => {
     live.current = { simulation, playing, heatMode };

@@ -1,10 +1,5 @@
-import { HEAT_BANDS, HEAT_NOTE, densityText, nearestPlace } from '../lib/heatBands';
+import { HEAT_BANDS, HEAT_MODES, HEAT_NOTE, densityText, nearestPlace } from '../lib/heatBands';
 import { clockText } from '../lib/format';
-
-const MODES = [
-  { key: 'now', label: 'Right now' },
-  { key: 'peak', label: 'Busiest so far' },
-];
 
 /** Turns the heat map on and off, in both views. */
 export function HeatToggle({ on, onChange, disabled = false }) {
@@ -37,8 +32,8 @@ export function HeatLegend({ mode, onMode, simulation, venue, names }) {
   return (
     <section className="mt-2 rounded-lg border border-neutral-300 bg-white p-3" aria-label="Heat map">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label="Heat map shows" className="flex gap-1">
-          {MODES.map((m) => (
+        <div role="group" aria-label="Heat map shows" className="flex flex-wrap gap-1">
+          {HEAT_MODES.map((m) => (
             <button
               key={m.key}
               type="button"
@@ -71,7 +66,7 @@ export function HeatLegend({ mode, onMode, simulation, venue, names }) {
             : 'Busiest so far: nobody inside yet.'}
       </p>
       <p className="mt-1 text-sm text-neutral-600">
-        {HEAT_NOTE} “Busiest so far” is the highest one-minute average at each spot, measured every 10 seconds.
+        Showing {(HEAT_MODES.find((m) => m.key === mode) ?? HEAT_MODES[0]).about}, measured every 10 seconds. {HEAT_NOTE}
       </p>
     </section>
   );

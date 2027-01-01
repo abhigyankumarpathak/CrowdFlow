@@ -37,9 +37,14 @@ export function drawHeat(ctx, heat, values, scale) {
   ctx.restore();
 }
 
-/** The densities to show for a view mode: right now, or the busiest each square has been. */
+/**
+ * The densities to show for a view mode: the average over the event so far
+ * ('average', the heat map proper), the busiest minute each square has had
+ * ('peak'), or crowd density at this moment ('now').
+ */
 export function heatValues(simulation, mode) {
   const heat = simulation?.heat;
   if (!heat || !mode) return null;
+  if (mode === 'average') return heat.average;
   return mode === 'peak' ? heat.peak : heat.now();
 }

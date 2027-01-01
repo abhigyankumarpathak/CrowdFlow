@@ -175,14 +175,33 @@ export function placeLook(station) {
   };
 }
 
-/** The color and shape of every place on the plan, by object id. */
-export function placeLooks(venue, stations) {
+/**
+ * The color and shape of every place on the plan, by object id. With a built
+ * venue (`network`), each also gets `front`: the side people are served from,
+ * as [dx, dy], so a stand's counter and a restroom's door face the line.
+ */
+export function placeLooks(venue, stations, network = null) {
+  const fronts = new Map();
+  for (const line of network?.lines ?? []) if (line?.object) fronts.set(line.object.id, line.out);
   const looks = new Map();
   for (const o of venue.objects) {
     if (o.type !== 'station') continue;
-    looks.set(o.id, placeLook(stations.find((s) => s.id === o.stationId)));
+    looks.set(o.id, { ...placeLook(stations.find((s) => s.id === o.stationId)), front: fronts.get(o.id) ?? null });
   }
   return looks;
+}
+
+/**
+ * Rectangles along one side of a box, in its own units: the strip `depth` deep
+ * on the side facing `front` ([dx, dy], default the bottom), and the strip
+ * `back` deep on the opposite side.
+ */
+export function frontStrips({ x, y, w, h }, front, depth, back) {
+  const [dx, dy] = front ?? [0, 1];
+  if (dx > 0) return { front: [x + w - depth, y, depth, h], back: [x, y, back, h] };
+  if (dx < 0) return { front: [x, y, depth, h], back: [x + w - back, y, back, h] };
+  if (dy < 0) return { front: [x, y, w, depth], back: [x, y + h - back, w, back] };
+  return { front: [x, y + h - depth, w, depth], back: [x, y, w, back] };
 }
 
 /** Colors of scenery, shared by both views. `main` is what an organizer's own color replaces. */

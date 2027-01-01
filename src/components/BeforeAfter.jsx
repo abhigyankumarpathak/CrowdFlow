@@ -3,6 +3,7 @@ import { FloorPlan } from '../editor/FloorPlan';
 import { PlaybackBar } from '../editor/PlaybackBar';
 import { usePlayback } from '../editor/usePlayback';
 import { HeatLegend, HeatToggle } from './HeatMap';
+import { DEFAULT_HEAT_MODE } from '../lib/heatBands';
 import { describeChange, MEASURES } from '../lib/change';
 import { objectName } from '../editor/objects';
 import { pairSimulations } from '../sim/pair';
@@ -51,7 +52,7 @@ export function BeforeAfter({ before, after, seed, averages = null, onApply, onC
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <HeatToggle on={Boolean(heatMode)} onChange={(on) => setHeatMode(on ? 'now' : null)} />
+          <HeatToggle on={Boolean(heatMode)} onChange={(on) => setHeatMode(on ? DEFAULT_HEAT_MODE : null)} />
           <button type="button" className="btn" onClick={onClose}>
             Close
           </button>

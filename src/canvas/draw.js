@@ -2,7 +2,7 @@ import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
 import { isGround } from '../sim/floors';
 import { drawIcon } from './icons';
-import { FLOOR_LOOK, OUTDOOR, ROOM, ROOM_WALL, ROPE_LOOK, venueLook, SCENERY_LOOK, WALKWAY_LOOK, lookOf, ropeLines, onWhite, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
+import { FLOOR_LOOK, OUTDOOR, ROOM, ROOM_WALL, ROPE_LOOK, venueLook, SCENERY_LOOK, WALKWAY_LOOK, lookOf, ropeLines, onWhite, frontStrips, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
 
 /** Colors of each kind of object, shared with the 3D view. */
 export const OBJECT_STYLE = {
@@ -523,23 +523,27 @@ function drawScenery(ctx, object, name, scale) {
 }
 
 /** Places that are not counters: a stand, a stage, an area people use from inside, or a small building. */
-function drawPlace(ctx, object, name, scale, { color, style, category }) {
+function drawPlace(ctx, object, name, scale, { color, style, category, front: side = null }) {
   const [x, y, w, h] = [object.x, object.y, object.w, object.h].map((v) => v * scale);
   const m = (meters) => Math.max(1.5, meters * scale);
+  const [sx, sy] = side ?? [0, 1];
   if (style === 'booth') {
+    // The counter runs along the side people are served from, with the back wall opposite.
     ctx.fillStyle = tint(color, 0.85);
     ctx.fillRect(x, y, w, h);
-    const front = Math.min(0.6, object.h / 2) * scale;
+    const depth = Math.min(0.6, (sx ? object.w : object.h) / 2) * scale;
+    const strips = frontStrips({ x, y, w, h }, side, depth, m(0.1));
     raised(ctx, scale, () => {
       ctx.fillStyle = color;
-      ctx.fillRect(x, y, w, m(0.1));
+      ctx.fillRect(...strips.back);
       ctx.fillStyle = tint(color, 0.93);
-      ctx.fillRect(x, y + h - front, w, front);
+      ctx.fillRect(...strips.front);
     });
+    const [fx, fy, fw, fh] = strips.front;
     ctx.strokeStyle = color;
     ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + h - front + 0.5, w - 1, front - 1);
-    nameTag(ctx, name, x + w / 2, y + h / 2 - front / 4, color, scale);
+    ctx.strokeRect(fx + 0.5, fy + 0.5, fw - 1, fh - 1);
+    nameTag(ctx, name, x + w / 2 - (sx * depth) / 4, y + h / 2 - (sy * depth) / 4, color, scale);
   } else if (style === 'stage') {
     raised(ctx, scale * 1.4, () => {
       ctx.fillStyle = color;
@@ -557,6 +561,23 @@ function drawPlace(ctx, object, name, scale, { color, style, category }) {
     ctx.strokeStyle = color;
     ctx.lineWidth = m(0.15);
     ctx.strokeRect(x + ctx.lineWidth / 2, y + ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+    // A doorway in the wall people come in through, with a dark threshold so it reads as an opening.
+    const along = sx ? object.h : object.w;
+    const door = Math.min(1.2, along * 0.4) * scale;
+    const wall = m(0.15);
+    const [doorX, doorY, doorW, doorH] = sx
+      ? [sx > 0 ? x + w - wall : x, y + (h - door) / 2, wall, door]
+      : [x + (w - door) / 2, sy > 0 ? y + h - wall : y, door, wall];
+    ctx.fillStyle = tint(color, 0.92);
+    ctx.fillRect(doorX, doorY, doorW, doorH);
+    ctx.fillStyle = color;
+    if (sx) {
+      ctx.fillRect(doorX, doorY - m(0.05), doorW, m(0.1));
+      ctx.fillRect(doorX, doorY + doorH - m(0.05), doorW, m(0.1));
+    } else {
+      ctx.fillRect(doorX - m(0.05), doorY, m(0.1), doorH);
+      ctx.fillRect(doorX + doorW - m(0.05), doorY, m(0.1), doorH);
+    }
     nameTag(ctx, name, x + w / 2, y + h / 2, color, scale);
   } else {
     // An area people use from inside, such as seating.
@@ -590,7 +611,7 @@ export function drawVenue(ctx, venue, names, scale, looks = new Map()) {
   const t = ctx.getTransform();
   // Zooming and panning move the view, so they are part of what the picture shows.
   const key =
-    [...names.values()].join('|') + [...looks.values()].map((l) => l.color + l.style).join('|') + `|${t.a},${t.e},${t.f}`;
+    [...names.values()].join('|') + [...looks.values()].map((l) => l.color + l.style + (l.front ?? '')).join('|') + `|${t.a},${t.e},${t.f}`;
   if (
     !cache ||
     cache.venue !== venue ||

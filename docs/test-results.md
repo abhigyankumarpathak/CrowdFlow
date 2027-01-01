@@ -2,7 +2,7 @@
 
 These are simulated results, not measurements. Every example is an estimated layout, not a real venue, and its numbers are estimates chosen to look like a typical event of that kind.
 
-**How they were made.** Each example was run with the staffing comparison the app uses: 30 simulated events per staffing plan, on seeds 1 to 30, so every plan faces the same 30 crowds (paired trials). Every way to share the same staff is tried when there are few enough; larger events start from the current plan and try one-person moves until none helps. Plans are ranked by the 95th-percentile wait, then the median wait, and a plan that leaves more people unfinished is never recommended. All examples have Lifelike visitors and needs (restrooms, hunger, thirst and tiredness) turned on, as new plans do. Model version 6, run on 2026-12-31.
+**How they were made.** Each example was run with the staffing comparison the app uses: 30 simulated events per staffing plan, on seeds 1 to 30, so every plan faces the same 30 crowds (paired trials). Every way to share the same staff is tried when there are few enough; larger events start from the current plan and try one-person moves until none helps. Plans are ranked by the 95th-percentile wait, then the median wait, and a plan that leaves more people unfinished is never recommended. All examples have Lifelike visitors and needs (restrooms, hunger, thirst and tiredness) turned on, as new plans do. Model version 7, run on 2027-01-01. Version 7 serves each place from a long side facing the entrance, with restroom doors on a long wall; the food distribution's sides did not change, so its numbers are the same as in version 6.
 
 **Trade-offs** lists anything that gets worse. Besides longer lines, the app now reports when a place that gives up staff serves clearly fewer people (at least 5 people and 5% fewer). That matters with Lifelike visitors, because people skip a slow optional stop instead of joining its line, so its line can look shorter while fewer people are served. Places that do the same job, such as two gates, are counted together.
 
@@ -29,7 +29,7 @@ Moving one volunteer from pickup to check-in is the answer the app was built aro
 
 | Plan | Staff | Median wait | Long wait (95th) | Longest line | Finished | Not finished |
 |---|---|---|---|---|---|---|
-| As set up | Registration 2, Information desk 1 | 6 min 5 s | 13 min 32 s | 40 | 576 | 24 |
+| As set up | Registration 2, Information desk 1 | 5 min 46 s | 12 min 50 s | 41 | 573 | 27 |
 
 **No clear improvement:** no other way to share the same staff beat the plan as set up by enough to matter (10 seconds and 5% off the long wait, or 1% more people finishing), so the app says to keep it.
 
@@ -41,14 +41,14 @@ Registration and the information desk already have enough staff for these crowds
 
 | Plan | Staff | Median wait | Long wait (95th) | Longest line | Finished | Not finished |
 |---|---|---|---|---|---|---|
-| As set up | Bag check 3, Food trucks 3, Food stand 3, Merchandise 1, First aid 1 | 3 min 11 s | 25 min 21 s | 78 | 1437 | 63 |
-| Recommended | Bag check 4, Food trucks 2, Food stand 3, Merchandise 1, First aid 1 | 2 min 1 s | 24 min 44 s | 71 | 1468 | 32 |
+| As set up | Bag check 3, Food trucks 3, Food stand 3, Merchandise 1, First aid 1 | 3 min 3 s | 26 min 29 s | 72 | 1436 | 64 |
+| Recommended | Bag check 4, Food trucks 4, Food stand 1, Merchandise 1, First aid 1 | 2 min 14 s | 25 min 57 s | 74 | 1467 | 33 |
 
-**Trade-offs:** nothing in the table gets worse. The longest lines at Water station (32 to 36) and Restrooms east (62 to 66) grow a little, because more people get through bag check sooner. About 135 fewer meals are served at the food trucks and food stand together (932 instead of 1,067), because more people skip food when the lines look long.
+**Trade-offs:** the longest line at Food trucks grows from 27 to 31, and about 82 fewer meals are served at the food trucks and food stand together (1,001 instead of 1,083), because more people skip food when the lines look long. The longest line anywhere grows a little, from 72 to 74.
 
-**What the app says:** “Move 1 person from Food trucks to Bag check. 19 out of 20 people would wait 24 min 44 sec or less in total, down from 25 min 21 sec. About 32 people would not finish before the event ends, down from 63 people. The trade-off: the longest line grows at Water station from 32 to 36 people and at Restrooms east from 62 to 66 people. Also, about 135 fewer people get served at Food trucks and Food stand (932 instead of 1,067), because more people skip them or give up there.”
+**What the app says:** “Move 1 person from Food stand to Bag check and 1 person from Food stand to Food trucks. 19 out of 20 people would wait 25 min 57 sec or less in total, down from 26 min 29 sec. About 33 people would not finish before the event ends, down from 64 people. The trade-off: the longest line grows at Food trucks from 27 to 31 people. Also, about 82 fewer people get served at Food trucks and Food stand (1,001 instead of 1,083), because more people skip them or give up there.”
 
-One person moves from a food truck to bag check, the first stop for everyone. An organizer should weigh the fewer meals served against about 31 more people finishing.
+Two people move from the food stand: one to bag check, the first stop for everyone, and one to the food trucks, which people choose instead of the stand. An organizer should weigh the fewer meals served against about 31 more people finishing.
 
 ## Stadium entrance
 
@@ -56,14 +56,16 @@ One person moves from a food truck to bag check, the first stop for everyone. An
 
 | Plan | Staff | Median wait | Long wait (95th) | Longest line | Finished | Not finished |
 |---|---|---|---|---|---|---|
-| As set up | Bag check north 4, Bag check south 4, Gate A 1, Gate B 1, Gate C 1, Concessions 3, Team store 1, Guest services 1 | 3 min 45 s | 14 min 48 s | 91 | 1595 | 405 |
-| Recommended | Bag check north 5, Bag check south 4, Gate A 1, Gate B 1, Gate C 2, Concessions 1, Team store 1, Guest services 1 | 1 min 44 s | 7 min 56 s | 72 | 1825 | 175 |
+| As set up | Bag check north 4, Bag check south 4, Gate A 1, Gate B 1, Gate C 1, Concessions 3, Team store 1, Guest services 1 | 3 min 45 s | 14 min 35 s | 91 | 1597 | 403 |
+| Recommended | Bag check north 4, Bag check south 5, Gate A 1, Gate B 1, Gate C 2, Concessions 1, Team store 1, Guest services 1 | 1 min 47 s | 7 min 45 s | 75 | 1825 | 175 |
 
-**Trade-offs:** nothing in the table gets worse, but about 165 fewer fans are served at concessions (89 instead of 254).
+**Trade-offs:** nothing in the table gets worse, but about 160 fewer fans are served at concessions (89 instead of 249).
 
-**What the app says:** “Move 1 person from Concessions to Bag check north and 1 person from Concessions to Gate C. 19 out of 20 people would wait 7 min 56 sec or less in total, down from 14 min 48 sec. About 175 people would not finish before the event ends, down from 405 people. The trade-off: about 165 fewer people get served at Concessions (89 instead of 254), because more people skip it or give up there.”
+**What the app says:** “Move 1 person from Concessions to Bag check south and 1 person from Concessions to Gate C. 19 out of 20 people would wait 7 min 45 sec or less in total, down from 14 min 35 sec. About 175 people would not finish before the event ends, down from 403 people. The trade-off: about 160 fewer people get served at Concessions (89 instead of 249), because more people skip it or give up there.”
 
-Most fans arrive in the last half hour, faster than three single-person gates can scan. The recommendation takes two people from concessions and puts them on a bag check and a gate, and about 230 more fans finish before the event ends. Concessions' longest line actually gets shorter (51 to 36), because fans who see a slow line skip food, which is optional, rather than join it. The real cost is about 165 fewer fans served at concessions, the trade-off an organizer would weigh. Gates A and B serve fewer people too, but only because fans move to the faster Gate C, so the app does not count that as a loss.
+Most fans arrive in the last half hour, faster than three single-person gates can scan. The recommendation takes two people from concessions and puts them on a bag check and a gate, and about 230 more fans finish before the event ends. Concessions' longest line actually gets shorter (51 to 37), because fans who see a slow line skip food, which is optional, rather than join it. The real cost is about 160 fewer fans served at concessions, the trade-off an organizer would weigh. Gates A and B serve fewer people too, but only because fans move to the faster Gate C, so the app does not count that as a loss.
+
+The bag checks and gates are served from the side facing the entrances, so fans line up on the way in and staff face them.
 
 ## School orientation
 
@@ -71,7 +73,7 @@ Most fans arrive in the last half hour, faster than three single-person gates ca
 
 | Plan | Staff | Median wait | Long wait (95th) | Longest line | Finished | Not finished |
 |---|---|---|---|---|---|---|
-| As set up | Check-in 3, Student ID cards 2, School store 1 | 2 min 24 s | 23 min 54 s | 79 | 493 | 7 |
+| As set up | Check-in 3, Student ID cards 2, School store 1 | 2 min 32 s | 23 min 57 s | 77 | 493 | 7 |
 
 **No clear improvement:** no other way to share the same staff beat the plan as set up by enough to matter (10 seconds and 5% off the long wait, or 1% more people finishing), so the app says to keep it.
 
@@ -83,14 +85,14 @@ The longest line is at the restrooms right after the welcome talk ends, when eve
 
 | Plan | Staff | Median wait | Long wait (95th) | Longest line | Finished | Not finished |
 |---|---|---|---|---|---|---|
-| As set up | Badges A to L 3, Badges M to Z 3, Coffee bar 3, Help desk 1 | 2 min 34 s | 23 min 12 s | 91 | 780 | 20 |
-| Recommended | Badges A to L 3, Badges M to Z 2, Coffee bar 4, Help desk 1 | 2 min 44 s | 20 min 40 s | 91 | 785 | 15 |
+| As set up | Badges A to L 3, Badges M to Z 3, Coffee bar 3, Help desk 1 | 2 min 33 s | 21 min 54 s | 91 | 784 | 16 |
+| Recommended | Badges A to L 3, Badges M to Z 2, Coffee bar 4, Help desk 1 | 2 min 44 s | 19 min 55 s | 91 | 789 | 11 |
 
-**Trade-offs:** the median wait rises from 2 min 34 s to 2 min 44 s, and the longest line at Badges A to L grows from 23 to 26 as some people switch over from the slower M to Z desk. The two badge desks together serve about the same number of people.
+**Trade-offs:** the median wait rises from 2 min 33 s to 2 min 44 s, and the longest line at Badges M to Z grows from 22 to 25, the desk that gives up a person. The two badge desks together serve about the same number of people (789 instead of 784).
 
-**What the app says:** “Move 1 person from Badges M to Z to Coffee bar. 19 out of 20 people would wait 20 min 40 sec or less in total, down from 23 min 12 sec. About 15 people would not finish before the event ends, down from 20 people. The trade-off: the longest line grows at Badges A to L from 23 to 26 people.”
+**What the app says:** “Move 1 person from Badges M to Z to Coffee bar. 19 out of 20 people would wait 19 min 55 sec or less in total, down from 21 min 54 sec. About 11 people would not finish before the event ends, down from 16 people. The trade-off: the middle wait rises from 2 min 33 sec to 2 min 44 sec, so half of people wait a little longer. Also, the longest line grows at Badges M to Z from 22 to 25 people.”
 
-The recommendation moves one person from a badge desk to the coffee bar. The long wait falls, but the median wait rises by about 10 seconds because the badge desk now goes slower. The restroom rush after the keynote is the longest line, as at the orientation.
+The recommendation moves one person from a badge desk to the coffee bar. The long wait falls, but the median wait rises by about 10 seconds because the badge desk now goes slower; the app now says so. The restroom rush after the keynote is the longest line, as at the orientation.
 
 ## Spring fair in the park
 
@@ -98,7 +100,7 @@ The recommendation moves one person from a badge desk to the coffee bar. The lon
 
 | Plan | Staff | Median wait | Long wait (95th) | Longest line | Finished | Not finished |
 |---|---|---|---|---|---|---|
-| As set up | Taco stand 2, Lemonade 2, Welcome tent 1 | 2 min 41 s | 12 min 29 s | 24 | 1172 | 28 |
+| As set up | Taco stand 2, Lemonade 2, Welcome tent 1 | 2 min 37 s | 11 min 13 s | 23 | 1176 | 24 |
 
 **No clear improvement:** no other way to share the same staff beat the plan as set up by enough to matter (10 seconds and 5% off the long wait, or 1% more people finishing), so the app says to keep it.
 
@@ -117,7 +119,7 @@ Every feature was used on https://crowdflow-wil6.onrender.com on 2026-12-31 in C
 | Crowd simulation | Played the food distribution in the top view and 3D; followed a person with **Follow someone** | Both views show the same run. The person panel shows traits, goal and decisions. |
 | Heat map | Turned it on in the top view and 3D | Colors and legend show in both; the legend says they are display settings, not safety limits. |
 | Analytics | Opened the Summary, Charts, By place and Behavior tabs | Cards, six charts with table views, tables by place and visitor group, and Lifelike visitor numbers all show. |
-| Optimization | Compared staffing on the food distribution (5 seconds) and the stadium (about 1 minute); ran the layout search on the food distribution (22 seconds) | Both answer in plain words with the trade-offs: the food answer lists Pickup's longer line, and the stadium answer lists about 165 fewer people served at Concessions. Stop ends a comparison. |
+| Optimization | Compared staffing on the food distribution (5 seconds) and the stadium (about 1 minute); ran the layout search on the food distribution (22 seconds) | Both answer in plain words with the trade-offs: the food answer lists Pickup's longer line, and the stadium answer lists about 165 fewer people served at Concessions (160 in model version 7). Stop ends a comparison. |
 | Before and after | Watched the staffing suggestion side by side | The table matches the demo script: middle wait 22 min 33 sec to 19 min, finished per hour 140 to 164, not finished 108 to 58. |
 | Accounts and sharing | Made an owner and an invited editor (throwaway accounts), a view link, and opened it without an account | The visitor sees the plan and **Save my own copy**, with no usernames and nothing to edit. The editor can change and save the plan, is told only the owner can change sharing, and isn't offered Delete. |
 | Controls | Played, paused, reset, changed speed, jumped along the progress bar back and forth | The clock, lines and counts match the moment chosen. |
