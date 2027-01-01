@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { drawThumb } from '../canvas/draw';
 import { CATALOG, PLACE_KINDS } from '../sim/places';
-import { PALETTE, PLACE_ITEMS, SCENERY_ITEMS } from './objects';
+import { GROUND_ITEMS, PALETTE, PLACE_ITEMS, SCENERY_ITEMS } from './objects';
 
 /** Every piece that can be added, in sections that are quick to scan. */
 const SECTIONS = [
@@ -22,6 +22,13 @@ const SECTIONS = [
   {
     title: 'Furniture',
     items: PALETTE.filter((p) => ['table', 'booth'].includes(p.type)).map((p) => ({ ...p, hint: 'Blocks the way. Nobody visits it' })),
+  },
+  {
+    title: 'Floors and paths',
+    items: GROUND_ITEMS.map((p) => ({
+      ...p,
+      hint: p.type === 'floor' ? 'A look only, unless you make it slow or closed' : p.oneWay ? 'People walk one way along it' : 'People prefer to walk on it',
+    })),
   },
   {
     title: 'Scenery',

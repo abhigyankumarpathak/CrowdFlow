@@ -63,6 +63,8 @@ export const venueValidator = v.object({
         v.literal('booth'),
         v.literal('station'),
         v.literal('scenery'),
+        v.literal('floor'),
+        v.literal('walkway'),
       ),
       x: v.number(),
       y: v.number(),
@@ -74,6 +76,9 @@ export const venueValidator = v.object({
       color: v.optional(v.string()), // the organizer's own color, as #rrggbb
       locked: v.optional(v.boolean()), // stays put while dragging and in layout suggestions
       group: v.optional(v.string()), // objects with the same group move together
+      material: v.optional(v.string()), // a painted floor's finish, such as 'grass'
+      walk: v.optional(v.string()), // a floor that is 'slow' to walk on or 'closed'; missing means normal
+      oneWay: v.optional(v.string()), // a one-way walkway's direction: 'right', 'down', 'left' or 'up'
     }),
   ),
 });

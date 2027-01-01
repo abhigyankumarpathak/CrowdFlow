@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { checkVenue } from '../../convex/checks';
+import { exampleVenue } from './defaults';
+
+const withObjects = (...objects) => {
+  const venue = exampleVenue();
+  return { ...venue, objects: [...venue.objects, ...objects] };
+};
+
+describe('saving floors and walkways', () => {
+  it('is accepted by the database, with unknown kinds refused', () => {
+    const ok = withObjects(
+      { id: 'f', type: 'floor', material: 'grass', walk: 'slow', x: 1, y: 1, w: 4, h: 4 },
+      { id: 'w', type: 'walkway', oneWay: 'up', x: 6, y: 6, w: 1.5, h: 6 },
+    );
+    expect(() => checkVenue(ok)).not.toThrow();
+    expect(() => checkVenue(withObjects({ id: 'f', type: 'floor', material: 'lava', x: 1, y: 1, w: 4, h: 4 }))).toThrow();
+    expect(() => checkVenue(withObjects({ id: 'f', type: 'floor', material: 'grass', walk: 'fast', x: 1, y: 1, w: 4, h: 4 }))).toThrow();
+    expect(() => checkVenue(withObjects({ id: 't', type: 'table', oneWay: 'up', x: 1, y: 1, w: 2, h: 1 }))).toThrow();
+  });
+});

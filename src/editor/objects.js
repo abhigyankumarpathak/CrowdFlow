@@ -1,3 +1,4 @@
+import { FLOORS, TURNED, isGround } from '../sim/floors';
 import { CATALOG_ITEMS, isStaffed, newPlace } from '../sim/places';
 import { SCENERY } from '../sim/scenery';
 import { MAX_STATIONS } from '../sim/settings';
@@ -25,24 +26,38 @@ export const SCENERY_ITEMS = Object.entries(SCENERY).map(([item, s]) => ({
   about: s.about,
 }));
 
+/** Painted floors and walkways. They lie under everything and change walking only when set to. */
+export const GROUND_ITEMS = [
+  ...Object.entries(FLOORS).map(([material, f]) => ({ key: `floor-${material}`, type: 'floor', material, label: f.label, w: f.w, h: f.h })),
+  { key: 'walkway', type: 'walkway', label: 'Walkway', w: 6, h: 1.5 },
+  { key: 'walkway-one-way', type: 'walkway', oneWay: 'right', label: 'One-way walkway', w: 6, h: 1.5 },
+];
+
 /** Catalog places, ready to add like any other piece. */
 export const PLACE_ITEMS = CATALOG_ITEMS.map((item) => ({ ...item, key: `place-${item.category}`, type: 'station' }));
 
 // Older plans called a display a booth; it is still a layout piece nobody visits.
-const NAMES = { entrance: 'Entrance', exit: 'Exit', wall: 'Wall', table: 'Table', booth: 'Display' };
+const NAMES = { entrance: 'Entrance', exit: 'Exit', wall: 'Wall', table: 'Table', booth: 'Display', walkway: 'Walkway' };
 
 export function objectName(object, venue, stations) {
   if (object.type === 'station') return stations.find((s) => s.id === object.stationId)?.name ?? 'Station';
   if (object.label) return object.label;
-  const sameKind = (o) => o.type === object.type && o.item === object.item;
+  const sameKind = (o) => o.type === object.type && o.item === object.item && o.material === object.material;
   const same = venue.objects.filter(sameKind);
-  const base = object.type === 'scenery' ? (SCENERY[object.item]?.label ?? 'Scenery') : NAMES[object.type];
+  const base =
+    object.type === 'scenery'
+      ? (SCENERY[object.item]?.label ?? 'Scenery')
+      : object.type === 'floor'
+        ? (FLOORS[object.material]?.label ?? 'Floor')
+        : NAMES[object.type];
   return same.length > 1 ? `${base} ${same.indexOf(object) + 1}` : base;
 }
 
 /** Whether an object stops people walking through it, as the simulation sees it. */
 export function blocksWay(object) {
   if (object.type === 'scenery') return SCENERY[object.item]?.blocks ?? true;
+  if (object.type === 'floor') return object.walk === 'closed';
+  if (object.type === 'walkway') return false;
   return object.type !== 'entrance' && object.type !== 'exit';
 }
 
@@ -56,8 +71,10 @@ export function placement(venue, item, [px, py]) {
   const snap = (v) => Math.round(v / CELL) * CELL;
   const rect = { x: snap(px - item.w / 2), y: snap(py - item.h / 2), w: item.w, h: item.h };
   const inside = rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= venue.width + 1e-9 && rect.y + rect.h <= venue.height + 1e-9;
-  const solid = blocksWay(item);
-  const hits = (o) => rect.x < o.x + o.w && o.x < rect.x + rect.w && rect.y < o.y + o.h && o.y < rect.y + rect.h;
+  // Floors and walkways go under anything, and anything goes on them.
+  const solid = blocksWay(item) && !isGround(item);
+  const hits = (o) =>
+    !isGround(o) && rect.x < o.x + o.w && o.x < rect.x + rect.w && rect.y < o.y + o.h && o.y < rect.y + rect.h;
   // Solid pieces can't overlap each other or stand in a doorway. See-through pieces go anywhere.
   const clash = solid && venue.objects.some((o) => hits(o) && (blocksWay(o) || o.type === 'entrance' || o.type === 'exit'));
   const doorway = !solid && (item.type === 'entrance' || item.type === 'exit') && venue.objects.some((o) => hits(o) && blocksWay(o));
@@ -204,7 +221,16 @@ function besideOriginal(settings, originalId, newId) {
 export function addObject({ settings, venue }, item, { copyOf = null, near = null, at = null } = {}) {
   const id = crypto.randomUUID();
   const spot = at ? { x: at.x, y: at.y } : freeSpot(venue, item, near);
-  const object = { id, type: item.type, ...(item.item && { item: item.item }), w: item.w, h: item.h, ...spot };
+  const object = {
+    id,
+    type: item.type,
+    ...(item.item && { item: item.item }),
+    ...(item.material && { material: item.material }),
+    ...(item.oneWay && { oneWay: item.oneWay }),
+    w: item.w,
+    h: item.h,
+    ...spot,
+  };
   if (item.type !== 'station') return { id, settings, venue: { ...venue, objects: [...venue.objects, object] } };
   if (settings.stations.length >= MAX_STATIONS) return null;
 
@@ -289,10 +315,15 @@ export function removeObject({ settings, venue }, object) {
 }
 
 /** The free spot closest to `near`, or to the middle. Leaves a meter around other objects when it can. */
-function freeSpot(venue, { w, h }, near = null) {
+function freeSpot(venue, { w, h, type }, near = null) {
   const gap = near ? 1 : 0;
+  // Floors and walkways lie under everything, so they neither need a free spot nor take one.
+  const ground = isGround({ type });
   const overlaps = (x, y) =>
-    venue.objects.some((o) => x < o.x + o.w + gap && x + w + gap > o.x && y < o.y + o.h + gap && y + h + gap > o.y);
+    !ground &&
+    venue.objects.some(
+      (o) => !isGround(o) && x < o.x + o.w + gap && x + w + gap > o.x && y < o.y + o.h + gap && y + h + gap > o.y,
+    );
   const cx = near ? near.x : (venue.width - w) / 2;
   const cy = near ? near.y : (venue.height - h) / 2;
   let best = null;
@@ -338,7 +369,9 @@ export function rotateObject(object, venue) {
   const h = Math.min(object.w, venue.height);
   const x = object.x + (object.w - w) / 2;
   const y = object.y + (object.h - h) / 2;
-  return snapInside({ ...object, x, y, w, h }, venue);
+  // A one-way walkway's arrow turns with it.
+  const oneWay = object.oneWay && { oneWay: TURNED[object.oneWay] };
+  return snapInside({ ...object, x, y, w, h, ...oneWay }, venue);
 }
 
 /**

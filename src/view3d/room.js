@@ -19,7 +19,8 @@ import {
   SRGBColorSpace,
   Vector3,
 } from 'three';
-import { OBJECT_STYLE } from '../canvas/draw';
+import { OBJECT_STYLE, paintGround } from '../canvas/draw';
+import { isGround } from '../sim/floors';
 import { OUTDOOR, ROOM, SCENERY_LOOK, doorGaps, onWhite, readableText, tint, wallStretches } from '../canvas/looks';
 
 /** The room and its furniture, built from the plan. Meters; the plan's y is z here. */
@@ -433,9 +434,24 @@ export function buildRoom(venue, names, shadow, looks = new Map()) {
   if (!outdoor) root.add(ceiling);
 
   const labels = [];
+  // Painted floors, then walkways, just above the floor and under the grid lines.
+  const grounds = venue.objects.filter(isGround).sort((a, b) => (a.type === 'walkway') - (b.type === 'walkway'));
+  grounds.forEach((object, i) => {
+    const texture = new CanvasTexture(paintGround(object));
+    texture.colorSpace = SRGBColorSpace;
+    const patch = flat(object.w, object.h, lit('#ffffff', { map: texture }), 0.001 + i * 0.0002);
+    patch.position.x = object.x + object.w / 2;
+    patch.position.z = object.y + object.h / 2;
+    root.add(patch);
+    if (!object.label) return;
+    const label = makeLabel(names.get(object.id) ?? object.label);
+    label.position.set(object.x + object.w / 2, 0.9, object.y + object.h / 2);
+    labels.push(label);
+    root.add(label);
+  });
   for (const object of venue.objects) {
     const style = OBJECT_STYLE_3D[object.type];
-    if (!style) continue;
+    if (!style || isGround(object)) continue;
     const name = names.get(object.id) ?? '';
     const look = looks.get(object.id);
     root.add(buildObject(object, style, name, shadow, look));

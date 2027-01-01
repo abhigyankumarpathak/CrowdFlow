@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { FLOORS, FLOOR_WALK, ONE_WAY } from '../sim/floors';
 import { SCENERY } from '../sim/scenery';
 import { MIN_SIDE, rotateObject, setSize } from './objects';
 
@@ -10,12 +11,14 @@ const SWATCHES = ['#1e3a8a', '#2563eb', '#0f766e', '#15803d', '#ca8a04', '#c2410
  * a quarter turn, duplicate, lock and delete. The same things work on the
  * plan: drag a corner to resize, R turns, arrow keys move, Command-D duplicates.
  */
-export function ObjectTools({ object, name, venue, color, onChange, onLabel, onColor, onLock, onUngroup, onDuplicate, onDelete, canDelete }) {
+export function ObjectTools({ object, name, venue, color, onChange, onSet, onLabel, onColor, onLock, onUngroup, onDuplicate, onDelete, canDelete }) {
   const locked = Boolean(object.locked);
   const scenery = object.type === 'scenery' ? SCENERY[object.item] : null;
   return (
     <div className="grid gap-3" role="group" aria-label={`${name}: tools`}>
       {scenery && <p className="max-w-prose text-sm text-neutral-700">{scenery.about}</p>}
+      {object.type === 'floor' && <FloorFields object={object} onSet={onSet} />}
+      {object.type === 'walkway' && <WalkwayFields object={object} onSet={onSet} />}
       <div className="flex flex-wrap items-end gap-3">
         {object.type !== 'station' && <LabelField value={object.label ?? ''} placeholder={name} onChange={onLabel} />}
         <ColorField value={color} hasOwn={object.type === 'station' ? color !== undefined : Boolean(object.color)} onChange={onColor} />
@@ -90,6 +93,87 @@ export function LockIcon({ open = false, className = 'size-4' }) {
       <rect x="4" y="9" width="12" height="8" rx="1.5" />
       <path d={open ? 'M7 9V6.5a3 3 0 0 1 5.8-1' : 'M7 9V6.5a3 3 0 0 1 6 0V9'} />
     </svg>
+  );
+}
+
+/** A floor's finish, and whether it changes walking. */
+function FloorFields({ object, onSet }) {
+  const finish = useId();
+  const walk = useId();
+  const how = object.walk ?? 'normal';
+  return (
+    <div className="grid gap-1">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="w-44">
+          <label htmlFor={finish} className="block text-sm">
+            Finish
+          </label>
+          <select id={finish} className="field mt-1" value={object.material} onChange={(e) => onSet({ material: e.target.value })}>
+            {Object.entries(FLOORS).map(([key, f]) => (
+              <option key={key} value={key}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="w-60">
+          <label htmlFor={walk} className="block text-sm">
+            Walking
+          </label>
+          <select
+            id={walk}
+            className="field mt-1"
+            value={how}
+            onChange={(e) => onSet({ walk: e.target.value === 'normal' ? undefined : e.target.value })}
+          >
+            {Object.entries(FLOOR_WALK).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <p className="max-w-prose text-sm text-neutral-700">
+        {how === 'normal' && 'Only changes the look. People walk here as anywhere else.'}
+        {how === 'slow' && 'People walk a quarter slower here and go around it when the way around is short.'}
+        {how === 'closed' && 'Nobody walks here. It blocks the way like a wall.'}
+      </p>
+    </div>
+  );
+}
+
+const DIRECTION_WORDS = { right: 'One way, to the right', down: 'One way, down', left: 'One way, to the left', up: 'One way, up' };
+
+/** Whether people may walk both ways along a walkway. */
+function WalkwayFields({ object, onSet }) {
+  const id = useId();
+  return (
+    <div className="grid gap-1">
+      <div className="w-60">
+        <label htmlFor={id} className="block text-sm">
+          Direction
+        </label>
+        <select
+          id={id}
+          className="field mt-1"
+          value={object.oneWay ?? 'both'}
+          onChange={(e) => onSet({ oneWay: e.target.value === 'both' ? undefined : e.target.value })}
+        >
+          <option value="both">Both ways</option>
+          {Object.keys(ONE_WAY).map((key) => (
+            <option key={key} value={key}>
+              {DIRECTION_WORDS[key]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="max-w-prose text-sm text-neutral-700">
+        {object.oneWay
+          ? 'People keep to it in the arrow’s direction and only walk against it when there is no other way.'
+          : 'People prefer walking here when it isn’t much longer than another way.'}
+      </p>
+    </div>
   );
 }
 

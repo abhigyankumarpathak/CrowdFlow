@@ -1,3 +1,4 @@
+import { isGround } from '../sim/floors';
 import { useEffect, useRef, useState } from 'react';
 import { drawGhost, drawPeople, drawVenue } from '../canvas/draw';
 import { createGait } from '../canvas/gait';
@@ -327,7 +328,8 @@ export function FloorPlan({
         )}
         {editable &&
           scale > 0 &&
-          shown.objects.map((object) => (
+          // Floors and walkways first, so whatever stands on them is on top and easy to pick.
+          [...shown.objects].sort((a, b) => isGround(b) - isGround(a)).map((object) => (
             <button
               key={object.id}
               type="button"

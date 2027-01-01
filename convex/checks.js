@@ -1,5 +1,6 @@
 import { ConvexError } from 'convex/values';
 import { BEHAVIOR } from '../src/sim/behavior.js';
+import { FLOORS, ONE_WAY } from '../src/sim/floors.js';
 import { SCENERY } from '../src/sim/scenery.js';
 
 export const LIMITS = { plans: 100, objects: 200, runsPerPlan: 5, members: 20 };
@@ -97,6 +98,10 @@ export function checkVenue(venue) {
     inRange(o.y, 0, venue.height, 'Object position');
     if (o.type === 'scenery' && !Object.hasOwn(SCENERY, o.item ?? '')) throw new ConvexError('Unknown kind of scenery.');
     if (o.type !== 'scenery' && o.item !== undefined) throw new ConvexError('Only scenery has a kind of scenery.');
+    if (o.type === 'floor' && !Object.hasOwn(FLOORS, o.material ?? '')) throw new ConvexError('Unknown kind of floor.');
+    if (o.type !== 'floor' && (o.material !== undefined || o.walk !== undefined)) throw new ConvexError('Only floors have a finish.');
+    if (o.walk !== undefined && o.walk !== 'slow' && o.walk !== 'closed') throw new ConvexError('A floor is slow, closed or normal.');
+    if (o.oneWay !== undefined && (o.type !== 'walkway' || !Object.hasOwn(ONE_WAY, o.oneWay))) throw new ConvexError('Unknown walkway direction.');
     if (o.label !== undefined) inRange(o.label.trim().length, 1, 40, 'Label length');
     if (o.color !== undefined && !/^#[0-9a-f]{6}$/.test(o.color)) throw new ConvexError('Colors must look like #1e3a8a.');
     if (o.group !== undefined && (o.group.length < 1 || o.group.length > 64)) throw new ConvexError('Invalid group.');

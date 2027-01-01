@@ -295,6 +295,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
             canDelete={!isLastStation(selected)}
             onDelete={() => remove(selected)}
             onChange={moveObject}
+            onSet={(changes) => changeVenue(updateObject(venue, selected.id, changes))}
             onLabel={(label) => changeVenue(updateObject(venue, selected.id, { label }))}
             onColor={(color) => {
               if (selected.type !== 'station') return changeVenue(updateObject(venue, selected.id, { color }));

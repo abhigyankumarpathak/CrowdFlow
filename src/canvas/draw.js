@@ -1,6 +1,7 @@
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
-import { OUTDOOR, ROOM, ROOM_WALL, SCENERY_LOOK, lookOf, onWhite, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
+import { isGround } from '../sim/floors';
+import { FLOOR_LOOK, OUTDOOR, ROOM, ROOM_WALL, SCENERY_LOOK, WALKWAY_LOOK, lookOf, onWhite, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
 
 /** Colors of each kind of object, shared with the 3D view. */
 export const OBJECT_STYLE = {
@@ -11,6 +12,8 @@ export const OBJECT_STYLE = {
   booth: { fill: '#ede9fe', stroke: '#8b5cf6', text: '#4c1d95' },
   station: { fill: '#1e3a8a', stroke: '#1e3a8a', text: '#ffffff' },
   scenery: { fill: '#4d8b3a', stroke: '#3b7030', text: '#1d1d1f' },
+  floor: { fill: '#b9b6b0', stroke: '#8f8778', text: '#1d1d1f' },
+  walkway: { fill: WALKWAY_LOOK.path, stroke: WALKWAY_LOOK.edge, text: '#1d1d1f' },
 };
 
 /** The ring under each person shows what they are doing, in both views. */
@@ -88,6 +91,7 @@ function nameTag(ctx, text, x, y, color, scale) {
 function drawObject(ctx, object, name, scale, look) {
   const style = OBJECT_STYLE[object.type];
   if (object.type === 'scenery') return drawScenery(ctx, object, name, scale);
+  if (isGround(object)) return drawGround(ctx, object, name, scale);
   if (object.type === 'station' && look && look.style !== 'counter') return drawPlace(ctx, object, name, scale, look);
   const [x, y, w, h] = [object.x, object.y, object.w, object.h].map((v) => v * scale);
   const m = (meters) => Math.max(1.5, meters * scale);
@@ -160,6 +164,119 @@ function drawObject(ctx, object, name, scale, look) {
     });
     nameTag(ctx, name, x + w / 2, y + h / 2 + (across ? -post * 2.4 : 0), own ?? style.text, scale);
   }
+}
+
+/** The color of a painted floor or walkway. */
+export const groundColor = (object) =>
+  object.color ?? (object.type === 'walkway' ? WALKWAY_LOOK.path : (FLOOR_LOOK[object.material] ?? FLOOR_LOOK.pavement));
+
+/**
+ * A painted floor or a walkway, flat on the ground. Slow floors get a dashed
+ * edge and closed ones a hatch, so the way they change walking shows.
+ */
+function drawGround(ctx, object, name, scale) {
+  const [x, y, w, h] = [object.x, object.y, object.w, object.h].map((v) => v * scale);
+  const color = groundColor(object);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+  const line = (x1, y1, x2, y2) => {
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+  };
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  if (object.type === 'floor') {
+    const material = object.material;
+    if (material === 'wood' || material === 'stage') {
+      // Planks along the longer side.
+      ctx.strokeStyle = 'rgba(0,0,0,0.14)';
+      const across = w >= h;
+      for (let d = 0.25 * scale; d < (across ? h : w); d += 0.25 * scale) {
+        if (across) line(x, y + d, x + w, y + d);
+        else line(x + d, y, x + d, y + h);
+      }
+    } else if (material === 'pavement') {
+      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+      for (let d = scale; d < w; d += scale) line(x + d, y, x + d, y + h);
+      for (let d = scale; d < h; d += scale) line(x, y + d, x + w, y + d);
+    } else if (material === 'grass' || material === 'sand') {
+      ctx.fillStyle = material === 'grass' ? 'rgba(40,80,30,0.18)' : 'rgba(110,90,50,0.18)';
+      for (let i = 0; i < (w * h) / (scale * scale) * 6; i++) {
+        const a = Math.sin((i + 1) * 91.7 + object.x) * 43758.5453;
+        const b = Math.sin((i + 1) * 17.3 + object.y) * 24634.6345;
+        ctx.fillRect(x + (a - Math.floor(a)) * w, y + (b - Math.floor(b)) * h, 1.5, material === 'grass' ? 2.5 : 1.5);
+      }
+    }
+    ctx.stroke();
+    if (object.walk === 'closed') {
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(60,20,20,0.45)';
+      ctx.lineWidth = Math.max(1.5, scale * 0.08);
+      for (let d = -h; d < w; d += scale * 0.6) line(x + d, y + h, x + d + h, y);
+      ctx.stroke();
+    }
+  } else {
+    // A walkway: edges along the long sides, and arrows if it is one-way.
+    const across = w >= h;
+    ctx.fillStyle = object.color ? tint(object.color, -0.25) : WALKWAY_LOOK.edge;
+    const edge = Math.max(1.5, scale * 0.08);
+    if (across) {
+      ctx.fillRect(x, y, w, edge);
+      ctx.fillRect(x, y + h - edge, w, edge);
+    } else {
+      ctx.fillRect(x, y, edge, h);
+      ctx.fillRect(x + w - edge, y, edge, h);
+    }
+    const arrow = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] }[object.oneWay];
+    if (arrow) {
+      ctx.fillStyle = readableText(color) === '#ffffff' ? 'rgba(255,255,255,0.85)' : 'rgba(30,30,30,0.55)';
+      const size = Math.min(w, h) * 0.32;
+      const length = arrow[0] ? w : h;
+      for (let d = size * 1.5; d < length - size; d += Math.max(size * 3, 1.5 * scale)) {
+        const cx = arrow[0] ? (arrow[0] > 0 ? x + d : x + w - d) : x + w / 2;
+        const cy = arrow[1] ? (arrow[1] > 0 ? y + d : y + h - d) : y + h / 2;
+        const [ax, ay] = arrow;
+        ctx.beginPath();
+        ctx.moveTo(cx + ax * size, cy + ay * size);
+        ctx.lineTo(cx - ax * size + ay * size, cy - ay * size - ax * size);
+        ctx.lineTo(cx - ax * size * 0.4, cy - ay * size * 0.4);
+        ctx.lineTo(cx - ax * size - ay * size, cy - ay * size + ax * size);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+  if (object.type === 'floor' && object.walk === 'slow') {
+    ctx.save();
+    ctx.setLineDash([Math.max(4, scale * 0.3), Math.max(3, scale * 0.2)]);
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = Math.max(1.5, scale * 0.07);
+    ctx.strokeRect(x + ctx.lineWidth / 2, y + ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+    ctx.restore();
+  }
+  if (object.label) nameTag(ctx, name, x + w / 2, y + h / 2, '#1d1d1f', scale);
+}
+
+/**
+ * A floor or walkway painted on its own canvas, for the 3D view, so both
+ * views show the same pattern. At most `pixels` per side.
+ */
+export function paintGround(object, pixels = 512) {
+  const scale = Math.max(8, Math.min(48, pixels / Math.max(object.w, object.h)));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(2, Math.round(object.w * scale));
+  canvas.height = Math.max(2, Math.round(object.h * scale));
+  const ctx = canvas.getContext('2d');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  // Names float above in 3D, so the painted copy leaves them out.
+  drawGround(ctx, { ...object, x: 0, y: 0, label: undefined }, '', scale);
+  return canvas;
 }
 
 /**
@@ -431,6 +548,11 @@ function paintVenue(ctx, venue, names, scale, looks) {
   const height = venue.height * scale;
   ctx.fillStyle = floorPattern(ctx, venue.outdoor);
   ctx.fillRect(0, 0, width, height);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  // Painted floors, then walkways, under the grid so the plan stays easy to measure.
+  const grounds = venue.objects.filter(isGround).sort((a, b) => (a.type === 'walkway') - (b.type === 'walkway'));
+  for (const object of grounds) drawGround(ctx, object, names.get(object.id) ?? '', scale);
 
   ctx.strokeStyle = ROOM.grid;
   ctx.lineWidth = 1;
@@ -487,7 +609,7 @@ function paintVenue(ctx, venue, names, scale, looks) {
   const order = { entrance: 0, exit: 0, booth: 1, table: 2, wall: 3, station: 4, scenery: 5 };
   // Overhead scenery (tents, banners) is see-through and goes on top; trees spread over what is near them.
   const rank = (o) => order[o.type] + (o.type === 'scenery' && (o.item === 'tent' || o.item === 'banner') ? 1 : 0);
-  const objects = [...venue.objects].sort((a, b) => rank(a) - rank(b));
+  const objects = venue.objects.filter((o) => !isGround(o)).sort((a, b) => rank(a) - rank(b));
   for (const object of objects) {
     if (OBJECT_STYLE[object.type]) drawObject(ctx, object, names.get(object.id) ?? '', scale, looks.get(object.id));
   }

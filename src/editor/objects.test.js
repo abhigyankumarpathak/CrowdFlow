@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exampleSettings, exampleVenue } from '../lib/defaults';
 import { settingsProblems } from '../sim/settings';
 import { buildVenue } from '../sim/venue';
-import { PALETTE, PLACE_ITEMS, SCENERY_ITEMS, addAnother, addObject, duplicateObjects, groupObjects, moveObjects, objectName, placement, removeObject, removeObjects, resizeVenue, setLocked, snapInside, MIN_SIDE, nudge, resizeObject, rotateObject, setSize, snapRect, ungroupObjects, updateObject, withGroups } from './objects';
+import { GROUND_ITEMS, PALETTE, PLACE_ITEMS, SCENERY_ITEMS, addAnother, addObject, duplicateObjects, groupObjects, moveObjects, objectName, placement, removeObject, removeObjects, resizeVenue, setLocked, snapInside, MIN_SIDE, nudge, resizeObject, rotateObject, setSize, snapRect, ungroupObjects, updateObject, withGroups } from './objects';
 import { runSimulation } from '../sim/simulation';
 
 const plan = () => ({ settings: exampleSettings(), venue: exampleVenue() });
@@ -256,5 +256,35 @@ describe('working with several objects', () => {
     const cleared = updateObject(named, id, { label: '', color: undefined });
     expect(cleared.objects.find((o) => o.id === id)).not.toHaveProperty('label');
     expect(cleared.objects.find((o) => o.id === id)).not.toHaveProperty('color');
+  });
+});
+
+describe('floors and walkways', () => {
+  const grass = GROUND_ITEMS.find((i) => i.key === 'floor-grass');
+  const oneWay = GROUND_ITEMS.find((i) => i.key === 'walkway-one-way');
+
+  it('go under furniture, and furniture goes on them', () => {
+    const venue = exampleVenue();
+    // Right over the table at (13, 16).
+    expect(placement(venue, grass, [14, 16.5]).fits).toBe(true);
+    const withFloor = { ...venue, objects: [...venue.objects, { id: 'g', type: 'floor', material: 'grass', x: 2, y: 8, w: 8, h: 6 }] };
+    const table = PALETTE.find((p) => p.key === 'table');
+    expect(placement(withFloor, table, [5, 10]).fits).toBe(true);
+  });
+
+  it('are named by their finish, and keep it when added', () => {
+    const plan = { settings: exampleSettings(), venue: exampleVenue() };
+    const added = addObject(plan, grass);
+    const object = added.venue.objects.find((o) => o.id === added.id);
+    expect(object).toMatchObject({ type: 'floor', material: 'grass', w: 4, h: 4 });
+    expect(objectName(object, added.venue, plan.settings.stations)).toBe('Grass');
+  });
+
+  it('turn a one-way arrow with the walkway', () => {
+    const venue = exampleVenue();
+    const walkway = { id: 'w', type: 'walkway', oneWay: oneWay.oneWay, x: 4, y: 8, w: 6, h: 1.5 };
+    const turned = rotateObject(walkway, venue);
+    expect(turned).toMatchObject({ w: 1.5, h: 6, oneWay: 'down' });
+    expect(rotateObject(rotateObject(rotateObject(turned, venue), venue), venue).oneWay).toBe('right');
   });
 });

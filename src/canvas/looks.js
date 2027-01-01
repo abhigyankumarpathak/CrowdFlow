@@ -28,6 +28,18 @@ export const OUTDOOR = {
   fenceTop: '#5c4f3f',
 };
 
+/** Painted floors, in both views. An organizer's own color replaces these. */
+export const FLOOR_LOOK = {
+  grass: '#8fb36f',
+  pavement: '#b9b6b0',
+  carpet: '#5f6f8f',
+  wood: '#c79a68',
+  stage: '#4a4441',
+  sand: '#d8c49a',
+};
+/** Walkways: a paved path with edges, and arrows when one-way. */
+export const WALKWAY_LOOK = { path: '#cdc6b6', edge: '#8f8778', arrow: '#ffffff' };
+
 /** Thickness of the outer walls, in meters. */
 export const ROOM_WALL = 0.2;
 /** How close an entrance or exit must be to an edge to open the outer wall there. */

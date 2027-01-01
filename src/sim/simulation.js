@@ -7,7 +7,8 @@ import { kindOf, serversOf } from './places';
 import { summarize } from './results';
 import { createHeat, HEAT_SECONDS } from './heat';
 import { createTimeline, TIMELINE_SECONDS } from './timeline';
-import { advance, createCrowd, crowdCell, crowdSpeed, startWalk } from './walking';
+import { SLOW_FLOOR } from './floors';
+import { advance, createCrowd, crowdCell, crowdSpeed, groundShare, startWalk } from './walking';
 import { ROUTE_VARIANTS } from './venue';
 
 /** What time at a place without staff counts as, in the results. Anything else counts as booths. */
@@ -335,6 +336,7 @@ export function createSimulation(settings, { seed, network = null, fixedService 
         crowd.move(group, crowdCell(group));
         share = crowdSpeed(crowd.density(group));
       }
+      if (group.route?.slow) share *= groundShare(group, SLOW_FLOOR.speed);
       if (advance(group, time, share)) arrivals.push(group);
       else {
         walking.push(group);

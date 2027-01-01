@@ -71,6 +71,13 @@ function findSegment(group) {
   while (group.segment < points.length - 2 && distances[group.segment + 1] <= group.distance) group.segment++;
 }
 
+/** The share of normal speed the ground allows where a walking group is: slower on slow floors. */
+export function groundShare(group, slowShare) {
+  if (!group.route?.slow) return 1;
+  findSegment(group);
+  return group.route.slow[group.segment] ? slowShare : 1;
+}
+
 /** The crowding square a walking group is in. */
 export function crowdCell(group) {
   findSegment(group);

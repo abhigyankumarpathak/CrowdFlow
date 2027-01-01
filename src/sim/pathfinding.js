@@ -31,7 +31,7 @@ function spaceFor(grid, size) {
  * at most that many times longer than the shortest. 1 gives the shortest route.
  */
 export function findPath(grid, start, goal, costs = null, greed = 1) {
-  const { cols, rows, blocked } = grid;
+  const { cols, rows, blocked, oneWay } = grid;
   if (blocked[start] || blocked[goal]) return null;
   const goalCol = goal % cols;
   const goalRow = Math.floor(goal / cols);
@@ -63,7 +63,13 @@ export function findPath(grid, start, goal, costs = null, greed = 1) {
       if (blocked[next] || done[next]) continue;
       // Never squeeze diagonally past the corner of an obstacle.
       if (dx && dy && (blocked[row * cols + c] || blocked[r * cols + col])) continue;
-      const total = cost[cell] + length * (costs ? costs[next] : 1);
+      let step = length * (costs ? costs[next] : 1);
+      // Walking against the arrow of a one-way walkway is a last resort.
+      if (oneWay && oneWay.cells[next]) {
+        const [ax, ay] = oneWay.directions[oneWay.cells[next] - 1];
+        if (ax * dx + ay * dy < 0) step *= oneWay.against;
+      }
+      const total = cost[cell] + step;
       if (total < cost[next] - 1e-9) {
         cost[next] = total;
         from[next] = cell;

@@ -1,5 +1,6 @@
 import { findPath } from './pathfinding';
 import { createRandom } from './rng';
+import { AGAINST_ONE_WAY, ONE_WAY, SLOW_FLOOR, WALKWAY_PULL } from './floors';
 import { sceneryBlocks } from './scenery';
 
 /** Grid size in meters. Also the space one waiting person takes in a line. */
@@ -11,7 +12,10 @@ const LINE_COST = 6; // extra effort of walking through a line area
 const MAX_LINE_CELLS = 160;
 const OBSTACLES = new Set(['wall', 'table', 'booth', 'station']);
 /** Whether an object stops people walking through it. */
-const blocks = (object) => OBSTACLES.has(object.type) || (object.type === 'scenery' && sceneryBlocks(object));
+const blocks = (object) =>
+  OBSTACLES.has(object.type) ||
+  (object.type === 'scenery' && sceneryBlocks(object)) ||
+  (object.type === 'floor' && object.walk === 'closed');
 /** Lines never form across a doorway. */
 const DOORS = new Set(['entrance', 'exit']);
 const SIDES = [
@@ -30,10 +34,21 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
   const rows = Math.round(venue.height / CELL);
   const grid = { cols, rows, blocked: new Uint8Array(cols * rows) };
   const doors = new Set();
+  // Floors and walkways change walking only in plans that have them, so older plans give the same results.
+  let slow = null;
+  let walkways = null;
   for (const object of venue.objects) {
     for (const cell of cellsOf(object, grid)) {
       if (blocks(object)) grid.blocked[cell] = 1;
       else if (DOORS.has(object.type)) doors.add(cell);
+      else if (object.type === 'floor' && object.walk === 'slow') (slow ??= new Uint8Array(cols * rows))[cell] = 1;
+      else if (object.type === 'walkway') {
+        (walkways ??= new Uint8Array(cols * rows))[cell] = 1;
+        if (ONE_WAY[object.oneWay]) {
+          grid.oneWay ??= { directions: Object.values(ONE_WAY), cells: new Int8Array(cols * rows), against: AGAINST_ONE_WAY };
+          grid.oneWay.cells[cell] = Object.keys(ONE_WAY).indexOf(object.oneWay) + 1;
+        }
+      }
     }
   }
 
@@ -80,6 +95,14 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
   });
 
   const costs = Array.from({ length: ROUTE_VARIANTS }, (_, i) => walkingCosts(grid, i + 1));
+  if (slow || walkways) {
+    for (const c of costs) {
+      for (let cell = 0; cell < c.length; cell++) {
+        if (slow?.[cell]) c[cell] += SLOW_FLOOR.cost;
+        if (walkways && !walkways[cell]) c[cell] += WALKWAY_PULL;
+      }
+    }
+  }
   if (avoidLines) {
     // Lifelike visitors walk around other places' lines rather than through them, when there is room.
     for (const line of lines) {
@@ -105,6 +128,7 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
       if (!route) {
         route = measure(findPath(grid, from, to, costs[variant], greed), cols);
         route.crowdCells = route.points.map(([x, y]) => crowding.cellAt(x, y));
+        if (slow) route.slow = route.points.map(([x, y]) => slow[Math.floor(y / CELL) * cols + Math.floor(x / CELL)]);
         cache.set(key, route);
       }
       return route;

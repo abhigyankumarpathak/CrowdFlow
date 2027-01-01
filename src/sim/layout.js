@@ -1,3 +1,4 @@
+import { isGround } from './floors';
 import { averageResult, isClearlyBetter, oneMoveAway, rankAgainst, TRIALS, withStaff } from './compare';
 import { isStaffed } from './places';
 import { createSimulation } from './simulation';
@@ -31,7 +32,8 @@ export const LAYOUT_SEARCH = {
   confirmFrom: 2001, // seeds kept apart from the search, to confirm the winner
 };
 
-const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+// Floors and walkways lie under everything, so moving onto one is fine.
+const overlaps = (a, b) => !isGround(b) && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** The venue with one object moved or turned, or null if that breaks a rule. */
 export function movedVenue(venue, settings, id, [dx, dy], turn, original) {
