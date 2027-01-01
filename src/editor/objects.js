@@ -71,14 +71,20 @@ export function placement(venue, item, [px, py]) {
   const snap = (v) => Math.round(v / CELL) * CELL;
   const rect = { x: snap(px - item.w / 2), y: snap(py - item.h / 2), w: item.w, h: item.h };
   const inside = rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= venue.width + 1e-9 && rect.y + rect.h <= venue.height + 1e-9;
+  // A saved piece fits where none of its own objects collides with anything.
+  const parts = item.type === 'piece' ? item.piece.objects.map((o) => ({ ...o, x: o.x + rect.x, y: o.y + rect.y })) : [{ ...item, ...rect }];
+  const blocked = parts.some((part) => collides(venue, part));
+  return { ...rect, fits: inside && !blocked, outside: !inside };
+}
+
+/** Whether an object at its spot would collide with anything already on the plan. */
+function collides(venue, part) {
   // Floors and walkways go under anything, and anything goes on them.
-  const solid = blocksWay(item) && !isGround(item);
-  const hits = (o) =>
-    !isGround(o) && rect.x < o.x + o.w && o.x < rect.x + rect.w && rect.y < o.y + o.h && o.y < rect.y + rect.h;
+  const solid = blocksWay(part) && !isGround(part);
+  const hits = (o) => !isGround(o) && part.x < o.x + o.w && o.x < part.x + part.w && part.y < o.y + o.h && o.y < part.y + part.h;
   // Solid pieces can't overlap each other or stand in a doorway. See-through pieces go anywhere.
-  const clash = solid && venue.objects.some((o) => hits(o) && (blocksWay(o) || o.type === 'entrance' || o.type === 'exit'));
-  const doorway = !solid && (item.type === 'entrance' || item.type === 'exit') && venue.objects.some((o) => hits(o) && blocksWay(o));
-  return { ...rect, fits: inside && !clash && !doorway, outside: !inside };
+  if (solid) return venue.objects.some((o) => hits(o) && (blocksWay(o) || o.type === 'entrance' || o.type === 'exit'));
+  return (part.type === 'entrance' || part.type === 'exit') && venue.objects.some((o) => hits(o) && blocksWay(o));
 }
 
 /** Every object that moves with these: whole groups, never half of one. */
@@ -243,7 +249,7 @@ function besideOriginal(settings, originalId, newId) {
 }
 
 /** Add an object near the middle, on a spot nothing else is using. */
-export function addObject({ settings, venue }, item, { copyOf = null, near = null, at = null } = {}) {
+export function addObject({ settings, venue }, item, { copyOf = null, near = null, at = null, template = null } = {}) {
   const id = crypto.randomUUID();
   const spot = at ? { x: at.x, y: at.y } : freeSpot(venue, item, near);
   const object = {
@@ -259,12 +265,16 @@ export function addObject({ settings, venue }, item, { copyOf = null, near = nul
   if (item.type !== 'station') return { id, settings, venue: { ...venue, objects: [...venue.objects, object] } };
   if (settings.stations.length >= MAX_STATIONS) return null;
 
+  const category = template?.category ?? item.category;
   const original =
     (copyOf && settings.stations.find((s) => s.id === copyOf)) ??
-    (SAME_JOB.has(item.category) ? settings.stations.find((s) => s.category === item.category) : null);
-  const place = copyOf && original
-    ? { ...original, id, name: placeName({ label: original.name }, settings.stations) }
-    : newPlace(item, id, placeName(item, settings.stations));
+    (SAME_JOB.has(category) ? settings.stations.find((s) => s.category === category) : null);
+  // A place from a saved piece keeps its own settings, under a name not used yet.
+  const place = template
+    ? { ...template, id, name: placeName({ label: template.name }, settings.stations) }
+    : copyOf && original
+      ? { ...original, id, name: placeName({ label: original.name }, settings.stations) }
+      : newPlace(item, id, placeName(item, settings.stations));
   let { totalStaff } = settings;
   let stations = settings.stations;
   if (isStaffed(place)) {
@@ -360,6 +370,46 @@ function freeSpot(venue, { w, h, type }, near = null) {
     }
   }
   return best ? { x: best.x, y: best.y } : { x: 0, y: 0 };
+}
+
+/**
+ * Put a saved piece into a plan with its top-left corner at `at`: new ids,
+ * its places added like any new place (staffed from the busiest team, so the
+ * staff total stays the same), and its groups kept together. Null when it
+ * doesn't fit in the venue or the plan has no room for its places.
+ */
+export function insertPiece(plan, piece, at) {
+  if (piece.w > plan.venue.width + 1e-9 || piece.h > plan.venue.height + 1e-9) return null;
+  const places = piece.objects.filter((o) => o.type === 'station').length;
+  if (plan.settings.stations.length + places > MAX_STATIONS) return null;
+  const x0 = Math.min(Math.max(0, at.x), plan.venue.width - piece.w);
+  const y0 = Math.min(Math.max(0, at.y), plan.venue.height - piece.h);
+  const groups = new Map();
+  const ids = [];
+  let next = plan;
+  for (const stored of piece.objects) {
+    const spot = { x: stored.x + x0, y: stored.y + y0 };
+    const own = {};
+    for (const key of ['item', 'label', 'color', 'material', 'walk', 'oneWay']) if (stored[key] !== undefined) own[key] = stored[key];
+    if (stored.group) {
+      if (!groups.has(stored.group)) groups.set(stored.group, crypto.randomUUID());
+      own.group = groups.get(stored.group);
+    }
+    if (stored.queue) own.queue = insideVenue(stored.queue.map(([x, y]) => [x + x0, y + y0]), plan.venue);
+    let added;
+    if (stored.type === 'station') {
+      const template = piece.places[stored.stationId];
+      if (!template) continue;
+      added = addObject(next, { type: 'station', w: stored.w, h: stored.h, category: template?.category }, { at: spot, template });
+      if (!added) return null;
+      delete own.label; // a place's name lives with its settings
+    } else {
+      added = addObject(next, { type: stored.type, w: stored.w, h: stored.h }, { at: spot });
+    }
+    next = { ...added, venue: Object.keys(own).length ? updateObject(added.venue, added.id, own) : added.venue };
+    ids.push(added.id);
+  }
+  return { ...next, ids };
 }
 
 /** Smallest and largest venue, in meters. */

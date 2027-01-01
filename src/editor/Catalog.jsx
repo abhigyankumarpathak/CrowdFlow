@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { drawThumb } from '../canvas/draw';
 import { CATALOG, PLACE_KINDS } from '../sim/places';
+import { placesIn } from '../lib/pieces';
 import { GROUND_ITEMS, PALETTE, PLACE_ITEMS, SCENERY_ITEMS } from './objects';
 
 /** Every piece that can be added, in sections that are quick to scan. */
@@ -42,7 +43,7 @@ const ALL = SECTIONS.flatMap((s) => s.items);
  * picture of each, search, favorites and recently used items. It grows from
  * its button as a popover. Choosing an item hands it back to be placed.
  */
-export function Catalog({ placesFull, prefs, onFavorite, onChoose, outdoor = false }) {
+export function Catalog({ placesFull, placesLeft = 12, prefs, onFavorite, onChoose, outdoor = false, pieces = [], onRemovePiece }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const box = useRef(null);
@@ -68,22 +69,39 @@ export function Catalog({ placesFull, prefs, onFavorite, onChoose, outdoor = fal
   }, [open]);
 
   const sections = useMemo(() => {
+    const saved = {
+      title: 'Saved pieces',
+      items: pieces.map((piece) => {
+        const places = placesIn(piece);
+        return {
+          key: `piece-${piece.id}`,
+          type: 'piece',
+          piece,
+          label: piece.name,
+          w: piece.w,
+          h: piece.h,
+          places,
+          hint: `${piece.objects.length} ${piece.objects.length === 1 ? 'object' : 'objects'}${places ? `, ${places} ${places === 1 ? 'place' : 'places'}` : ''}`,
+        };
+      }),
+    };
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const matches = (item, title) => {
       const text = `${item.label} ${item.hint} ${item.about ?? ''} ${title}`.toLowerCase();
       return words.every((w) => text.includes(w));
     };
     if (words.length) {
-      const found = SECTIONS.flatMap((s) => s.items.filter((item) => matches(item, s.title)));
+      const found = [saved, ...SECTIONS].flatMap((s) => s.items.filter((item) => matches(item, s.title)));
       return [{ title: found.length ? `${found.length} found` : 'Nothing found', items: found }];
     }
     const pick = (keys) => keys.map((k) => ALL.find((i) => i.key === k)).filter(Boolean);
     return [
       { title: 'Favorites', items: pick(prefs.favorites) },
       { title: 'Recently used', items: pick(prefs.recent) },
+      saved,
       ...SECTIONS,
     ].filter((s) => s.items.length);
-  }, [query, prefs]);
+  }, [query, prefs, pieces]);
 
   function choose(item) {
     setOpen(false);
@@ -138,18 +156,25 @@ export function Catalog({ placesFull, prefs, onFavorite, onChoose, outdoor = fal
                       <button
                         type="button"
                         className="menu-item flex w-full flex-col gap-1 rounded-lg p-1.5 text-left disabled:opacity-40"
-                        disabled={placesFull && item.type === 'station'}
+                        disabled={(placesFull && item.type === 'station') || (item.type === 'piece' && item.places > placesLeft)}
                         onClick={() => choose(item)}
                       >
                         <Thumb item={item} outdoor={outdoor} />
                         <span className="text-sm leading-tight font-medium">{item.label}</span>
                         <span className="text-xs leading-tight text-neutral-600">{item.hint}</span>
                       </button>
-                      <Favorite
-                        on={prefs.favorites.includes(item.key)}
-                        label={item.label}
-                        onToggle={() => onFavorite(item.key)}
-                      />
+                      {item.type === 'piece' ? (
+                        <button
+                          type="button"
+                          className="absolute top-2 right-2 grid size-8 place-items-center rounded-full bg-white/85 text-base text-neutral-600 shadow-sm"
+                          aria-label={`Remove ${item.label} from saved pieces`}
+                          onClick={() => onRemovePiece(item.piece.id)}
+                        >
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      ) : (
+                        <Favorite on={prefs.favorites.includes(item.key)} label={item.label} onToggle={() => onFavorite(item.key)} />
+                      )}
                     </li>
                   ))}
                 </ul>

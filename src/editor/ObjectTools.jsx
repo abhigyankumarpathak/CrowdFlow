@@ -28,6 +28,7 @@ export function ObjectTools({
   line = null,
   onShapeLine,
   onAutoLine,
+  onSavePiece,
 }) {
   const locked = Boolean(object.locked);
   const scenery = object.type === 'scenery' ? SCENERY[object.item] : null;
@@ -68,12 +69,13 @@ export function ObjectTools({
           Delete {name}
         </button>
       </div>
+      {onSavePiece && <SavePiece defaultName={object.group ? `${name} and group` : name} onSave={onSavePiece} />}
     </div>
   );
 }
 
 /** Tools for several selected objects at once. */
-export function SelectionTools({ objects, onGroup, onUngroup, onLock, onDuplicate, onDelete }) {
+export function SelectionTools({ objects, onGroup, onUngroup, onLock, onDuplicate, onDelete, onSavePiece }) {
   const grouped = objects.every((o) => o.group && o.group === objects[0].group);
   const allLocked = objects.every((o) => o.locked);
   return (
@@ -97,6 +99,7 @@ export function SelectionTools({ objects, onGroup, onUngroup, onLock, onDuplicat
         <button type="button" className="btn" aria-pressed={allLocked} onClick={() => onLock(!allLocked)}>
           <LockIcon open={!allLocked} /> {allLocked ? 'Unlock all' : 'Lock all in place'}
         </button>
+        {onSavePiece && <SavePiece defaultName="" onSave={onSavePiece} inline />}
         <button type="button" className="btn text-red-800" onClick={onDelete}>
           Delete {objects.length}
         </button>
@@ -227,6 +230,67 @@ function WalkwayFields({ object, onSet }) {
           : 'People prefer walking here when it isn’t much longer than another way.'}
       </p>
     </div>
+  );
+}
+
+/**
+ * Save what is selected as a piece to reuse in any plan: a button that opens
+ * a name field in place.
+ */
+function SavePiece({ defaultName, onSave, inline = false }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(defaultName);
+  const ok = name.trim().length > 0 && name.trim().length <= 40;
+  if (!open) {
+    return (
+      <div className={inline ? 'contents' : ''}>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setName(defaultName);
+            setOpen(true);
+          }}
+        >
+          Save as a piece
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="flex w-full flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ok) return;
+        onSave(name);
+        setOpen(false);
+      }}
+    >
+      <div className="w-64">
+        <label htmlFor={id} className="block text-sm">
+          Name of the piece
+        </label>
+        <input
+          id={id}
+          className="field mt-1"
+          maxLength={40}
+          autoComplete="off"
+          autoFocus
+          placeholder="Such as Check-in area"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </div>
+      <button type="submit" className="btn btn-primary" disabled={!ok}>
+        Save piece
+      </button>
+      <button type="button" className="btn" onClick={() => setOpen(false)}>
+        Cancel
+      </button>
+      <p className="w-full text-sm text-neutral-600">Saved in this browser, to add to any plan from Add to the venue.</p>
+    </form>
   );
 }
 

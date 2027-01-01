@@ -321,6 +321,14 @@ export function drawThumb(canvas, item, { outdoor = false } = {}) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.fillStyle = floorPattern(ctx, outdoor);
   ctx.fillRect(0, 0, width, height);
+  if (item.type === 'piece') {
+    // A saved piece: all of its objects, fitted into the picture.
+    const scale = Math.min(width / (item.w * 1.1), height / (item.h * 1.1), 28);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    drawPiece(ctx, item.piece, (width / scale - item.w) / 2, (height / scale - item.h) / 2, scale, false);
+    return;
+  }
   // Trees spread past their trunk, so leave room around them.
   const spread = item.type === 'scenery' && item.item === 'tree' ? 1.6 : 1.15;
   const scale = Math.min(width / (item.w * spread), height / (item.h * spread), 28);
@@ -332,12 +340,27 @@ export function drawThumb(canvas, item, { outdoor = false } = {}) {
   tagRoom = null;
 }
 
+/** Every object of a saved piece, with its top-left corner at (x, y) meters. Floors first. */
+function drawPiece(ctx, piece, x, y, scale, named) {
+  const objects = [...piece.objects].sort((a, b) => isGround(b) - isGround(a));
+  for (const o of objects) {
+    const place = o.type === 'station' ? piece.places[o.stationId] : null;
+    const name = named ? (place?.name ?? o.label ?? '') : '';
+    drawObject(ctx, { ...o, x: o.x + x, y: o.y + y }, name, scale, place ? placeLook(place) : null);
+  }
+}
+
 /** A piece being placed from the catalog, see-through so what is underneath still shows. */
 export function drawGhost(ctx, item, spot, scale) {
   ctx.save();
   ctx.globalAlpha = 0.6;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  if (item.type === 'piece') {
+    drawPiece(ctx, item.piece, spot.x, spot.y, scale, true);
+    ctx.restore();
+    return;
+  }
   drawObject(ctx, { ...item, x: spot.x, y: spot.y }, item.type === 'station' ? item.label : '', scale, item.type === 'station' ? placeLook(item) : null);
   ctx.restore();
 }

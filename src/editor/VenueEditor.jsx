@@ -18,11 +18,14 @@ import {
   resizeVenue,
   setLocked,
   carryQueue,
+  insertPiece,
+  placement,
   ungroupObjects,
   updateObject,
   withGroups,
 } from './objects';
 import { loadCatalogPrefs, rememberUsed, toggleFavorite } from '../lib/catalogPrefs';
+import { loadPieces, makePiece, removePiece, savePiece } from '../lib/pieces';
 import { PlaceFields } from '../components/PlaceFields';
 import { VenueSize } from './VenueSize';
 import { PlaybackBar } from './PlaybackBar';
@@ -44,6 +47,8 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
   const [placing, setPlacing] = useState(null); // a catalog item being put down, one or more times
   const [shaping, setShaping] = useState(null); // the id of the place whose line is being shaped by hand
   const [prefs, setPrefs] = useState(loadCatalogPrefs);
+  const [pieces, setPieces] = useState(loadPieces); // saved pieces, kept in this browser
+  const [pieceNote, setPieceNote] = useState(null); // { text, undo } after saving or removing a piece
   const backToTop = useCallback(() => {
     setView('2d');
     setNoWebGL(true);
@@ -86,6 +91,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
   }
 
   function add(item, at = null) {
+    if (item.type === 'piece') return addPiece(item, at);
     const next = addObject({ settings, venue }, item, { at });
     if (!next) return;
     onChange({ venue: next.venue, ...(next.settings !== settings && { settings: next.settings }) });
@@ -93,6 +99,47 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
     // A plan holds up to 12 places; stop placing more once it is full.
     if (item.type === 'station' && next.settings.stations.length >= MAX_STATIONS) setPlacing(null);
     return next.id;
+  }
+
+  /** Put a saved piece down at `at`, or in the free spot big enough for it that is closest to the middle. */
+  function addPiece(item, at) {
+    let spot = at;
+    if (!spot) {
+      let best = Infinity;
+      for (let y = 0; y <= venue.height - item.h; y += 1) {
+        for (let x = 0; x <= venue.width - item.w; x += 1) {
+          const distance = Math.hypot(x + item.w / 2 - venue.width / 2, y + item.h / 2 - venue.height / 2);
+          if (distance >= best) continue;
+          const fit = placement(venue, item, [x + item.w / 2, y + item.h / 2]);
+          if (fit.fits) [spot, best] = [fit, distance];
+        }
+      }
+    }
+    const next = insertPiece({ settings, venue }, item.piece, spot ?? { x: 0, y: 0 });
+    if (!next) {
+      setPieceNote({ text: `${item.label} doesn’t fit: a plan can have up to ${MAX_STATIONS} places, and the piece must fit inside the venue.` });
+      return null;
+    }
+    onChange({ venue: next.venue, settings: next.settings });
+    return next.ids[0];
+  }
+
+  function saveSelection(name) {
+    const piece = makePiece({ settings, venue }, withGroups(venue, selectedIds), name);
+    if (!piece) return;
+    const next = savePiece(pieces, piece);
+    if (!next) {
+      setPieceNote({ text: 'This browser wouldn’t save the piece. Private windows sometimes refuse.' });
+      return;
+    }
+    setPieces(next);
+    setPieceNote({ text: `Saved “${piece.name}”. Find it under Saved pieces in Add to the venue, in this plan or any other.` });
+  }
+
+  function forgetPiece(id) {
+    const piece = pieces.find((p) => p.id === id);
+    setPieces(removePiece(pieces, id));
+    if (piece) setPieceNote({ text: `Removed “${piece.name}” from saved pieces.`, undo: piece });
   }
 
   function startPlacing(item) {
@@ -235,6 +282,9 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
             outdoor={Boolean(venue.outdoor)}
             onFavorite={(key) => setPrefs((p) => toggleFavorite(p, key))}
             onChoose={startPlacing}
+            pieces={pieces}
+            placesLeft={MAX_STATIONS - settings.stations.length}
+            onRemovePiece={forgetPiece}
           />
         </div>
       )}
@@ -255,6 +305,29 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
         </div>
       )}
 
+      {pieceNote && (
+        <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-300 bg-white p-3 text-sm">
+          <p className="max-w-prose">{pieceNote.text}</p>
+          <div className="flex gap-2">
+            {pieceNote.undo && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  const next = savePiece(pieces, pieceNote.undo);
+                  if (next) setPieces(next);
+                  setPieceNote(null);
+                }}
+              >
+                Undo
+              </button>
+            )}
+            <button type="button" className="btn" onClick={() => setPieceNote(null)}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
       {shapingNow && (
         <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-800/40 bg-blue-50 p-3 text-sm text-neutral-900">
           <p className="max-w-prose">
@@ -369,6 +442,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
             onUngroup={() => changeVenue(ungroupObjects(venue, withGroups(venue, [selected.id])))}
             onDuplicate={duplicate}
             line={selected.type === 'station' ? lineRoom(selected) : null}
+            onSavePiece={saveSelection}
             onShapeLine={() => startShaping(selected)}
             onAutoLine={() => setQueue(selected, null)}
           />
@@ -388,6 +462,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
             onLock={(locked) => changeVenue(setLocked(venue, selectedIds, locked))}
             onDuplicate={duplicate}
             onDelete={() => remove(null)}
+            onSavePiece={saveSelection}
           />
           <p className="mt-2 text-sm text-neutral-600">
             Drag any of them to move them together. Arrow keys move them too. Hold Shift and click to add or take away.
