@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exampleSettings, exampleVenue } from '../lib/defaults';
 import { settingsProblems } from '../sim/settings';
 import { buildVenue } from '../sim/venue';
-import { PALETTE, PLACE_ITEMS, addAnother, addObject, removeObject, resizeVenue, snapInside, MIN_SIDE, nudge, resizeObject, rotateObject, setSize, snapRect } from './objects';
+import { PALETTE, PLACE_ITEMS, SCENERY_ITEMS, addAnother, addObject, objectName, placement, removeObject, resizeVenue, snapInside, MIN_SIDE, nudge, resizeObject, rotateObject, setSize, snapRect } from './objects';
 import { runSimulation } from '../sim/simulation';
 
 const plan = () => ({ settings: exampleSettings(), venue: exampleVenue() });
@@ -153,5 +153,47 @@ describe('moving, turning and resizing objects', () => {
     expect(nudge(table, -0.5, 0, venue).x).toBe(3.5);
     const huge = setSize(table, 50, 50, venue);
     expect([huge.w, huge.h, huge.x, huge.y]).toEqual([20, 10, 0, 0]);
+  });
+});
+
+describe('scenery and placing from the catalog', () => {
+  const plan = { settings: exampleSettings(), venue: exampleVenue() };
+  const tree = SCENERY_ITEMS.find((i) => i.item === 'tree');
+  const tent = SCENERY_ITEMS.find((i) => i.item === 'tent');
+
+  it('puts a piece exactly where it is placed, centered on the pointer and on the grid', () => {
+    const spot = placement(plan.venue, tree, [10.2, 10.1]);
+    expect(spot).toMatchObject({ x: 9.5, y: 9.5, w: 1, h: 1, fits: true });
+    const next = addObject(plan, tree, { at: spot });
+    expect(next.venue.objects.at(-1)).toMatchObject({ type: 'scenery', item: 'tree', x: 9.5, y: 9.5 });
+  });
+
+  it('marks spots where a piece does not fit, but lets overhead scenery go over anything', () => {
+    const station = plan.venue.objects.find((o) => o.type === 'station');
+    const center = [station.x + station.w / 2, station.y + station.h / 2];
+    expect(placement(plan.venue, tree, center).fits).toBe(false);
+    expect(placement(plan.venue, tent, center).fits).toBe(true);
+    expect(placement(plan.venue, tree, [0.2, 0.2]).outside).toBe(true);
+    const entrance = plan.venue.objects.find((o) => o.type === 'entrance');
+    expect(placement(plan.venue, tree, [entrance.x + 1, entrance.y + 0.75]).fits).toBe(false);
+  });
+
+  it('names scenery by kind, or by the label the organizer gives it', () => {
+    let next = addObject(plan, tree);
+    next = addObject(next, tree);
+    const trees = next.venue.objects.filter((o) => o.item === 'tree');
+    expect(trees.map((o) => objectName(o, next.venue, next.settings.stations))).toEqual(['Tree 1', 'Tree 2']);
+    expect(objectName({ ...trees[0], label: 'Big oak' }, next.venue, next.settings.stations)).toBe('Big oak');
+  });
+
+  it('blocks the way only where scenery takes up floor space, and leaves older plans unchanged', () => {
+    const base = buildVenue(plan.venue, plan.settings.stations);
+    const at = { x: 15, y: 10 };
+    const withTree = addObject(plan, tree, { at }).venue;
+    const withTent = addObject(plan, tent, { at }).venue;
+    const cell = () => Math.floor((at.y + 0.25) / 0.5) * base.grid.cols + Math.floor((at.x + 0.25) / 0.5);
+    expect(buildVenue(withTree, plan.settings.stations).grid.blocked[cell()]).toBe(1);
+    expect(buildVenue(withTent, plan.settings.stations).grid.blocked[cell()]).toBe(0);
+    expect(base.grid.blocked[cell()]).toBe(0);
   });
 });

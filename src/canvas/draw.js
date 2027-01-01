@@ -1,6 +1,6 @@
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
-import { OUTDOOR, ROOM, ROOM_WALL, lookOf, staffSpots, tint, wallStretches } from './looks';
+import { OUTDOOR, ROOM, ROOM_WALL, SCENERY_LOOK, lookOf, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
 
 /** Colors of each kind of object, shared with the 3D view. */
 export const OBJECT_STYLE = {
@@ -10,6 +10,7 @@ export const OBJECT_STYLE = {
   table: { fill: '#e7e5e4', stroke: '#a8a29e', text: '#44403c' },
   booth: { fill: '#ede9fe', stroke: '#8b5cf6', text: '#4c1d95' },
   station: { fill: '#1e3a8a', stroke: '#1e3a8a', text: '#ffffff' },
+  scenery: { fill: '#4d8b3a', stroke: '#3b7030', text: '#1d1d1f' },
 };
 
 /** The ring under each person shows what they are doing, in both views. */
@@ -86,6 +87,7 @@ function nameTag(ctx, text, x, y, color, scale) {
 
 function drawObject(ctx, object, name, scale, look) {
   const style = OBJECT_STYLE[object.type];
+  if (object.type === 'scenery') return drawScenery(ctx, object, name, scale);
   if (object.type === 'station' && look && look.style !== 'counter') return drawPlace(ctx, object, name, scale, look);
   const [x, y, w, h] = [object.x, object.y, object.w, object.h].map((v) => v * scale);
   const m = (meters) => Math.max(1.5, meters * scale);
@@ -155,6 +157,178 @@ function drawObject(ctx, object, name, scale, look) {
     });
     nameTag(ctx, name, x + w / 2, y + h / 2 + (across ? -post * 2.4 : 0), style.text, scale);
   }
+}
+
+/**
+ * A small picture of a catalog item, drawn exactly as it looks on the plan,
+ * on a patch of floor. `canvas` is sized in CSS pixels times the screen's ratio.
+ */
+export function drawThumb(canvas, item, { outdoor = false } = {}) {
+  const ctx = canvas.getContext('2d');
+  const ratio = window.devicePixelRatio || 1;
+  const [width, height] = [canvas.width / ratio, canvas.height / ratio];
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.fillStyle = floorPattern(ctx, outdoor);
+  ctx.fillRect(0, 0, width, height);
+  // Trees spread past their trunk, so leave room around them.
+  const spread = item.type === 'scenery' && item.item === 'tree' ? 1.6 : 1.15;
+  const scale = Math.min(width / (item.w * spread), height / (item.h * spread), 28);
+  const object = { ...item, x: (width / scale - item.w) / 2, y: (height / scale - item.h) / 2 };
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  tagRoom = width;
+  drawObject(ctx, object, item.type === 'station' ? item.label : '', scale, item.type === 'station' ? placeLook(item) : null);
+  tagRoom = null;
+}
+
+/** A piece being placed from the catalog, see-through so what is underneath still shows. */
+export function drawGhost(ctx, item, spot, scale) {
+  ctx.save();
+  ctx.globalAlpha = 0.6;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  drawObject(ctx, { ...item, x: spot.x, y: spot.y }, item.type === 'station' ? item.label : '', scale, item.type === 'station' ? placeLook(item) : null);
+  ctx.restore();
+}
+
+/** A label printed on a sign or banner, in black or white to read on its color. */
+function printed(ctx, text, x, y, width, height, background) {
+  if (!text) return;
+  const size = Math.max(8, Math.min(14, height * 0.55));
+  ctx.font = `700 ${size}px ${FONT}`;
+  ctx.fillStyle = readableText(background);
+  ctx.fillText(text, x, y + 0.5, width - 4);
+}
+
+/** Trees, benches, signs and other scenery, seen from above. */
+function drawScenery(ctx, object, name, scale) {
+  const look = SCENERY_LOOK[object.item] ?? SCENERY_LOOK.plant;
+  const main = object.color ?? look.main;
+  const [x, y, w, h] = [object.x, object.y, object.w, object.h].map((v) => v * scale);
+  const [cx, cy] = [x + w / 2, y + h / 2];
+  const m = (meters) => Math.max(1, meters * scale);
+  const circle = (px, py, r, fill) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const along = w >= h;
+  switch (object.item) {
+    case 'tree': {
+      // The branches spread wider than the trunk that blocks the way.
+      const r = Math.max(w, h) * 0.75;
+      raised(ctx, scale * 1.6, () => circle(cx, cy, r, look.dark));
+      circle(cx - r * 0.12, cy - r * 0.12, r * 0.78, main);
+      circle(cx - r * 0.3, cy - r * 0.3, r * 0.32, tint(main, 0.25));
+      break;
+    }
+    case 'plant': {
+      const r = Math.min(w, h) / 2;
+      raised(ctx, scale, () => circle(cx, cy, r, look.pot));
+      circle(cx, cy, r * 0.78, main);
+      circle(cx - r * 0.2, cy - r * 0.2, r * 0.35, tint(main, 0.3));
+      break;
+    }
+    case 'bench': {
+      raised(ctx, scale, () => {
+        ctx.fillStyle = main;
+        roundRect(ctx, x, y, w, h, m(0.05));
+        ctx.fill();
+      });
+      ctx.strokeStyle = look.dark;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 1; i < 3; i++) {
+        if (along) {
+          ctx.moveTo(x + 2, y + (h * i) / 3);
+          ctx.lineTo(x + w - 2, y + (h * i) / 3);
+        } else {
+          ctx.moveTo(x + (w * i) / 3, y + 2);
+          ctx.lineTo(x + (w * i) / 3, y + h - 2);
+        }
+      }
+      ctx.stroke();
+      break;
+    }
+    case 'bin': {
+      const r = Math.min(w, h) / 2;
+      raised(ctx, scale, () => circle(cx, cy, r, main));
+      circle(cx, cy, r * 0.62, look.dark);
+      break;
+    }
+    case 'light': {
+      const r = Math.min(w, h) / 2;
+      ctx.fillStyle = 'rgba(253, 230, 138, 0.35)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 3, 0, Math.PI * 2);
+      ctx.fill();
+      raised(ctx, scale, () => circle(cx, cy, r * 0.6, main));
+      circle(cx, cy, r * 0.3, look.lamp);
+      break;
+    }
+    case 'sign': {
+      raised(ctx, scale, () => {
+        ctx.fillStyle = main;
+        roundRect(ctx, x, y, w, h, m(0.04));
+        ctx.fill();
+      });
+      ctx.strokeStyle = look.dark;
+      ctx.lineWidth = m(0.04);
+      ctx.stroke();
+      printed(ctx, object.label, cx, cy, w, h, main);
+      break;
+    }
+    case 'fence': {
+      const rail = Math.max(2, m(0.08));
+      ctx.fillStyle = main;
+      if (along) ctx.fillRect(x, cy - rail / 2, w, rail);
+      else ctx.fillRect(cx - rail / 2, y, rail, h);
+      ctx.fillStyle = look.dark;
+      const length = along ? w : h;
+      const posts = Math.max(1, Math.round(length / scale));
+      for (let i = 0; i <= posts; i++) {
+        const d = (length * i) / posts;
+        const p = Math.max(3, m(0.12));
+        if (along) ctx.fillRect(x + d - p / 2, cy - p / 2, p, p);
+        else ctx.fillRect(cx - p / 2, y + d - p / 2, p, p);
+      }
+      break;
+    }
+    case 'banner': {
+      // Overhead, so only an outline on the floor and the cloth itself.
+      ctx.setLineDash([m(0.15), m(0.12)]);
+      ctx.strokeStyle = look.dark;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      ctx.setLineDash([]);
+      const cloth = Math.min(h, w) * 0.6;
+      ctx.fillStyle = main;
+      if (along) ctx.fillRect(x + m(0.1), cy - cloth / 2, w - m(0.2), cloth);
+      else ctx.fillRect(cx - cloth / 2, y + m(0.1), cloth, h - m(0.2));
+      if (along) printed(ctx, object.label, cx, cy, w, cloth, main);
+      break;
+    }
+    case 'tent': {
+      // A four-sided roof seen from above: see-through, so the people underneath still show.
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.55)';
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = main === look.main ? look.dark : main;
+      ctx.lineWidth = Math.max(1.5, m(0.06));
+      ctx.strokeRect(x, y, w, h);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + w, y + h);
+      ctx.moveTo(x + w, y);
+      ctx.lineTo(x, y + h);
+      ctx.stroke();
+      break;
+    }
+    default:
+      ctx.fillStyle = main;
+      ctx.fillRect(x, y, w, h);
+  }
+  if (object.label && !['sign', 'banner'].includes(object.item)) nameTag(ctx, name, cx, y - m(0.35), '#1d1d1f', scale);
 }
 
 /** Places that are not counters: a stand, a stage, an area people use from inside, or a small building. */
@@ -307,8 +481,10 @@ function paintVenue(ctx, venue, names, scale, looks) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   // Flat things first, so tables and counters sit on top of mats and floors.
-  const order = { entrance: 0, exit: 0, booth: 1, table: 2, wall: 3, station: 4 };
-  const objects = [...venue.objects].sort((a, b) => order[a.type] - order[b.type]);
+  const order = { entrance: 0, exit: 0, booth: 1, table: 2, wall: 3, station: 4, scenery: 5 };
+  // Overhead scenery (tents, banners) is see-through and goes on top; trees spread over what is near them.
+  const rank = (o) => order[o.type] + (o.type === 'scenery' && (o.item === 'tent' || o.item === 'banner') ? 1 : 0);
+  const objects = [...venue.objects].sort((a, b) => rank(a) - rank(b));
   for (const object of objects) {
     if (OBJECT_STYLE[object.type]) drawObject(ctx, object, names.get(object.id) ?? '', scale, looks.get(object.id));
   }

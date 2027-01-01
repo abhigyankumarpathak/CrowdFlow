@@ -2,6 +2,8 @@ import {
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
+  ConeGeometry,
+  CylinderGeometry,
   Float32BufferAttribute,
   Group,
   LineBasicMaterial,
@@ -10,6 +12,7 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   PlaneGeometry,
+  SphereGeometry,
   RepeatWrapping,
   Sprite,
   SpriteMaterial,
@@ -17,7 +20,7 @@ import {
   Vector3,
 } from 'three';
 import { OBJECT_STYLE } from '../canvas/draw';
-import { OUTDOOR, ROOM, doorGaps, tint, wallStretches } from '../canvas/looks';
+import { OUTDOOR, ROOM, SCENERY_LOOK, doorGaps, readableText, tint, wallStretches } from '../canvas/looks';
 
 /** The room and its furniture, built from the plan. Meters; the plan's y is z here. */
 
@@ -108,14 +111,14 @@ export function makeLabel(text, { background = '#ffffff', color = '#1d1d1f', siz
   return sprite;
 }
 
-/** A printed sign for the front of a counter. */
-function signTexture(text, background) {
+/** A printed sign for the front of a counter, or for a sign or banner. */
+function signTexture(text, background, { stripe = true } = {}) {
   return canvasTexture(512, 160, (c, w, h) => {
     c.fillStyle = background;
     c.fillRect(0, 0, w, h);
     c.fillStyle = ROOM.sign;
-    c.fillRect(w / 2 - 40, 26, 80, 6);
-    c.fillStyle = '#ffffff';
+    if (stripe) c.fillRect(w / 2 - 40, 26, 80, 6);
+    c.fillStyle = background.startsWith('#') && background.length === 7 ? readableText(background) : '#ffffff';
     c.font = '700 64px system-ui, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -170,6 +173,8 @@ function buildObject(object, style, name, shadow, look) {
     const counter = new Mesh(new BoxGeometry(w, HEIGHTS.station, h), faces);
     counter.position.y = HEIGHTS.station / 2;
     piece.add(counter);
+  } else if (object.type === 'scenery') {
+    buildScenery(piece, object, ground);
   } else if (object.type === 'booth') {
     ground(w + 0.6, h + 0.6);
     const counter = box(w, 0.95, Math.min(0.6, h / 2), fill);
@@ -194,6 +199,121 @@ function buildObject(object, style, name, shadow, look) {
   }
   piece.position.set(object.x + w / 2, 0, object.y + h / 2);
   return piece;
+}
+
+const round = (radius, height, material, sides = 10) => new Mesh(new CylinderGeometry(radius, radius, height, sides), material);
+
+/** Trees, benches, signs and other scenery, in the same colors as the top view. */
+function buildScenery(piece, object, ground) {
+  const { w, h } = object;
+  const look = SCENERY_LOOK[object.item] ?? SCENERY_LOOK.plant;
+  const main = object.color ?? look.main;
+  const along = w >= h ? 'x' : 'z';
+  const long = Math.max(w, h);
+  const add = (mesh, x, y, z) => {
+    mesh.position.set(x, y, z);
+    piece.add(mesh);
+    return mesh;
+  };
+  switch (object.item) {
+    case 'tree': {
+      const r = Math.max(w, h) * 0.75;
+      ground(r * 2.2, r * 2.2);
+      add(round(Math.min(w, h) * 0.18, 1.7, lit(look.trunk), 8), 0, 0.85, 0);
+      add(new Mesh(new SphereGeometry(r, 12, 8), lit(main)), 0, 2.3, 0);
+      add(new Mesh(new SphereGeometry(r * 0.7, 10, 7), lit(look.dark)), r * 0.35, 1.95, r * 0.25);
+      break;
+    }
+    case 'plant': {
+      const r = Math.min(w, h) / 2;
+      ground(r * 2.4, r * 2.4);
+      add(new Mesh(new CylinderGeometry(r * 0.8, r * 0.6, 0.4, 10), lit(look.pot)), 0, 0.2, 0);
+      add(new Mesh(new SphereGeometry(r * 0.9, 10, 7), lit(main)), 0, 0.65, 0);
+      break;
+    }
+    case 'bench': {
+      ground(w + 0.3, h + 0.3);
+      add(box(w, 0.06, h, lit(main)), 0, 0.45, 0);
+      const back = box(along === 'x' ? w : 0.06, 0.35, along === 'x' ? 0.06 : h, lit(main));
+      add(back, along === 'x' ? 0 : -w / 2 + 0.03, 0.68, along === 'x' ? -h / 2 + 0.03 : 0);
+      for (const end of [-1, 1]) {
+        const leg = box(along === 'x' ? 0.06 : w * 0.9, 0.45, along === 'x' ? h * 0.9 : 0.06, lit(look.metal));
+        add(leg, along === 'x' ? end * (w / 2 - 0.1) : 0, 0.225, along === 'x' ? 0 : end * (h / 2 - 0.1));
+      }
+      break;
+    }
+    case 'bin': {
+      const r = Math.min(w, h) / 2;
+      ground(r * 2.4, r * 2.4);
+      add(new Mesh(new CylinderGeometry(r * 0.85, r * 0.75, 0.9, 12), lit(main)), 0, 0.45, 0);
+      add(round(r * 0.9, 0.06, lit(look.dark), 12), 0, 0.93, 0);
+      break;
+    }
+    case 'light': {
+      ground(0.8, 0.8);
+      add(round(0.05, 3.6, lit(main), 8), 0, 1.8, 0);
+      add(new Mesh(new SphereGeometry(0.18, 10, 8), new MeshBasicMaterial({ color: look.lamp })), 0, 3.65, 0);
+      break;
+    }
+    case 'sign': {
+      ground(w + 0.2, h + 0.4);
+      const board = new MeshBasicMaterial({ map: signTexture(object.label ?? '', main, { stripe: false }) });
+      const edge = lit(look.dark);
+      const panel = new Mesh(new BoxGeometry(along === 'x' ? w : 0.05, 0.7, along === 'x' ? 0.05 : h), along === 'x' ? [edge, edge, edge, edge, board, board] : [board, board, edge, edge, edge, edge]);
+      add(panel, 0, 1.35, 0);
+      for (const end of [-1, 1]) {
+        const post = box(0.05, 1.0, 0.05, edge);
+        post.position[along] = end * (long / 2 - 0.05);
+        post.position.y = 0.5;
+        piece.add(post);
+      }
+      break;
+    }
+    case 'fence': {
+      ground(w + 0.2, h + 0.2);
+      for (const y of [0.45, 0.95]) {
+        add(box(along === 'x' ? w : 0.06, 0.08, along === 'x' ? 0.06 : h, lit(main)), 0, y, 0);
+      }
+      const posts = Math.max(1, Math.round(long));
+      for (let i = 0; i <= posts; i++) {
+        const post = box(0.1, 1.1, 0.1, lit(look.dark));
+        post.position[along] = -long / 2 + (long * i) / posts;
+        post.position.y = 0.55;
+        piece.add(post);
+      }
+      break;
+    }
+    case 'banner': {
+      const cloth = new MeshBasicMaterial({ map: signTexture(object.label ?? '', main, { stripe: false }) });
+      const edge = lit(main);
+      const panel = new Mesh(new BoxGeometry(along === 'x' ? long : 0.03, 0.8, along === 'x' ? 0.03 : long), along === 'x' ? [edge, edge, edge, edge, cloth, cloth] : [cloth, cloth, edge, edge, edge, edge]);
+      add(panel, 0, 2.75, 0);
+      for (const end of [-1, 1]) {
+        const pole = round(0.04, 3.2, lit(look.dark), 6);
+        pole.position[along] = end * (long / 2);
+        pole.position.y = 1.6;
+        piece.add(pole);
+      }
+      break;
+    }
+    case 'tent': {
+      const roof = new Mesh(new ConeGeometry(Math.SQRT1_2, 0.9, 4, 1, true), lit(main, { side: 2 }));
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(w, 1, h);
+      add(roof, 0, 2.75, 0);
+      const trim = lit(look.dark);
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        add(round(0.04, 2.3, trim, 6), sx * (w / 2 - 0.05), 1.15, sz * (h / 2 - 0.05));
+      }
+      // A colored edge around the roof, like the valance on a real shade tent.
+      for (const [bw, bd, x, z] of [[w, 0.04, 0, -h / 2], [w, 0.04, 0, h / 2], [0.04, h, -w / 2, 0], [0.04, h, w / 2, 0]]) {
+        add(box(bw, 0.25, bd, trim), x, 2.2, z);
+      }
+      break;
+    }
+    default:
+      add(box(w, 0.5, h, lit(main)), 0, 0.25, 0);
+  }
 }
 
 /** A stand, a stage, a small building such as restrooms, or an area people use from inside. */
@@ -317,7 +437,7 @@ export function buildRoom(venue, names, shadow, looks = new Map()) {
     const name = names.get(object.id) ?? '';
     const look = looks.get(object.id);
     root.add(buildObject(object, style, name, shadow, look));
-    if (object.type === 'wall' || object.type === 'table') continue;
+    if (object.type === 'wall' || object.type === 'table' || object.type === 'scenery') continue;
     const label = makeLabel(name, { color: look?.color ?? style.text });
     const top = (look && PLACE_HEIGHTS[look.style]) ?? HEIGHTS[object.type] ?? DOOR_HEIGHT;
     label.position.set(object.x + object.w / 2, top + 0.6, object.y + object.h / 2);

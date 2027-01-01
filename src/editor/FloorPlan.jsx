@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { drawPeople, drawVenue } from '../canvas/draw';
+import { drawGhost, drawPeople, drawVenue } from '../canvas/draw';
 import { createGait } from '../canvas/gait';
 import { drawHeat, heatValues } from '../canvas/heat';
 import { placeLooks, stationCounters } from '../canvas/looks';
 import { CELL } from '../sim/venue';
-import { nudge, objectName, resizeObject, rotateObject, rubberBand, snapInside, snapRect } from './objects';
+import { nudge, objectName, placement, resizeObject, rotateObject, rubberBand, snapInside, snapRect } from './objects';
 
 const ZOOM = { min: 1, max: 8 };
 const CORNERS = ['nw', 'ne', 'sw', 'se'];
@@ -30,6 +30,8 @@ export function FloorPlan({
   pickedId = null,
   onPick,
   heatMode = null,
+  placing = null,
+  onPlace = null,
 }) {
   const canvasRef = useRef(null);
   const boxRef = useRef(null);
@@ -39,6 +41,13 @@ export function FloorPlan({
   const [width, setWidth] = useState(0);
   const [dragged, setDragged] = useState(null);
   const [resizing, setResizing] = useState(false);
+  const [ghost, setGhost] = useState(null); // where a piece being placed would land, and whether it fits
+  const [ghostOf, setGhostOf] = useState(placing);
+  if (ghostOf !== placing) {
+    // A different piece, or none: forget where the last one would have gone.
+    setGhostOf(placing);
+    setGhost(null);
+  }
   const [view, setView] = useState({ zoom: 1, x: 0, y: 0 }); // x, y: pixels scrolled from the top-left
   // Steps and fidgeting while people wait, for drawing only.
   const [gait] = useState(() => createGait({ reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false }));
@@ -123,6 +132,7 @@ export function FloorPlan({
       const heat = heatValues(simulation, heatMode);
       if (heat) drawHeat(ctx, simulation.heat, heat, scale);
       if (simulation) drawPeople(ctx, simulation, scale, clock.current.ahead, counters, pickedId, gait);
+      if (placing && ghost) drawGhost(ctx, placing, ghost, scale);
     };
     const loop = () => {
       paint();
@@ -190,6 +200,8 @@ export function FloorPlan({
   }
 
   function floorMove(event) {
+    // While placing, the piece follows the pointer, in its real size.
+    if (placing && pointers.current.size < 2) setGhost(placement(venue, placing, toVenue(event)));
     if (!pan.current || !pointers.current.has(event.pointerId)) return;
     pointers.current.set(event.pointerId, [event.clientX, event.clientY]);
     const rect = boxRef.current.getBoundingClientRect();
@@ -214,6 +226,13 @@ export function FloorPlan({
     if (pointers.current.size > 0) return;
     pan.current = null;
     if (!was || was.moved || event.type === 'pointercancel') return;
+    if (placing) {
+      // A tap puts one down where it fits; keep tapping to add more in a row.
+      const spot = placement(venue, placing, toVenue(event));
+      setGhost(spot);
+      if (spot.fits) onPlace(spot);
+      return;
+    }
     if (editable) onSelect(null);
     if (!onPick || !simulation) return;
     const [x, y] = toVenue(event);
@@ -251,13 +270,25 @@ export function FloorPlan({
         onPointerMove={floorMove}
         onPointerUp={floorUp}
         onPointerCancel={floorUp}
+        onPointerLeave={(event) => event.pointerType === 'mouse' && setGhost(null)}
       >
         <canvas
           ref={canvasRef}
           role="img"
           aria-label="Floor plan with simulated people"
-          className={`absolute inset-0 h-full w-full ${view.zoom > 1 ? 'cursor-move' : ''}`}
+          className={`absolute inset-0 h-full w-full ${placing ? 'cursor-crosshair' : view.zoom > 1 ? 'cursor-move' : ''}`}
         />
+        {placing && ghost && (
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute z-10 rounded-sm border-2 border-dashed ${ghost.fits ? 'border-green-700' : 'border-red-700 bg-red-500/25'}`}
+            style={{ left: ghost.x * scale - ox, top: ghost.y * scale - oy, width: ghost.w * scale, height: ghost.h * scale }}
+          >
+            <span className="chrome absolute -top-7 left-0 rounded-md px-1.5 py-0.5 text-xs whitespace-nowrap">
+              {ghost.fits ? `${meters(ghost.w)} × ${meters(ghost.h)} m` : ghost.outside ? 'Outside the venue' : 'Doesn’t fit here'}
+            </span>
+          </div>
+        )}
         {editable &&
           scale > 0 &&
           shown.objects.map((object) => (
@@ -267,7 +298,7 @@ export function FloorPlan({
               aria-label={objectName(object, shown, settings.stations)}
               aria-pressed={object.id === selectedId}
               aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown R Delete"
-              className={`absolute touch-none rounded-sm ${
+              className={`absolute touch-none rounded-sm ${placing ? 'pointer-events-none' : ''} ${
                 dragged?.id === object.id ? 'cursor-grabbing' : 'cursor-grab'
               } ${object.id === selectedId ? 'outline-3 outline-offset-2 outline-blue-600' : ''}`}
               // Thin objects get extra invisible space, so they are easy to grab.

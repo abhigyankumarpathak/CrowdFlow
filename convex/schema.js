@@ -61,12 +61,18 @@ export const venueValidator = v.object({
         v.literal('table'),
         v.literal('booth'),
         v.literal('station'),
+        v.literal('scenery'),
       ),
       x: v.number(),
       y: v.number(),
       w: v.number(),
       h: v.number(),
       stationId: v.optional(v.string()),
+      item: v.optional(v.string()), // which piece of scenery, such as 'tree'
+      label: v.optional(v.string()), // the organizer's own name, shown on signs and banners
+      color: v.optional(v.string()), // the organizer's own color, as #rrggbb
+      locked: v.optional(v.boolean()), // stays put while dragging and in layout suggestions
+      group: v.optional(v.string()), // objects with the same group move together
     }),
   ),
 });

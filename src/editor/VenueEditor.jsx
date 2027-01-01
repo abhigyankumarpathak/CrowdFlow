@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { PERSON_COLORS } from '../canvas/draw';
 import { ViewSwitch } from '../components/ViewSwitch';
 import { HeatLegend, HeatToggle } from '../components/HeatMap';
@@ -6,8 +6,9 @@ import { MAX_STATIONS, settingsProblems } from '../sim/settings';
 import { createSimulation } from '../sim/simulation';
 import { FloorPlan } from './FloorPlan';
 import { PersonPanel } from '../components/PersonPanel';
-import { AddPlaceMenu } from './AddPlaceMenu';
-import { PALETTE, addAnother, addObject, objectName, removeObject, resizeVenue } from './objects';
+import { Catalog } from './Catalog';
+import { addAnother, addObject, objectName, removeObject, resizeVenue } from './objects';
+import { loadCatalogPrefs, rememberUsed, toggleFavorite } from '../lib/catalogPrefs';
 import { PlaceFields } from '../components/PlaceFields';
 import { VenueSize } from './VenueSize';
 import { PlaybackBar } from './PlaybackBar';
@@ -25,6 +26,8 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
   const [picked, setPicked] = useState(null); // { settings, network, seed, id } of the person being followed
   const [noWebGL, setNoWebGL] = useState(false);
   const [heatMode, setHeatMode] = useState(null); // null (off), 'now' or 'peak'
+  const [placing, setPlacing] = useState(null); // a catalog item being put down, one or more times
+  const [prefs, setPrefs] = useState(loadCatalogPrefs);
   const backToTop = useCallback(() => {
     setView('2d');
     setNoWebGL(true);
@@ -54,12 +57,29 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
     restart();
   }
 
-  function add(item) {
-    const next = addObject({ settings, venue }, item);
+  function add(item, at = null) {
+    const next = addObject({ settings, venue }, item, { at });
     if (!next) return;
     onChange({ venue: next.venue, ...(next.settings !== settings && { settings: next.settings }) });
-    setSelectedId(next.id);
+    setPrefs((p) => rememberUsed(p, item.key));
+    // A plan holds up to 12 places; stop placing more once it is full.
+    if (item.type === 'station' && next.settings.stations.length >= MAX_STATIONS) setPlacing(null);
+    return next.id;
   }
+
+  function startPlacing(item) {
+    setSelectedId(null);
+    setPlacing(item);
+  }
+
+  // Escape stops placing, as does leaving the top view.
+  useEffect(() => {
+    if (!placing) return undefined;
+    const onKey = (event) => event.key === 'Escape' && setPlacing(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [placing]);
+  const placingNow = building ? placing : null;
 
   function moveObject(moved) {
     onChange({ venue: { ...venue, objects: venue.objects.map((o) => (o.id === moved.id ? moved : o)) } });
@@ -129,12 +149,29 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
 
       {building && (
         <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Add to the venue">
-          <AddPlaceMenu disabled={settings.stations.length >= MAX_STATIONS} onAdd={add} />
-          {PALETTE.map((item) => (
-            <button key={item.key} type="button" className="btn" aria-label={`Add ${item.label}`} onClick={() => add(item)}>
-              <span aria-hidden="true">+</span> {item.label}
+          <Catalog
+            placesFull={settings.stations.length >= MAX_STATIONS}
+            prefs={prefs}
+            outdoor={Boolean(venue.outdoor)}
+            onFavorite={(key) => setPrefs((p) => toggleFavorite(p, key))}
+            onChoose={startPlacing}
+          />
+        </div>
+      )}
+      {placingNow && (
+        <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-800/40 bg-blue-50 p-3 text-sm text-neutral-900">
+          <p className="max-w-prose">
+            <strong className="font-semibold">Placing {placingNow.label.toLowerCase()}</strong>, {meters(placingNow.w)} × {meters(placingNow.h)} m.
+            Click or tap the floor plan to put it down, as many times as you like. Red means it doesn’t fit there.
+          </p>
+          <div className="flex gap-2">
+            <button type="button" className="btn" onClick={() => add(placingNow)}>
+              Put one in a free spot
             </button>
-          ))}
+            <button type="button" className="btn btn-primary" onClick={() => setPlacing(null)}>
+              Done
+            </button>
+          </div>
         </div>
       )}
 
@@ -179,6 +216,8 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
           heatMode={heatMode}
           onDelete={remove}
           onMove={moveObject}
+          placing={placingNow}
+          onPlace={(spot) => add(placingNow, spot)}
         />
         )}
       </div>
@@ -282,3 +321,5 @@ function Reading({ label, value }) {
     </div>
   );
 }
+
+const meters = (value) => (Math.round(value * 10) / 10).toLocaleString('en-US');

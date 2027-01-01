@@ -65,19 +65,48 @@ export function lookOf(id, { older = false, staff = false } = {}) {
 /** How each kind of place is built, in both views. Everything else is a counter. */
 const PLACE_STYLE = { booth: 'booth', stage: 'stage', seating: 'area', activity: 'area', restroom: 'room' };
 
+/** The color and shape of one place, or of a catalog item before it is placed. */
+export function placeLook(station) {
+  return {
+    color: placeColor(station),
+    style: PLACE_STYLE[station?.category] ?? 'counter',
+    category: station?.category ?? null,
+  };
+}
+
 /** The color and shape of every place on the plan, by object id. */
 export function placeLooks(venue, stations) {
   const looks = new Map();
   for (const o of venue.objects) {
     if (o.type !== 'station') continue;
-    const station = stations.find((s) => s.id === o.stationId);
-    looks.set(o.id, {
-      color: placeColor(station),
-      style: PLACE_STYLE[station?.category] ?? 'counter',
-      category: station?.category ?? null,
-    });
+    looks.set(o.id, placeLook(stations.find((s) => s.id === o.stationId)));
   }
   return looks;
+}
+
+/** Colors of scenery, shared by both views. `main` is what an organizer's own color replaces. */
+export const SCENERY_LOOK = {
+  tree: { main: '#4d8b3a', dark: '#3b7030', trunk: '#7a5230' },
+  plant: { main: '#5a9a45', dark: '#457a35', pot: '#b86a3c' },
+  bench: { main: '#a0703f', dark: '#7d5430', metal: '#4b5563' },
+  bin: { main: '#2f6f4f', dark: '#245a3f' },
+  light: { main: '#4b5563', lamp: '#fde68a' },
+  sign: { main: '#ffffff', dark: '#4b5563' },
+  fence: { main: '#8a8f98', dark: '#6b7079' },
+  banner: { main: '#2563eb', dark: '#4b5563' },
+  tent: { main: '#f8fafc', dark: '#dc2626' },
+};
+
+/** Black or white text, whichever reads better on a background color given as #rrggbb. */
+export function readableText(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const channel = (c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const light = 0.2126 * channel(n >> 16) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+  // Contrast with white is (1.05) / (L + 0.05); with near-black #1d1d1f it is (L + 0.05) / 0.0625.
+  return 1.05 / (light + 0.05) >= (light + 0.05) / 0.0625 ? '#ffffff' : '#1d1d1f';
 }
 
 /** A color mixed with white: 0 keeps it, 1 is white. */

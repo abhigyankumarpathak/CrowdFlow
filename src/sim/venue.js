@@ -1,5 +1,6 @@
 import { findPath } from './pathfinding';
 import { createRandom } from './rng';
+import { sceneryBlocks } from './scenery';
 
 /** Grid size in meters. Also the space one waiting person takes in a line. */
 export const CELL = 0.5;
@@ -9,6 +10,10 @@ const LINE_HALF_WIDTH = 8;
 const LINE_COST = 6; // extra effort of walking through a line area
 const MAX_LINE_CELLS = 160;
 const OBSTACLES = new Set(['wall', 'table', 'booth', 'station']);
+/** Whether an object stops people walking through it. */
+const blocks = (object) => OBSTACLES.has(object.type) || (object.type === 'scenery' && sceneryBlocks(object));
+/** Lines never form across a doorway. */
+const DOORS = new Set(['entrance', 'exit']);
 const SIDES = [
   [0, 1],
   [0, -1],
@@ -27,8 +32,8 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
   const doors = new Set();
   for (const object of venue.objects) {
     for (const cell of cellsOf(object, grid)) {
-      if (OBSTACLES.has(object.type)) grid.blocked[cell] = 1;
-      else doors.add(cell);
+      if (blocks(object)) grid.blocked[cell] = 1;
+      else if (DOORS.has(object.type)) doors.add(cell);
     }
   }
 

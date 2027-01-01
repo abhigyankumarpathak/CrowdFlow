@@ -6,7 +6,7 @@ CrowdFlow follows the `apple-design` skill. This page goes through every item in
 
 | Need | Where it is applied |
 |---|---|
-| Default UI spring, no overshoot | The view switch thumb slides in 320 ms with an ease-out curve and no bounce. Popovers, such as Add a place, grow in 220 ms the same way. Both are CSS transitions, which start from the current on-screen value. |
+| Default UI spring, no overshoot | The view switch thumb slides in 320 ms with an ease-out curve and no bounce. Popovers, such as the catalog (Add to the venue), grow in 220 ms the same way. Both are CSS transitions, which start from the current on-screen value. |
 | Momentum or flick spring | Doesn't fit yet. There are no sheets to flick away. Floor-plan objects deliberately settle onto the grid without momentum or bounce, because placing them needs precision (`CLAUDE.md`). |
 | Gesture to spring velocity | Doesn't fit yet, for the same reason: nothing is thrown. It will apply if sheets are added. |
 | Flick landing point | Doesn't fit yet. As above. |

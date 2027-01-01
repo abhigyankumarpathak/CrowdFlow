@@ -1,4 +1,5 @@
 import { CATALOG_ITEMS, isStaffed, newPlace } from '../sim/places';
+import { SCENERY } from '../sim/scenery';
 import { MAX_STATIONS } from '../sim/settings';
 import { CELL } from '../sim/venue';
 
@@ -12,6 +13,18 @@ export const PALETTE = [
   { key: 'booth', type: 'booth', label: 'Display', w: 2, h: 2 },
 ];
 
+/** Scenery, ready to add like any other piece. */
+export const SCENERY_ITEMS = Object.entries(SCENERY).map(([item, s]) => ({
+  key: `scenery-${item}`,
+  type: 'scenery',
+  item,
+  label: s.label,
+  w: s.w,
+  h: s.h,
+  blocks: s.blocks,
+  about: s.about,
+}));
+
 /** Catalog places, ready to add like any other piece. */
 export const PLACE_ITEMS = CATALOG_ITEMS.map((item) => ({ ...item, key: `place-${item.category}`, type: 'station' }));
 
@@ -20,8 +33,35 @@ const NAMES = { entrance: 'Entrance', exit: 'Exit', wall: 'Wall', table: 'Table'
 
 export function objectName(object, venue, stations) {
   if (object.type === 'station') return stations.find((s) => s.id === object.stationId)?.name ?? 'Station';
-  const same = venue.objects.filter((o) => o.type === object.type);
-  return same.length > 1 ? `${NAMES[object.type]} ${same.indexOf(object) + 1}` : NAMES[object.type];
+  if (object.label) return object.label;
+  const sameKind = (o) => o.type === object.type && o.item === object.item;
+  const same = venue.objects.filter(sameKind);
+  const base = object.type === 'scenery' ? (SCENERY[object.item]?.label ?? 'Scenery') : NAMES[object.type];
+  return same.length > 1 ? `${base} ${same.indexOf(object) + 1}` : base;
+}
+
+/** Whether an object stops people walking through it, as the simulation sees it. */
+export function blocksWay(object) {
+  if (object.type === 'scenery') return SCENERY[object.item]?.blocks ?? true;
+  return object.type !== 'entrance' && object.type !== 'exit';
+}
+
+/**
+ * Where a piece being placed would land, centered on the pointer and on the
+ * grid, and whether it fits there: inside the venue, and not on top of
+ * anything it would collide with. Overhead scenery, such as a tent, fits
+ * over anything.
+ */
+export function placement(venue, item, [px, py]) {
+  const snap = (v) => Math.round(v / CELL) * CELL;
+  const rect = { x: snap(px - item.w / 2), y: snap(py - item.h / 2), w: item.w, h: item.h };
+  const inside = rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= venue.width + 1e-9 && rect.y + rect.h <= venue.height + 1e-9;
+  const solid = blocksWay(item);
+  const hits = (o) => rect.x < o.x + o.w && o.x < rect.x + rect.w && rect.y < o.y + o.h && o.y < rect.y + rect.h;
+  // Solid pieces can't overlap each other or stand in a doorway. See-through pieces go anywhere.
+  const clash = solid && venue.objects.some((o) => hits(o) && (blocksWay(o) || o.type === 'entrance' || o.type === 'exit'));
+  const doorway = !solid && (item.type === 'entrance' || item.type === 'exit') && venue.objects.some((o) => hits(o) && blocksWay(o));
+  return { ...rect, fits: inside && !clash && !doorway, outside: !inside };
 }
 
 export function snapInside(object, venue) {
@@ -67,9 +107,10 @@ function besideOriginal(settings, originalId, newId) {
 }
 
 /** Add an object near the middle, on a spot nothing else is using. */
-export function addObject({ settings, venue }, item, { copyOf = null, near = null } = {}) {
+export function addObject({ settings, venue }, item, { copyOf = null, near = null, at = null } = {}) {
   const id = crypto.randomUUID();
-  const object = { id, type: item.type, w: item.w, h: item.h, ...freeSpot(venue, item, near) };
+  const spot = at ? { x: at.x, y: at.y } : freeSpot(venue, item, near);
+  const object = { id, type: item.type, ...(item.item && { item: item.item }), w: item.w, h: item.h, ...spot };
   if (item.type !== 'station') return { id, settings, venue: { ...venue, objects: [...venue.objects, object] } };
   if (settings.stations.length >= MAX_STATIONS) return null;
 
@@ -90,8 +131,8 @@ export function addObject({ settings, venue }, item, { copyOf = null, near = nul
     else totalStaff += 1;
   }
   // Another of the same is listed right after the first.
-  const at = original ? stations.findIndex((s) => s.id === original.id) + 1 : stations.length;
-  stations = [...stations.slice(0, at), place, ...stations.slice(at)];
+  const index = original ? stations.findIndex((s) => s.id === original.id) + 1 : stations.length;
+  stations = [...stations.slice(0, index), place, ...stations.slice(index)];
   const changes = { stations, totalStaff };
   if (original) {
     // Another of the same: people use whichever looks quicker.
