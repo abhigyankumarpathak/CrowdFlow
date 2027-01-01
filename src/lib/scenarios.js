@@ -7,7 +7,12 @@ import { exampleSettings, exampleVenue } from './defaults';
  */
 
 const place = (category, id, name, changes = {}) => ({ ...newPlace(categoryItem(category), id, name), ...changes });
-const at = (stationId, x, y, w, h) => ({ id: `place-${stationId}`, type: 'station', stationId, x, y, w, h });
+/**
+ * A place on the floor plan. `front` is the side people come to and line up at
+ * ('up', 'down', 'left' or 'right'); staff stand on the opposite side, usually
+ * with their backs to the nearest wall, facing the people coming in.
+ */
+const at = (stationId, x, y, w, h, front) => ({ id: `place-${stationId}`, type: 'station', stationId, x, y, w, h, ...(front && { front }) });
 const door = (type, n, x, y, w, h) => ({ id: `${type}-${n}`, type, x, y, w, h });
 const piece = (type, n, x, y, w, h) => ({ id: `${type}-${n}`, type, x, y, w, h });
 const stop = (places, percent = 100) => ({ places: [].concat(places), percent });
@@ -44,9 +49,12 @@ function foodDistribution() {
     },
   ];
   const venue = exampleVenue();
-  venue.objects = venue.objects.filter((o) => o.type !== 'booth' && o.type !== 'table');
+  venue.objects = venue.objects
+    .filter((o) => o.type !== 'booth' && o.type !== 'table')
+    // Volunteers stand with their backs to the wall, facing the line.
+    .map((o) => (o.type === 'station' ? { ...o, front: 'down' } : o));
   venue.objects.push(
-    at('restrooms', 26, 0, 4, 2.5),
+    at('restrooms', 26, 0, 4, 2.5, 'down'),
     at('seating', 22, 13, 4, 3),
     piece('table', 1, 16, 8, 2, 1),
     piece('table', 2, 19, 8, 2, 1),
@@ -109,10 +117,12 @@ function careerFair() {
     objects: [
       door('entrance', 1, 0, 11, 1.5, 3),
       door('exit', 1, 38.5, 11, 1.5, 3),
-      at('registration', 4, 6, 1, 4),
-      at('info', 4, 18, 2, 1),
-      ...boothIds.map((id, i) => at(id, boothSpots[i][0], boothSpots[i][1], 3, 2)),
-      at('restrooms', 34, 0, 4, 2.5),
+      // Registration volunteers stand between the desk and the wall, facing the students coming in.
+      at('registration', 4, 5, 1, 4, 'right'),
+      at('info', 4, 18, 2, 1, 'up'),
+      // Booths face the aisle between the two rows.
+      ...boothIds.map((id, i) => at(id, boothSpots[i][0], boothSpots[i][1], 3, 2, i < 3 ? 'down' : 'up')),
+      at('restrooms', 34, 0, 4, 2.5, 'down'),
       at('seating', 33, 20, 5, 4),
       piece('table', 1, 31, 8, 2, 1),
       piece('table', 2, 31, 15, 2, 1),
@@ -189,18 +199,19 @@ function festival() {
     objects: [
       door('entrance', 1, 2, 33.5, 4, 1.5),
       door('exit', 1, 44, 33.5, 4, 1.5),
-      at('security', 2, 27, 4, 1),
-      at('food-1', 4, 12, 3, 1.5),
-      at('food-2', 43, 12, 3, 1.5),
-      at('water', 24, 22, 1, 1),
-      at('restrooms-1', 2, 2, 4, 2.5),
-      at('restrooms-2', 44, 2, 4, 2.5),
-      at('stage', 18, 1, 14, 4),
-      at('merch', 36, 21, 3, 1.5),
-      at('photo', 14, 22, 2, 2),
+      // Bag check faces the gate, with room for its line in front.
+      at('security', 2, 24, 4, 1, 'down'),
+      at('food-1', 4, 12, 3, 1.5, 'down'),
+      at('food-2', 43, 12, 3, 1.5, 'down'),
+      at('water', 24, 22, 1, 1, 'down'),
+      at('restrooms-1', 2, 2, 4, 2.5, 'down'),
+      at('restrooms-2', 44, 2, 4, 2.5, 'down'),
+      at('stage', 18, 1, 14, 4, 'down'),
+      at('merch', 36, 21, 3, 1.5, 'down'),
+      at('photo', 14, 22, 2, 2, 'down'),
       at('games', 7, 18, 4, 4),
       at('seating', 30, 27, 6, 4),
-      at('firstaid', 46, 24, 2, 2),
+      at('firstaid', 46, 24, 2, 2, 'left'),
       piece('table', 1, 20, 28, 2, 1),
       piece('table', 2, 24, 28, 2, 1),
     ],
@@ -269,15 +280,16 @@ function stadiumEntrance() {
       door('entrance', 2, 0, 20, 1.5, 4),
       door('exit', 1, 58.5, 6, 1.5, 4),
       door('exit', 2, 58.5, 20, 1.5, 4),
-      at('security-1', 14, 5, 1, 4),
-      at('security-2', 14, 21, 1, 4),
-      at('tickets-1', 32, 4, 1, 3),
-      at('tickets-2', 32, 13.5, 1, 3),
-      at('tickets-3', 32, 23, 1, 3),
-      at('food', 46, 1, 3, 1.5),
-      at('merch', 46, 27.5, 3, 1.5),
-      at('info', 40, 14.5, 2, 1),
-      at('restrooms', 53, 0, 5, 2.5),
+      // Bag checks and gates face the entrances.
+      at('security-1', 14, 5, 1, 4, 'left'),
+      at('security-2', 14, 21, 1, 4, 'left'),
+      at('tickets-1', 32, 4, 1, 3, 'left'),
+      at('tickets-2', 32, 13.5, 1, 3, 'left'),
+      at('tickets-3', 32, 23, 1, 3, 'left'),
+      at('food', 46, 1, 3, 1.5, 'down'),
+      at('merch', 46, 27.5, 3, 1.5, 'up'),
+      at('info', 40, 14.5, 2, 1, 'down'),
+      at('restrooms', 53, 0, 5, 2.5, 'down'),
       decor('scenery', 1, 20, 14.75, 4, 0.5, { item: 'fence' }),
       decor('scenery', 2, 25, 14.75, 4, 0.5, { item: 'fence' }),
       decor('scenery', 1, 8, 2, 0.5, 0.5, { item: 'light' }),
@@ -352,12 +364,13 @@ function schoolOrientation() {
       piece('wall', 1, 0, 10, 12, 0.5),
       piece('wall', 2, 16, 10, 8, 0.5),
       piece('wall', 3, 28, 10, 12, 0.5),
-      at('talk', 13, 1, 14, 4),
-      at('check-in', 5, 15, 1, 3),
-      at('id-cards', 5, 25, 2, 1),
-      ...clubIds.map((id, i) => at(id, 11 + 6 * i, 14, 3, 2)),
-      at('store', 12, 24.5, 3, 1.5),
-      at('restrooms', 34, 12, 4, 2.5),
+      // The audience stands in the auditorium in front of the stage.
+      at('talk', 13, 1, 14, 4, 'down'),
+      at('check-in', 5, 15, 1, 3, 'right'),
+      at('id-cards', 5, 25, 2, 1, 'up'),
+      ...clubIds.map((id, i) => at(id, 11 + 6 * i, 14, 3, 2, 'down')),
+      at('store', 12, 24.5, 3, 1.5, 'up'),
+      at('restrooms', 34, 12, 4, 2.5, 'down'),
       at('cafeteria', 20, 21, 6, 4),
       decor('scenery', 1, 2.5, 12, 1, 0.5, { item: 'sign', label: 'Check in here', icon: 'info' }),
       decor('scenery', 1, 30, 25, 0.5, 0.5, { item: 'plant' }),
@@ -421,13 +434,15 @@ function conference() {
       decor('floor', 2, 31, 1, 12, 6, { material: 'stage' }),
       door('entrance', 1, 0, 13, 1.5, 4),
       door('exit', 1, 43.5, 13, 1.5, 4),
-      at('badges-1', 5, 7, 1, 3),
-      at('badges-2', 5, 20, 1, 3),
-      at('coffee', 18, 1, 4, 1.5),
-      at('keynote', 32, 2, 10, 4),
-      ...exhibitorIds.map((id, i) => at(id, [12, 24, 12, 24][i], [10, 10, 20, 20][i], 3, 2)),
-      at('help', 8, 27, 2, 1),
-      at('restrooms', 39, 26, 5, 2.5),
+      // Badge volunteers stand between the desk and the wall, facing people coming in.
+      at('badges-1', 5, 7, 1, 3, 'right'),
+      at('badges-2', 5, 20, 1, 3, 'right'),
+      at('coffee', 18, 1, 4, 1.5, 'down'),
+      at('keynote', 32, 2, 10, 4, 'down'),
+      // Exhibitors face the aisle between the two rows.
+      ...exhibitorIds.map((id, i) => at(id, [12, 24, 12, 24][i], [10, 10, 20, 20][i], 3, 2, i < 2 ? 'down' : 'up')),
+      at('help', 8, 27, 2, 1, 'up'),
+      at('restrooms', 39, 26, 5, 2.5, 'up'),
       at('lounge', 33, 18, 6, 4),
       piece('table', 1, 23, 1.25, 2, 1),
       decor('scenery', 1, 17, 15, 3, 0.5, { item: 'banner', label: 'Exhibit hall' }),
@@ -515,14 +530,16 @@ function parkFair() {
       decor('floor', 2, 47, 23, 9, 9, { material: 'sand' }),
       door('entrance', 1, 0, 18, 1.5, 4),
       door('exit', 1, 58.5, 18, 1.5, 4),
-      at('tacos', 24, 10, 3, 1.5),
-      at('lemonade', 33, 10, 3, 1.5),
-      ...craftIds.map((id, i) => at(id, 19 + 8 * i, 26, 3, 2)),
+      // Both food stands face the lawn, and the craft tents face the middle of the fair.
+      at('tacos', 24, 10, 3, 1.5, 'down'),
+      at('lemonade', 33, 10, 3, 1.5, 'down'),
+      ...craftIds.map((id, i) => at(id, 19 + 8 * i, 26, 3, 2, 'up')),
       at('playground', 48.5, 24.5, 6, 6),
-      at('photo', 7, 7, 2, 2),
-      at('water', 39, 21, 1, 1),
-      at('restrooms', 53, 0, 5, 2.5),
-      at('welcome', 5, 23, 2, 1),
+      at('photo', 7, 7, 2, 2, 'down'),
+      at('water', 39, 21, 1, 1, 'left'),
+      at('restrooms', 53, 0, 5, 2.5, 'down'),
+      // The welcome tent faces the path from the entrance.
+      at('welcome', 5, 23, 2, 1, 'up'),
       at('picnic', 24, 17, 10, 6),
       ...craftIds.map((_, i) => decor('scenery', i + 1, 19 + 8 * i, 25.5, 3, 3, { item: 'tent' })),
       ...trees.map(([x, y], i) => decor('scenery', i + 1, x, y, 1, 1, { item: 'tree' })),

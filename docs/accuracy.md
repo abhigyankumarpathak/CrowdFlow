@@ -14,6 +14,16 @@ All results below come from the automated tests (`npm test`) or from running the
 
 The festival's long wait rises about 13% and about 11 more people do not finish. Its bag check, food trucks, water station and restrooms all moved to a different side; we have not traced which change causes most of the rise. The behavior rates in the sections below were not rerun for version 7 and may differ by similar amounts for the career fair and festival.
 
+**Version 8 (2027-01-01)** changed how lines look and where people stand, with Lifelike visitors on. Lines fold in lanes from the chosen side, and never form near doors or in front of other places. Each example place has a set side. People waiting step aside to spread-out quiet spots. People count the crowd heading to each place as well as its line (a new behavior number, 0.5 by default, our estimate). Rerun on seeds 1 to 5, from version 7:
+
+| Scenario | Middle wait | Long wait (95th) | Finished | Not finished |
+|---|---|---|---|---|
+| Food distribution | 22 min 47 s to 23 min 0 s | 67 min 44 s to 63 min 39 s | 293.4 to 290.6 | 106.6 to 109.4 |
+| Career fair | 5 min 37 s to 5 min 16 s | 11 min 46 s to 12 min 33 s | 581.8 to 583.8 | 18.2 to 16.2 |
+| Outdoor festival | 3 min 8 s to 2 min 58 s | 26 min 52 s to 25 min 10 s | 1,433.0 to 1,435.0 | 67.0 to 65.0 |
+
+Every change is under 10%, and about 3 people per example, in either direction. The behavior rates in the sections below were not rerun for versions 7 and 8.
+
 ## 1. The engine's arithmetic
 
 This check is on the code itself, not on real-world behavior. Check-in takes 60 seconds, pickup takes 30, demand is continuous and walking is off. After warm-up the steady throughput must match the capacity of the slower station.

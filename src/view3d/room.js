@@ -22,7 +22,7 @@ import {
 import { OBJECT_STYLE, paintGround } from '../canvas/draw';
 import { drawIcon } from '../canvas/icons';
 import { isGround } from '../sim/floors';
-import { OUTDOOR, ROOM, ROPE_LOOK, SCENERY_LOOK, doorGaps, onWhite, readableText, ropeLines, tint, venueLook, wallStretches } from '../canvas/looks';
+import { OUTDOOR, ROOM, ROPE_LOOK, SCENERY_LOOK, dividerPosts, doorGaps, onWhite, readableText, ropeLines, tint, venueLook, wallStretches } from '../canvas/looks';
 
 /** The room and its furniture, built from the plan. Meters; the plan's y is z here. */
 
@@ -31,6 +31,8 @@ export const HEIGHTS = { wall: 2.4, booth: 2.2, station: 1.05, table: 0.75 };
 /** Heights of places that are not counters, for their labels. */
 const PLACE_HEIGHTS = { booth: 2.2, stage: 0.6, room: 2.3, area: 0.5 };
 const DOOR_COLOR = '#3b3f46';
+/** The top of a shade tent's roof, in meters. */
+const TENT_TOP = 3.2;
 const DOOR_HEIGHT = 2.3;
 
 const lit = (color, extra) => new MeshLambertMaterial({ color, ...extra });
@@ -42,11 +44,31 @@ function box(w, h, d, material) {
   return new Mesh(new BoxGeometry(w, h, d), material);
 }
 
-function flat(w, d, material, y = 0.004) {
-  const mesh = new Mesh(new PlaneGeometry(w, d), material);
+/**
+ * Things lying on the floor, in drawing order. Each is drawn over the floor
+ * without writing depth and pulled a little toward the camera, so no two of them
+ * fight over the same depth, which showed as flickering streaks while the
+ * camera or people moved.
+ */
+export const FLOOR_LAYER = { painted: 1, grid: 2, place: 3, shade: 4, person: 5, heat: 6, ring: 7 };
+
+/** Puts a mesh with its own material into a floor layer. */
+export function onFloor(mesh, layer) {
+  const { material } = mesh;
+  material.depthWrite = false;
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = -1;
+  material.polygonOffsetUnits = -2 * layer;
+  mesh.renderOrder = layer;
+  return mesh;
+}
+
+/** A flat rectangle on the floor. With a layer it gets its own copy of the material. */
+function flat(w, d, material, y = 0.004, layer = FLOOR_LAYER.place) {
+  const mesh = new Mesh(new PlaneGeometry(w, d), layer ? material.clone() : material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = y;
-  return mesh;
+  return layer ? onFloor(mesh, layer) : mesh;
 }
 
 function canvasTexture(width, height, paint) {
@@ -56,6 +78,7 @@ function canvasTexture(width, height, paint) {
   paint(canvas.getContext('2d'), width, height);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8; // keeps the floor from shimmering at low angles; capped by the graphics chip
   return texture;
 }
 
@@ -147,7 +170,8 @@ function gridLines(width, depth) {
   for (let z = 1; z < depth; z++) points.push(0, 0.006, z, width, 0.006, z);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
-  return new LineSegments(geometry, new LineBasicMaterial({ color: '#4b4f55', transparent: true, opacity: 0.09 }));
+  const lines = new LineSegments(geometry, new LineBasicMaterial({ color: '#4b4f55', transparent: true, opacity: 0.09 }));
+  return onFloor(lines, FLOOR_LAYER.grid);
 }
 
 function buildObject(object, style, name, shadow, look) {
@@ -157,9 +181,7 @@ function buildObject(object, style, name, shadow, look) {
   const fill = lit(own ? tint(own, 0.85) : style.fill);
   const edge = lit(own ?? style.stroke);
   const ground = (sx, sz) => {
-    const blob = flat(sx, sz, shadow, 0.005);
-    blob.renderOrder = 1;
-    piece.add(blob);
+    piece.add(flat(sx, sz, shadow, 0.005, FLOOR_LAYER.shade));
   };
   if (object.type === 'wall') {
     const wall = box(w, HEIGHTS.wall, h, lit(own ?? room.divider));
@@ -396,9 +418,9 @@ function buildRoomIn(venue, names, shadow, looks) {
   const { outdoor } = venue;
   const floorMap = floorTexture(outdoor);
   floorMap.repeat.set(width / 6, height / 6);
-  const floor = flat(width, height, lit('#ffffff', { map: floorMap }), 0);
+  const floor = flat(width, height, lit('#ffffff', { map: floorMap }), 0, 0);
   floor.position.set(width / 2, 0, height / 2);
-  const outside = flat(400, 400, lit(outdoor ? yard.outside : room.outside), -0.02);
+  const outside = flat(400, 400, lit(outdoor ? yard.outside : room.outside), -0.02, 0);
   outside.position.set(width / 2, -0.02, height / 2);
   root.add(outside, floor, gridLines(width, height));
   // Outdoors, a low fence stands in for the walls; there is no ceiling or wall over the gates.
@@ -456,7 +478,7 @@ function buildRoomIn(venue, names, shadow, looks) {
     return { ...side, tall, low };
   });
 
-  const ceiling = flat(width, height, new MeshBasicMaterial({ map: ceilingTexture(width, height) }), 0);
+  const ceiling = flat(width, height, new MeshBasicMaterial({ map: ceilingTexture(width, height) }), 0, 0);
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.set(width / 2, WALL_HEIGHT, height / 2);
   ceiling.visible = false;
@@ -468,7 +490,10 @@ function buildRoomIn(venue, names, shadow, looks) {
   grounds.forEach((object, i) => {
     const texture = new CanvasTexture(paintGround(object));
     texture.colorSpace = SRGBColorSpace;
-    const patch = flat(object.w, object.h, lit('#ffffff', { map: texture }), 0.001 + i * 0.0002);
+    texture.anisotropy = 8;
+    // Later patches draw over earlier ones by order, not by height.
+    const patch = flat(object.w, object.h, lit('#ffffff', { map: texture }), 0.002, FLOOR_LAYER.painted);
+    patch.renderOrder += i / (grounds.length + 1);
     patch.position.x = object.x + object.w / 2;
     patch.position.z = object.y + object.h / 2;
     root.add(patch);
@@ -500,13 +525,35 @@ function buildRoomIn(venue, names, shadow, looks) {
     }
     if (object.type === 'wall' || (object.type === 'table' && !object.label) || object.type === 'scenery') continue;
     const label = makeLabel(name, { color: look?.color ?? object.color ?? style.text });
-    const top = (look && PLACE_HEIGHTS[look.style]) ?? HEIGHTS[object.type] ?? DOOR_HEIGHT;
+    // Above a shade tent over the place, if there is one, so the roof never hides the name.
+    const covered = venue.objects.some((o) => o.item === 'tent' && o.x < object.x + object.w && object.x < o.x + o.w && o.y < object.y + object.h && object.y < o.y + o.h);
+    const top = covered ? TENT_TOP : ((look && PLACE_HEIGHTS[look.style]) ?? HEIGHTS[object.type] ?? DOOR_HEIGHT);
     // With an icon, the name floats above it.
     label.position.set(object.x + object.w / 2, top + 0.6 + (object.icon ? 0.45 : 0), object.y + object.h / 2);
     labels.push(label);
     root.add(label);
   }
   return { root, sides, ceiling, labels };
+}
+
+/** A divider guiding a folded line: posts with a rope between them, as in buildRopes. */
+export function buildDivider(divider) {
+  const group = new Group();
+  const height = 0.95;
+  const post = lit(ROPE_LOOK.post);
+  for (const [x, z] of dividerPosts(divider)) {
+    const pole = round(0.03, height, post, 8);
+    pole.position.set(x, height / 2, z);
+    const base = round(0.14, 0.03, post, 12);
+    base.position.set(x, 0.015, z);
+    group.add(pole, base);
+  }
+  const [a, b] = [divider.from, divider.to];
+  const piece = box(Math.hypot(b[0] - a[0], b[1] - a[1]), 0.035, 0.035, lit(ROPE_LOOK.rope));
+  piece.position.set((a[0] + b[0]) / 2, height - 0.1, (a[1] + b[1]) / 2);
+  piece.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+  group.add(piece);
+  return group;
 }
 
 /** Rope posts along a hand-shaped line, with the rope hanging between them. */

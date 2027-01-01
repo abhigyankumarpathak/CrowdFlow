@@ -15,7 +15,7 @@ describe.each([...SCENARIOS, { title: 'blank event', make: blankEvent }])('the $
   });
 
   it('has a walkable venue with room for every line', () => {
-    const network = buildVenue(venue, settings.stations);
+    const network = buildVenue(venue, settings.stations, { avoidLines: Boolean(settings.lifelike) });
     expect(network.problems).toEqual([]);
     for (const line of network.lines) expect(line.slots.length).toBeGreaterThan(5);
   });

@@ -479,7 +479,7 @@ function BusiestChart({ colors, busiest, end }) {
       title="Busiest spot over time"
       note={`The most crowded square meter at each minute, averaged over a minute. Highest: ${densityText(busiest.density)}${
         busiest.near ? ` near ${busiest.near}` : ''
-      }, at ${minuteText(busiest.time / 60)}. Colors on the heat map are display settings, not safety limits.`}
+      }, at ${minuteText(busiest.time / 60)}. Colors on the crowd density map are display settings, not safety limits.`}
       table={<NumberTable head={['Time', 'People per m²']} rows={everyTen(data.map((p) => [minuteText(p.x), p.y.toFixed(1)]))} />}
     >
       <ChartCanvas config={config} label={`Busiest spot over time, highest ${densityText(busiest.density)}.`} />

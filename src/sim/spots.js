@@ -4,6 +4,9 @@
  * measure (`heat.js`). They draw no random numbers and change nothing.
  */
 
+/** Meters between staff side by side at a counter, and between the people they serve. */
+export const STAFF_SPACING = 0.75;
+
 /** Places people use from inside rather than from the front. */
 export const INSIDE = new Set(['seating', 'activity', 'restroom']);
 
@@ -31,14 +34,19 @@ export function stationSpot(network, station, person) {
     if (spot) return spot;
   }
   const count = station.freeAt.length;
-  let shift = (person.server - (count - 1) / 2) * Math.min(0.7, sideLength / count);
+  let shift = (person.server - (count - 1) / 2) * Math.min(STAFF_SPACING, sideLength / count);
   let away = 0;
   if (station.together || person.state === 'gathering') {
     shift += (person.place % 2) * 0.4;
     away = Math.floor(person.place / 2) * 0.4;
   }
-  // People waiting for the rest of their group stand past the end of the station.
-  if (person.state === 'gathering' && group.unserved > 0) shift = sideLength / 2 + 0.5 + person.place * 0.3;
+  // People waiting for the rest of their group stand together a little past the end of the station,
+  // each group in its own spot so groups don't pile up on one another.
+  if (person.state === 'gathering' && group.unserved > 0) {
+    const spot = group.id % 6;
+    shift = sideLength / 2 + 0.8 + (spot % 2) * 0.9 + (person.place % 2) * 0.4;
+    away = 0.3 + Math.floor(spot / 2) * 0.9 + Math.floor(person.place / 2) * 0.4;
+  }
   return {
     x: fx + along[0] * shift + out[0] * away + wobble[0] * 0.5,
     y: fy + along[1] * shift + out[1] * away + wobble[1] * 0.5,

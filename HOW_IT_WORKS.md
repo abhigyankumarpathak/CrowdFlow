@@ -27,7 +27,7 @@ This describes the site as it is now. [What comes next](#what-comes-next) lists 
 | Simulation | Watch the crowd with play, pause, reset and skip to end. Pick 1×, 5×, 10× or 60×, or type any speed from 0.1× to 1,000×. Drag the progress bar to jump to any moment, forward or back |
 | Follow a person | Click anyone to see their traits, what they're trying to do and their last five decisions |
 | 3D view | Watch the same run in 3D from an orbiting camera, from overhead, or walking through the room at eye level. Staff stand behind each station. People take steps that match how fast they really move, so they shuffle in a crowd and stand still when stopped. While they wait they shift their weight, glance around, fold their arms or check a phone, they sit at seating areas, children play at activities and the audience claps at a show. This is only drawing: it never changes the results. Editing stays in the top view. 3D can be laggy on older computers: it works best with 8 GB of memory (RAM) or more and a graphics chip from the last few years (our estimate from testing; the graphics chip matters most). If 3D stays slow for a few seconds while playing, or the browser is drawing without the graphics chip, the view says so and offers **Switch to top view**, which shows the same simulation |
-| Heat map | Color the floor by how crowded each spot has been over time: the average number of people per square meter since the event began. You can also show each spot's busiest minute, or crowd density at this moment. In both views. [More below](#heat-map) |
+| Crowd density | Color the floor by how crowded each spot has been over time: the average number of people per square meter since the event began. You can also show each spot's busiest minute, or how crowded it is at this moment. In both views. [More below](#crowd-density) |
 | Results | See average, middle and long waits, the longest line, the busiest spot, people finished per hour, and people not finished. Charts show the line at each place over time, how long people waited, people arriving, finishing and leaving over time, and the busiest spot over time, for everyone or one visitor group. Every chart can show its numbers as a table |
 | Compare staffing | Find the best way to share the same number of staff. Watch your plan and the suggested one side by side, in step, with exactly the same arrivals, see how every measure changed (results that got worse are labeled as clearly as those that got better), and use the suggested staffing with one click, which you can undo |
 | Layout suggestions | Let CrowdFlow try small moves and quarter turns of your places, tables and displays, plus other ways to share your staff, and tell you in plain words what to change, how much it helps and what gets worse. Watch it side by side and use it with one click, which you can undo. [More below](#how-it-suggests-layout-changes) |
@@ -99,7 +99,13 @@ Each station has one line, and people are served in the order they join it.
 - If everyone is busy, the person waits.
 - **A line grows when people arrive faster than the staff can serve them.**
 
-CrowdFlow draws the line back and forth in the open space beside the station, with half a meter per person. With Lifelike visitors on, a place is served from one of its long sides, the one people reach first from the entrance, as long as a line of about 10 meters fits there; staff stand behind the counter facing it. A restroom's door is on a long wall, shown as a doorway in both views. With Lifelike visitors off, the line goes wherever there is the most room, as in older plans. If the line is too long for that space, the extra people appear as a number, such as "+12 more."
+CrowdFlow draws the line in the open space in front of the station, with half a meter per person.
+
+- **Which side people come to.** Each place has a **People come to** setting, under the place's settings when you select it on the plan. Pick the top, bottom, left or right side, or leave it on **The best side (automatic)**. Automatic picks a long side that people reach first from the entrance, as long as a line of about 10 meters fits there. Staff stand behind the counter, facing that side. A restroom's door is on that side, shown as a doorway in both views. Turning a place a quarter turn turns its side with it. The examples set the side for every place.
+- **Lines with Lifelike visitors on.** A staffed place's line runs straight out from its counter for 6 meters, then folds back and forth in lanes 1 meter apart, like a queue at an airport. Places without staff, such as restrooms, fold every 3 meters. Lines never form within 2.5 meters of an entrance or exit, or in the space right in front of another place. Once a line has folded, **dividers** (posts with a rope) appear between its lanes in both views. They show where a real event would put stanchions. They only guide the drawing; they don't change any result.
+- **Lines with Lifelike visitors off** go wherever there is the most room, as in older plans.
+
+If the line is too long for that space, the extra people appear as a number, such as "+12 more."
 
 If you turn on **Some people give up on long lines**, you set how many minutes people wait on average, and each group's patience varies around that. A group that runs out of patience leaves. A group that reaches a line that looks too long may also skip that station, decided at random. Both are counted as **gave up**, and are included in the people not finished. This is off at first.
 
@@ -125,7 +131,9 @@ After their last station, people walk to the exit. Every person ends in exactly 
 - **Booths can be visited.** People notice booths near their route, glance as they pass or stop for a short look or a longer visit. Crowds draw people in, up to a point. Most people skip most booths, and interest fades with each stop. Booths right inside the entrance get fewer stops.
 - **Restrooms, hunger, thirst and tiredness** are a separate choice. People need restrooms every few hours, get hungry and thirsty, tire from walking and standing, and rest at seats.
 - **Lines can form before the doors open.** Set **Places open at minute** to a later time and early arrivals wait in line until then.
-- **Talks:** people arrive just before the start, a few come late or leave early, and the rest leave together at the end.
+- **Talks:** people arrive just before the start, a few come late or leave early, and the rest leave together at the end. The audience stands in rows in front of the stage, never on it.
+- **People waiting** to try a line again, or for the rest of their group, step aside to a quiet spot at least 1.5 meters from other waiting groups, out of lines, counters and doorways.
+- **People see where others are heading.** When two places do the same job, such as two restrooms, people count the crowd already walking to each one, not just the line. So a crowd leaving a talk splits between the restrooms instead of all picking the same one.
 
 Every number behind this behavior is under **Behavior numbers**, with its default, its range and where it comes from. Most are our estimates, and each one says so. Click any person on the plan, in the top view or 3D, or press **Follow someone** (which works from the keyboard), to follow them and see their traits, what they're trying to do and their last five decisions with reasons.
 
@@ -153,7 +161,7 @@ Some results surprise people the first time. They come from the example scenario
 **About waits**
 
 - **A shorter wait doesn't always mean a better event.** At the food distribution, turning on Lifelike visitors cuts the middle wait from 43.6 to 22.8 minutes, but fewer people finish (293 instead of 351). Lines are shorter because people give up, skip lines or come back later. That's why "not finished" always shows next to the waits.
-- **A shorter line can hide a loss.** In the stadium example, taking two people from concessions makes its longest line *shorter* (51 to 37), because fans who see a slow line skip food, which is optional, instead of joining. So the staffing answer also counts how many people each place serves, and says so when a place that gives up staff serves clearly fewer (at least 5 people and 5% fewer): "about 160 fewer people get served at Concessions". Places that do the same job, such as two gates, are counted together, so people moving to the faster gate is not called a loss. The results table's *Served* column counts people whose service began, not people who joined a line and gave up.
+- **A shorter line can hide a loss.** In the stadium example, taking two people from concessions makes its longest line *shorter* (51 to 36), because fans who see a slow line skip food, which is optional, instead of joining. So the staffing answer also counts how many people each place serves, and says so when a place that gives up staff serves clearly fewer (at least 5 people and 5% fewer): "about 167 fewer people get served at Concessions". Places that do the same job, such as two gates, are counted together, so people moving to the faster gate is not called a loss. The results table's *Served* column counts people whose service began, not people who joined a line and gave up.
 - **The worst waits can get longer while the typical wait gets shorter.** At the same food distribution, the wait that 19 out of 20 people beat rises from 58 to 68 minutes. People who need the food stay in very long lines.
 - **More patient visitors wait longer, but almost as many leave.** Making everyone half again as patient doubles the food distribution's middle wait (13.6 to 30.8 minutes), while the share not finished barely moves (30% to 27%).
 - **Waiting feels longer alone, or when a line stops moving.** People alone and people in a stalled line use up patience faster than groups and people in a moving line.
@@ -163,6 +171,7 @@ Some results surprise people the first time. They come from the example scenario
 - **People judge a line by how long it looks, not by how fast it moves.** One long line served by four staff can look worse than two short lines, even when it's faster. Extra staff count only partly when people decide whether to join.
 - **People leave lines in the middle of a wait.** Few leave just after joining, because they've barely started, or near the front, because they're almost there. Leaving peaks partway through.
 - **The last person in line leaves most easily.** With many people behind them, people stay. With nobody behind, leaving or switching is about twice as likely.
+- **A crowd leaving at once splits up.** When a talk ends, everyone decides where to go in the same moment. If people counted only the lines they could see, all of them would pick the same empty restroom. Because they also count the people walking to each place, the crowd splits between the two.
 - **Switching lines usually doesn't pay off.** At the festival, people who switched had waited longer overall than people who stayed. They tend to switch out of a line that was already bad, and the walk over costs time.
 - **Giving up isn't the same as going home.** Most people who leave a line try another place, or come back later when it may be shorter. They leave the event only after repeated bad waits, or when they're out of time or energy.
 - **Lines can start before the doors open.** In the food distribution, 46 to 57 people are already in line when it opens at minute 5. A 2025 study of food sites found about 56 on average.
@@ -266,9 +275,9 @@ Access is checked on the server for every request, not just hidden on the page.
 
 The simulation runs in your browser. The database only stores plans, accounts and staffing comparisons.
 
-## Heat map
+## Crowd density
 
-Turn on **Heat map** above the venue to color the floor by how crowded it is: people per square meter.
+Turn on **Crowd density** above the venue to color the floor by how crowded it is: people per square meter.
 
 | Color | People per m² |
 |---|---|
@@ -279,11 +288,11 @@ Turn on **Heat map** above the venue to color the floor by how crowded it is: pe
 
 **These colors are display settings to make busy areas easy to see, not safety limits.** They don't say whether an area is safe.
 
-- **Over time**, the heat map itself and what it shows first, is the average at each spot since the event began, so places where people keep gathering stand out and a group walking past barely shows. Early in an event most of the floor is green, because few people have come yet.
-- **Busiest minute** shows the highest one-minute average each spot has had so far. **Crowd density now** shows only the moment on screen: crowd density, not a heat map over time. Under the legend, CrowdFlow names the busiest spot so far, how crowded it was and when.
+- **Over time**, what it shows first, is the average at each spot since the event began, so places where people keep gathering stand out and a group walking past barely shows. Early in an event most of the floor is green, because few people have come yet.
+- **Busiest minute** shows the highest one-minute average each spot has had so far. **Right now** shows only the moment on screen, so a spot turns green again once people leave it. Under the legend, CrowdFlow names the busiest spot so far, how crowded it was and when.
 - Crowding is measured every 10 seconds of the event, over about 2 by 2 meters around each square, counting only floor people can stand on.
-- The simulation sometimes puts several people on one spot, for example everyone waiting to try a line again. Real people would spread out, so the heat map moves extra people to the nearest squares with room once a square is packed (5.4 people per m², where Weidmann's walking measurements show walking stops).
-- The heat map only reads the simulation. Turning it on changes no result.
+- The simulation sometimes puts several people on one spot, for example everyone waiting to try a line again. Real people would spread out, so the crowd density map moves extra people to the nearest squares with room once a square is packed (5.4 people per m², where Weidmann's walking measurements show walking stops).
+- The crowd density map only reads the simulation. Turning it on changes no result.
 
 ## Import from a picture
 

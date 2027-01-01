@@ -19,11 +19,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PERSON_COLORS, SHOWN_AS } from '../canvas/draw';
 import { createGait } from '../canvas/gait';
 import { heatValues, paintHeat } from '../canvas/heat';
-import { staffSpots } from '../canvas/looks';
+import { laneDividers, staffSpots } from '../canvas/looks';
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
 import { createFigures, shadowTexture } from './figures';
-import { buildRoom, disposeTree, makeLabel } from './room';
+import { buildDivider, buildRoom, disposeTree, FLOOR_LAYER, makeLabel, onFloor } from './room';
 
 /**
  * The venue and crowd in 3D. It only reads the simulation, exactly like the
@@ -54,7 +54,7 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
   // No multisampling: it costs the most on weak graphics chips. Instead, when frames are fast,
   // draw a little above screen resolution, which smooths edges only where there is room for it.
   const screenRatio = Math.min(2, window.devicePixelRatio || 1);
-  const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const quality = { best: Math.max(1.5, screenRatio), ratio: screenRatio, frames: 0, since: 0, width: 0, height: 0 };
   renderer.setPixelRatio(quality.ratio);
   const software = drawsInSoftware(renderer);
@@ -113,6 +113,7 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
   let size = { width: 30, height: 20 };
   let figures = null;
   let lineLabels = [];
+  let guides = []; // dividers for folded lines
   // The person being followed: a bright ring at their feet, drawn over everything.
   let pickedId = null;
   // The heat map: a transparent picture lying just above the floor, under the people.
@@ -206,6 +207,18 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
   }
 
   /** In the orbit view, lower the walls between the camera and the room, like a dollhouse. */
+  /**
+   * Keep the camera's near plane as far out as the view allows. A very near
+   * plane wastes depth precision, and far-off floor layers then flicker.
+   */
+  function fitNearPlane() {
+    const near = mode === 'walk' ? 0.05 : Math.min(1, Math.max(0.1, camera.position.distanceTo(controls.target) * 0.01));
+    if (Math.abs(camera.near - near) > near * 0.2) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
+  }
+
   function cutAway() {
     if (!room) return;
     center.set(size.width / 2, 0, size.height / 2);
@@ -291,6 +304,11 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
   }
 
   function setSimulation(simulation) {
+    for (const group of guides) {
+      scene.remove(group);
+      disposeTree(group);
+    }
+    guides = [];
     if (figures) {
       for (const mesh of figures.meshes) scene.remove(mesh);
       figures.dispose();
@@ -302,8 +320,28 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
       figures = createFigures(simulation.people.length + staff);
       for (const mesh of figures.meshes) scene.add(mesh);
       lineLabels = simulation.stations.map(() => ({ text: '', sprite: null }));
+      // Dividers for every folded line, shown lane by lane as each line grows.
+      simulation.network.lines.forEach((line, station) => {
+        for (const divider of laneDividers(line)) {
+          const group = buildDivider(divider);
+          group.visible = false;
+          group.userData = { station, need: divider.need };
+          guides.push(group);
+          scene.add(group);
+        }
+      });
     }
     dirty = true;
+  }
+
+  /** Show each divider once its line has grown that far. Returns whether any changed. */
+  function updateGuides(simulation) {
+    let changed = false;
+    for (const group of guides) {
+      const shown = (simulation?.stations[group.userData.station]?.peakLine ?? 0) >= group.userData.need;
+      if (shown !== group.visible) [group.visible, changed] = [shown, true];
+    }
+    return changed;
   }
 
   /** Show, hide or repaint the heat map. Returns whether anything changed. */
@@ -328,7 +366,7 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
       heatMesh = new Mesh(new PlaneGeometry(width, depth), heatMaterial);
       heatMesh.rotation.x = -Math.PI / 2;
       heatMesh.position.set(width / 2, 0.03, depth / 2);
-      heatMesh.renderOrder = 1;
+      onFloor(heatMesh, FLOOR_LAYER.heat);
       heatMesh.userData = { width, depth };
       scene.add(heatMesh);
     }
@@ -432,8 +470,10 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
       }
       const moved = controls.enabled && controls.enableDamping ? controls.update() : false;
       const heatChanged = updateHeat(simulation, heatMode);
-      if (!playing && !dirty && !moved && !heatChanged) return;
+      const guidesChanged = updateGuides(simulation);
+      if (!playing && !dirty && !moved && !heatChanged && !guidesChanged) return;
       cutAway();
+      fitNearPlane();
       placePeople(simulation, ahead);
       renderer.render(scene, camera);
       dirty = false;

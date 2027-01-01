@@ -38,7 +38,16 @@ export function ObjectTools({
       {scenery && <p className="max-w-prose text-sm text-neutral-700">{scenery.about}</p>}
       {object.type === 'floor' && <FloorFields object={object} onSet={onSet} />}
       {object.type === 'walkway' && <WalkwayFields object={object} onSet={onSet} />}
-      {line && <LineFields line={line} shaped={Boolean(object.queue)} onShape={onShapeLine} onAuto={onAutoLine} />}
+      {line && (
+        <LineFields
+          line={line}
+          shaped={Boolean(object.queue)}
+          front={object.front}
+          onFront={(front) => onSet({ front })}
+          onShape={onShapeLine}
+          onAuto={onAutoLine}
+        />
+      )}
       <div className="flex flex-wrap items-end gap-3">
         {object.type !== 'station' && <LabelField value={object.label ?? ''} placeholder={name} onChange={onLabel} />}
         <ColorField value={color} hasOwn={object.type === 'station' ? color !== undefined : Boolean(object.color)} onChange={onColor} />
@@ -199,10 +208,30 @@ function FloorFields({ object, onSet }) {
  * How many people fit in a place's line, a warning when more have waited
  * there in this run, and shaping the line by hand with rope posts.
  */
-function LineFields({ line, shaped, onShape, onAuto }) {
+function LineFields({ line, shaped, front, onFront, onShape, onAuto }) {
   const short = line.peak > line.room;
+  const id = useId();
   return (
     <div className="grid gap-2">
+      {!shaped && (
+        <div className="w-72">
+          <label htmlFor={id} className="block text-sm">
+            People come to
+          </label>
+          <select
+            id={id}
+            className="field mt-1"
+            value={front ?? 'auto'}
+            onChange={(e) => onFront(e.target.value === 'auto' ? undefined : e.target.value)}
+          >
+            {Object.entries(FRONT_WORDS).map(([key, words]) => (
+              <option key={key} value={key}>
+                {words}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <p className={`max-w-prose text-sm ${short ? 'text-red-800' : 'text-neutral-700'}`}>
         {short ? (
           <>
@@ -229,6 +258,15 @@ function LineFields({ line, shaped, onShape, onAuto }) {
     </div>
   );
 }
+
+/** Which side of a place people come to and line up at, as seen on the top view. Staff stand on the opposite side. */
+const FRONT_WORDS = {
+  auto: 'The best side (automatic)',
+  up: 'The top side',
+  down: 'The bottom side',
+  left: 'The left side',
+  right: 'The right side',
+};
 
 const DIRECTION_WORDS = { right: 'One way, to the right', down: 'One way, down', left: 'One way, to the left', up: 'One way, up' };
 

@@ -11,11 +11,11 @@ export const HEAT_BANDS = [
   { key: 'red', name: 'Red', below: Infinity, label: 'Over 3.5', rgb: [255, 59, 48] },
 ];
 
-/** The heat map proper shows crowding over time; the other two are ways to look closer. */
+/** Crowd density over time comes first; the other two are ways to look closer. */
 export const HEAT_MODES = [
   { key: 'average', label: 'Over time', about: 'how crowded each spot has been on average since the event began' },
   { key: 'peak', label: 'Busiest minute', about: 'the most crowded minute each spot has had so far' },
-  { key: 'now', label: 'Crowd density now', about: 'how crowded each spot is at this moment' },
+  { key: 'now', label: 'Right now', about: 'how crowded each spot is at this moment' },
 ];
 export const DEFAULT_HEAT_MODE = HEAT_MODES[0].key;
 

@@ -173,6 +173,8 @@ export function createLifelike(engine) {
   const entrances = network ? network.entrances.map((cell) => network.point(cell)) : [];
   const names = settings.stations.map((s) => s.name);
   const stats = { reasons: {}, skipped: 0, glances: 0, boothVisits: 0, boothSeconds: 0, engaged: 0, switchWait: [0, 0], stayWait: [0, 0] };
+  // How many people are walking toward each place right now, as others would see them.
+  const heading = stations.map(() => 0);
   for (const s of stations) {
     Object.assign(s, { joinedPeople: 0, reneged: 0, switched: 0, reached: WAIT_BINS.map(() => 0), left: WAIT_BINS.map(() => 0) });
   }
@@ -227,7 +229,9 @@ export function createLifelike(engine) {
     let best = list[0];
     let bestCost = Infinity;
     for (const o of list) {
-      const cost = (perceivedWait(group, o) + distance(from, o) / group.speed) * lognormal(group.life.random, 0.15);
+      // With a choice of places, people also count the crowd already walking toward each one.
+      const seen = list.length > 1 ? turnsIn(stations[o]) + heading[o] * V.headingSeen : null;
+      const cost = (perceivedWait(group, o, seen) + distance(from, o) / group.speed) * lognormal(group.life.random, 0.15);
       if (cost < bestCost) [best, bestCost] = [o, cost];
     }
     return best;
@@ -264,8 +268,17 @@ export function createLifelike(engine) {
 
   // ---- moving ----
 
+  /** Count a group as walking toward place i (or nowhere), for others choosing between places. */
+  function headFor(group, i) {
+    const L = group.life;
+    if (L.heading !== null && L.heading !== undefined) heading[L.heading] -= group.members.length;
+    L.heading = i;
+    if (i !== null) heading[i] += group.members.length;
+  }
+
   function go(group, i, cell, at, goal) {
     const L = group.life;
+    headFor(group, i);
     L.goal = goal;
     L.nextNotice = 2;
     group.stop = i;
@@ -274,6 +287,7 @@ export function createLifelike(engine) {
 
   function goHome(group, cell, at, reason) {
     const L = group.life;
+    headFor(group, null);
     L.reason = reason;
     L.goal = null;
     stats.reasons[reason] = (stats.reasons[reason] ?? 0) + group.members.length;
@@ -289,8 +303,9 @@ export function createLifelike(engine) {
   /** Stand still until a set time, then think again. */
   function idle(group, cell, at, until, why) {
     remember(group, why);
-    group.life.goal = { idle: true, cell };
-    engine.wait(group, cell, at, until - at);
+    headFor(group, null);
+    // Step aside to a quiet spot nearby and wait there, not in front of a counter or in a doorway.
+    group.life.goal = { idle: true, cell: engine.wait(group, cell, at, until - at) };
   }
 
   // ---- arriving and choosing what to do next ----
@@ -460,6 +475,7 @@ export function createLifelike(engine) {
   function atPlace(group) {
     if (group.isParty) return partyArrives(group);
     const L = group.life;
+    headFor(group, null);
     if (L.goal?.idle) return decide(group, L.goal.cell, group.clock);
     const i = group.stop;
     const station = stations[i];

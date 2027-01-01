@@ -1,4 +1,4 @@
-import { isGround } from './floors';
+import { TURNED, isGround } from './floors';
 import { averageResult, isClearlyBetter, oneMoveAway, rankAgainst, TRIALS, withStaff } from './compare';
 import { isStaffed } from './places';
 import { createSimulation } from './simulation';
@@ -46,7 +46,7 @@ export function movedVenue(venue, settings, id, [dx, dy], turn, original) {
   const x = snap(object.x + (object.w - w) / 2 + dx);
   const y = snap(object.y + (object.h - h) / 2 + dy);
   if (x < 0 || y < 0 || x + w > venue.width || y + h > venue.height) return null;
-  const moved = { ...object, x, y, w, h };
+  const moved = { ...object, x, y, w, h, ...(turn && object.front ? { front: TURNED[object.front] } : {}) };
   if (venue.objects.some((o) => o.id !== id && overlaps(moved, o))) return null;
   const next = { ...venue, objects: venue.objects.map((o) => (o.id === id ? moved : o)) };
   const network = buildVenue(next, settings.stations, { avoidLines: Boolean(settings.lifelike) });

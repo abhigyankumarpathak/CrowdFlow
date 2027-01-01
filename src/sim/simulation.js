@@ -17,7 +17,7 @@ const USE = { seating: 'resting', restroom: 'comfort', water: 'comfort' };
 /** Fixed time step in seconds. Playback speed never changes it. */
 export const TIME_STEP = 0.5;
 /** Raise this when a change to the model changes results, so saved comparisons are not shown as current. */
-export const MODEL_VERSION = 7;
+export const MODEL_VERSION = 8;
 
 /**
  * The oldest model whose saved results are still current for this plan.
@@ -376,13 +376,20 @@ export function createSimulation(settings, { seed, network = null, fixedService 
           }
           return index;
         },
-        /** Stand still for a while: a walk that goes nowhere, with a pause. */
+        /** Step aside to a quiet spot nearby and stay there until `seconds` have passed. Returns that spot's cell. */
         wait(group, cell, at, seconds) {
           setState(group.members, 'walking');
           // Without walking there is no route, so stand on a spot that goes nowhere.
-          const spot = network ? network.route(cell, cell) : { length: 0, points: [[0, 0]], distances: [0], crowdCells: [-1] };
-          startWalk(group, spot, at, { at: 0, seconds });
+          if (!network) {
+            startWalk(group, { length: 0, points: [[0, 0]], distances: [0], crowdCells: [-1] }, at, { at: 0, seconds });
+            if (!walking.includes(group)) walking.push(group);
+            return cell;
+          }
+          const spot = network.quietSpot(cell, group.id);
+          const route = network.route(cell, spot);
+          startWalk(group, route, at, { at: 1, seconds: Math.max(0, seconds - route.length / group.speed) });
           if (!walking.includes(group)) walking.push(group);
+          return spot;
         },
         pauseFirst(group, seconds) {
           group.pause = { at: 0, seconds };

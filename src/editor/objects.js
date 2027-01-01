@@ -416,7 +416,7 @@ export function insertPiece(plan, piece, at) {
 }
 
 /** What an organizer can set on an object, kept when it is copied or saved as a piece. */
-const OWN_KEYS = ['item', 'label', 'color', 'icon', 'material', 'walk', 'oneWay'];
+const OWN_KEYS = ['item', 'label', 'color', 'icon', 'material', 'walk', 'oneWay', 'front'];
 
 /** Smallest and largest venue, in meters. */
 export const VENUE_SIZE = [10, 150];
@@ -454,7 +454,9 @@ export function rotateObject(object, venue) {
   const y = object.y + (object.h - h) / 2;
   // A one-way walkway's arrow turns with it.
   const oneWay = object.oneWay && { oneWay: TURNED[object.oneWay] };
-  return snapInside({ ...object, x, y, w, h, ...oneWay }, venue);
+  // So does the side people come to, if the organizer chose one.
+  const front = object.front && { front: TURNED[object.front] };
+  return snapInside({ ...object, x, y, w, h, ...oneWay, ...front }, venue);
 }
 
 /**

@@ -2,6 +2,7 @@ import { findPath } from './pathfinding';
 import { createRandom } from './rng';
 import { AGAINST_ONE_WAY, ONE_WAY, SLOW_FLOOR, WALKWAY_PULL } from './floors';
 import { sceneryBlocks } from './scenery';
+import { isStaffed } from './places';
 
 /** Grid size in meters. Also the space one waiting person takes in a line. */
 export const CELL = 0.5;
@@ -32,6 +33,17 @@ const SIDES = [
   [1, 0],
   [-1, 0],
 ];
+/** The side of a place people come to, when the organizer chose one: `front` on the object. */
+export const FRONTS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+/**
+ * With Lifelike visitors, a line runs straight out from the place in lanes
+ * (6 m long), folding back when longer. A place without staff, such as a booth
+ * or restrooms, rarely has a long line, so it takes a smaller area with 3 m
+ * lanes and leaves the aisle to its neighbors.
+ */
+const LANES = { staffed: { cells: MAX_LINE_CELLS, lane: 12 }, other: { cells: 40, lane: 6 } };
+/** With Lifelike visitors, lines keep this far (2.5 m) from entrances and exits, so nobody queues in a doorway. */
+const DOOR_CLEARANCE = 5;
 
 /**
  * Turn a drawn venue into a walkable grid with a line area for every station.
@@ -95,7 +107,21 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
   const taken = new Set(doors);
   // With Lifelike visitors, how many steps each cell is from the nearest entrance. Older plans keep the longest line.
   const fromEntrance = avoidLines ? stepsFrom(grid, entrances.filter((cell) => area[cell])) : null;
-  const lines = objects.map((object, i) => {
+  // With Lifelike visitors, lines also keep clear of the space just inside each entrance and exit.
+  if (avoidLines) for (const cell of nearDoors(venue, grid)) taken.add(cell);
+  // With Lifelike visitors, the small line areas of places without staff are laid out first, so a long
+  // staffed line folding across the floor never takes a booth's or a restroom's only space.
+  const order = objects.map((_, i) => i);
+  if (avoidLines) order.sort((a, b) => isStaffed(stations[a]) - isStaffed(stations[b]) || a - b);
+  // With Lifelike visitors, the floor just in front of each place with a chosen side stays clear of other lines.
+  const kept = objects.map((o) => (avoidLines ? frontStrip(o, grid).filter((cell) => !taken.has(cell)) : []));
+  for (const strip of kept) for (const cell of strip) taken.add(cell);
+  const lines = [];
+  for (const i of order) {
+    for (const cell of kept[i]) taken.delete(cell);
+    lines[i] = lineFor(objects[i], i);
+  }
+  function lineFor(object, i) {
     // A line the organizer shaped by hand follows their points, as far as it is free.
     const shaped = shapedLine(object, sides[i], grid, taken, area);
     if (shaped) {
@@ -104,14 +130,21 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
     }
     const options = sides[i]
       .filter(({ front }) => area[front])
-      .map((side) => ({ ...side, slots: lineCells(side, grid, taken) }));
+      .map((side) => ({
+        ...side,
+        ...(avoidLines
+          ? laneLine(side, grid, taken, fromEntrance, LANES[isStaffed(stations[i]) ? 'staffed' : 'other'])
+          : { slots: lineCells(side, grid, taken) }),
+      }));
     const longest = options.reduce((a, b) => (b.slots.length > a.slots.length ? b : a));
-    const best = fromEntrance
-      ? facingArrivals(options, object, longest, fromEntrance, stations[i].category === 'restroom')
-      : longest;
+    // The side the organizer chose, if people can reach it.
+    const chosen = FRONTS[object.front] && options.find((o) => o.out[0] === FRONTS[object.front][0] && o.out[1] === FRONTS[object.front][1]);
+    const best =
+      chosen ??
+      (fromEntrance ? facingArrivals(options, object, longest, fromEntrance, stations[i].category === 'restroom') : longest);
     for (const cell of best.slots) taken.add(cell);
     return { ...best, object };
-  });
+  }
 
   const costs = Array.from({ length: ROUTE_VARIANTS }, (_, i) => walkingCosts(grid, i + 1));
   if (slow || walkways) {
@@ -129,6 +162,9 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
     }
   }
   const crowding = crowdingArea(grid);
+  // Where a Lifelike group can wait for a while without standing in a line, at a counter or in a doorway.
+  const busy = avoidLines ? busyCells(grid, lines, taken) : null;
+  const quietSpots = new Map();
   // Routes found so far. Lifelike visitors route from wherever they stand, so the
   // number of routes keeps growing; past ROUTE_MEMORY the older half is dropped,
   // keeping routes used recently. A dropped route is found again exactly the same,
@@ -163,6 +199,17 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
       return route;
     },
     point: (cell) => center(cell, cols),
+    /**
+     * A quiet open cell near `cell` for a group to wait on: at least 2 m away,
+     * clear of lines, counters and doorways. `n` picks among the nearest few,
+     * so waiting groups spread out. Only for Lifelike visitors; else `cell`.
+     */
+    quietSpot(cell, n) {
+      if (!busy) return cell;
+      let near = quietSpots.get(cell);
+      if (!near) quietSpots.set(cell, (near = nearestQuiet(grid, busy, cell)));
+      return near.length ? near[n % near.length] : cell;
+    },
     crowding,
   };
 }
@@ -395,6 +442,138 @@ function shapedLine(object, sides, grid, taken, area) {
   function finish() {
     return slots.length >= 2 ? { ...side, slots } : null;
   }
+}
+
+/** The floor 2 m deep in front of a place's chosen side, as grid cells; none when the side is automatic. */
+function frontStrip(object, { cols, rows, blocked }) {
+  const out = FRONTS[object.front];
+  if (!out) return [];
+  const depth = 4;
+  let [x0, x1, y0, y1] = [object.x, object.x + object.w, object.y, object.y + object.h];
+  if (out[0] > 0) [x0, x1] = [x1, x1 + depth * CELL];
+  if (out[0] < 0) [x0, x1] = [x0 - depth * CELL, x0];
+  if (out[1] > 0) [y0, y1] = [y1, y1 + depth * CELL];
+  if (out[1] < 0) [y0, y1] = [y0 - depth * CELL, y0];
+  const cells = [];
+  for (let r = Math.max(0, Math.floor(y0 / CELL)); r < Math.min(rows, Math.ceil(y1 / CELL)); r++) {
+    for (let c = Math.max(0, Math.floor(x0 / CELL)); c < Math.min(cols, Math.ceil(x1 / CELL)); c++) {
+      if (!blocked[r * cols + c]) cells.push(r * cols + c);
+    }
+  }
+  return cells;
+}
+
+/** Cells where a waiting group would be in the way: lines and the space beside them, near counters, doorways. */
+function busyCells({ cols, rows, blocked }, lines, taken) {
+  const busy = new Uint8Array(cols * rows);
+  const mark = (cell, reach) => {
+    const c0 = cell % cols;
+    const r0 = Math.floor(cell / cols);
+    for (let r = Math.max(0, r0 - reach); r <= Math.min(rows - 1, r0 + reach); r++) {
+      for (let c = Math.max(0, c0 - reach); c <= Math.min(cols - 1, c0 + reach); c++) busy[r * cols + c] = 1;
+    }
+  };
+  for (const cell of taken) busy[cell] = 1;
+  for (const line of lines) {
+    mark(line.front, 3);
+    for (const cell of line.slots) mark(cell, 1);
+  }
+  for (let i = 0; i < busy.length; i++) if (blocked[i]) busy[i] = 1;
+  return busy;
+}
+
+/** The nearest few quiet cells at least 4 steps (2 m) from `start`, nearest first. */
+/** Waiting spots found around one place, each at least SPOT_GAP cells from the others, so waiting groups spread out. */
+const QUIET_SPOTS = 24;
+const SPOT_GAP = 3;
+
+function nearestQuiet({ cols, rows, blocked }, busy, start) {
+  const found = [];
+  const seen = new Set([start]);
+  const apart = (n) =>
+    found.every((f) => Math.max(Math.abs((f % cols) - (n % cols)), Math.abs(Math.floor(f / cols) - Math.floor(n / cols))) >= SPOT_GAP);
+  let ring = [start];
+  for (let d = 1; ring.length && d <= 40 && found.length < QUIET_SPOTS; d++) {
+    const next = [];
+    for (const cell of ring) {
+      const c = cell % cols;
+      const r = Math.floor(cell / cols);
+      for (const [dx, dy] of SIDES) {
+        if (c + dx < 0 || r + dy < 0 || c + dx >= cols || r + dy >= rows) continue;
+        const n = (r + dy) * cols + c + dx;
+        if (seen.has(n) || blocked[n]) continue;
+        seen.add(n);
+        next.push(n);
+        if (d >= 4 && !busy[n] && found.length < QUIET_SPOTS && apart(n)) found.push(n);
+      }
+    }
+    ring = next;
+  }
+  return found;
+}
+
+/** Cells within DOOR_CLEARANCE of an entrance or exit, where Lifelike visitors' lines don't form. */
+function nearDoors(venue, { cols, rows }) {
+  const cells = new Set();
+  for (const o of venue.objects) {
+    if (!DOORS.has(o.type)) continue;
+    const c0 = Math.max(0, Math.floor(o.x / CELL) - DOOR_CLEARANCE);
+    const c1 = Math.min(cols - 1, Math.ceil((o.x + o.w) / CELL) - 1 + DOOR_CLEARANCE);
+    const r0 = Math.max(0, Math.floor(o.y / CELL) - DOOR_CLEARANCE);
+    const r1 = Math.min(rows - 1, Math.ceil((o.y + o.h) / CELL) - 1 + DOOR_CLEARANCE);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.add(r * cols + c);
+  }
+  return cells;
+}
+
+/**
+ * A line as people really form one, for Lifelike visitors: straight out from
+ * the middle of the served side, and when it is long, folding back in lanes
+ * 1 meter apart, like a line guided by dividers. It folds toward whichever
+ * side has more room, or, when both have the same, away from the entrance.
+ * `lanes` describes each straight run, for drawing the dividers; it changes
+ * nothing in the simulation.
+ */
+function laneLine({ front, out }, grid, taken, fromEntrance, { cells: most, lane: laneCells }) {
+  const { cols, rows, blocked } = grid;
+  const free = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows && !blocked[r * cols + c] && !taken.has(r * cols + c);
+  let c0 = front % cols;
+  let r0 = Math.floor(front / cols);
+  // Leave one row next to the place for the people being served.
+  if (free(c0 + out[0], r0 + out[1]) && free(c0 + 2 * out[0], r0 + 2 * out[1])) {
+    c0 += 2 * out[0];
+    r0 += 2 * out[1];
+  }
+  const build = (sign) => {
+    const side = [-out[1] * sign, out[0] * sign];
+    const slots = [r0 * cols + c0];
+    const lanes = [{ first: 0, offset: 0, from: 0, to: 0 }];
+    if (!free(c0, r0)) return { slots, lanes, side };
+    let [c, r, depth, offset, way] = [c0, r0, 0, 0, 1];
+    while (slots.length < most) {
+      const [nc, nr] = [c + out[0] * way, r + out[1] * way];
+      const lane = lanes[lanes.length - 1];
+      if (depth + way >= 0 && depth + way < laneCells && free(nc, nr)) {
+        [c, r, depth] = [nc, nr, depth + way];
+        lane.to = depth;
+        slots.push(r * cols + c);
+        continue;
+      }
+      // Fold: two cells to the side, then back the other way.
+      const [tc, tr] = [c + side[0], r + side[1]];
+      const [lc, lr] = [c + 2 * side[0], r + 2 * side[1]];
+      if (!free(tc, tr) || !free(lc, lr)) break;
+      slots.push(tr * cols + tc, lr * cols + lc);
+      [c, r, offset, way] = [lc, lr, offset + 2, -way];
+      lanes.push({ first: slots.length - 1, offset, from: depth, to: depth });
+    }
+    return { slots, lanes, side };
+  };
+  const options = [build(1), build(-1)];
+  const away = (o) => o.slots.reduce((sum, cell) => sum + Math.max(0, fromEntrance?.[cell] ?? 0), 0) / o.slots.length;
+  const [a, b] = options;
+  const best = b.slots.length > a.slots.length || (b.slots.length === a.slots.length && away(b) > away(a)) ? b : a;
+  return { slots: best.slots, lanes: { start: [(c0 + 0.5) * CELL, (r0 + 0.5) * CELL], out, side: best.side, runs: best.lanes } };
 }
 
 /**

@@ -93,7 +93,7 @@ export function createBodies(simulation) {
       goals.push({ person, goal });
       if (person.body && !place) continue;
       const angle = Math.atan2(goal.face[1], goal.face[0]);
-      person.body = { x: goal.x, y: goal.y, angle, fromX: goal.x, fromY: goal.y, fromAngle: angle };
+      person.body = { x: goal.x, y: goal.y, angle, fromX: goal.x, fromY: goal.y, fromAngle: angle, step: [0, 0] };
     }
     return goals;
   }
@@ -146,9 +146,9 @@ export function createBodies(simulation) {
     else if (isOpen(body.x, body.y + dy)) body.y += dy;
   }
 
+  /** Face where they are going, or where the goal says to look. Being nudged by others never turns anyone. */
   function turn(body, { face, moving }) {
-    const dx = body.x - body.fromX;
-    const dy = body.y - body.fromY;
+    const [dx, dy] = body.step;
     const walked = Math.hypot(dx, dy) > (moving ? 0.1 : 0.25);
     const [fx, fy] = walked ? [dx, dy] : face;
     if (!fx && !fy) return;
@@ -166,12 +166,14 @@ export function createBodies(simulation) {
         const dx = goal.x - body.x;
         const dy = goal.y - body.y;
         const distance = Math.hypot(dx, dy);
+        body.step = [0, 0];
         if (distance > TOO_FAR) {
           [body.x, body.y] = [goal.x, goal.y];
           continue;
         }
         // Covering only part of a gap each step makes people start and stop gently.
         const share = Math.min(0.6, (person.speed * CATCH_UP * seconds) / Math.max(distance, 1e-6));
+        body.step = [dx * share, dy * share];
         if (goal.inside) {
           body.x += dx * share;
           body.y += dy * share;

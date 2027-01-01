@@ -82,6 +82,7 @@ export const venueValidator = v.object({
       oneWay: v.optional(v.string()), // a one-way walkway's direction: 'right', 'down', 'left' or 'up'
       icon: v.optional(v.string()), // an icon shown on the object, such as 'food'
       queue: v.optional(v.array(v.array(v.number()))), // corners of a place's line shaped by hand, as [x, y] in meters
+      front: v.optional(v.string()), // the side of a place people come to: 'up', 'down', 'left' or 'right'; missing means automatic
     }),
   ),
 });

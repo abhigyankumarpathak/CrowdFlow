@@ -1,5 +1,6 @@
 import { placeColor } from '../sim/places';
-import { queuePath } from '../sim/venue';
+import { CELL, queuePath } from '../sim/venue';
+import { STAFF_SPACING } from '../sim/spots';
 
 /**
  * How the venue and the people look, shared by the top view and the 3D view
@@ -127,6 +128,41 @@ export function ropeLines(object) {
     }
   }
   return { ropes: sides, posts };
+}
+
+/**
+ * The dividers that guide a line folded into lanes (Lifelike visitors' lines),
+ * one between each pair of lanes, leaving the turn open. Each is a segment in
+ * meters, with `need`: how many people must have stood in the line at once for
+ * it to be set out, so dividers appear lane by lane as a line grows. Empty for
+ * a straight or hand-shaped line.
+ */
+export function laneDividers(line) {
+  const lanes = line?.lanes;
+  if (!lanes || lanes.runs.length < 2) return [];
+  const { start, out, side, runs } = lanes;
+  const at = (depth, offset) => [
+    start[0] + (out[0] * depth + side[0] * offset) * CELL,
+    start[1] + (out[1] * depth + side[1] * offset) * CELL,
+  ];
+  const dividers = [];
+  for (let k = 0; k + 1 < runs.length; k++) {
+    const [a, b] = [runs[k], runs[k + 1]];
+    const lo = Math.max(Math.min(a.from, a.to), Math.min(b.from, b.to));
+    const hi = Math.min(Math.max(a.from, a.to), Math.max(b.from, b.to));
+    // The two lanes meet at the end where the first one stopped; the divider stops a cell short of it.
+    const metFar = a.to > a.from || (a.to === a.from && k % 2 === 0);
+    const [d0, d1] = metFar ? [lo - 0.5, hi - 1] : [lo + 1, hi + 0.5];
+    if (d1 - d0 < 0.9) continue;
+    dividers.push({ from: at(d0, a.offset + 1), to: at(d1, a.offset + 1), need: b.first + 1 });
+  }
+  return dividers;
+}
+
+/** Posts along a divider, at both ends and at most 2 meters apart. */
+export function dividerPosts({ from, to }) {
+  const gaps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 2));
+  return Array.from({ length: gaps + 1 }, (_, k) => [from[0] + ((to[0] - from[0]) * k) / gaps, from[1] + ((to[1] - from[1]) * k) / gaps]);
 }
 
 /** Thickness of the outer walls, in meters. */
@@ -271,7 +307,7 @@ export function staffSpots(simulation, counters) {
     const cx = object.x + object.w / 2 - out[0] * (depth / 2 + STAFF_GAP);
     const cy = object.y + object.h / 2 - out[1] * (depth / 2 + STAFF_GAP);
     const count = station.freeAt.length;
-    const spacing = Math.min(0.75, sideLength / count);
+    const spacing = Math.min(STAFF_SPACING, sideLength / count);
     for (let s = 0; s < count; s++) {
       const shift = (s - (count - 1) / 2) * spacing;
       spots.push({

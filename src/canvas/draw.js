@@ -2,7 +2,7 @@ import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
 import { isGround } from '../sim/floors';
 import { drawIcon } from './icons';
-import { FLOOR_LOOK, OUTDOOR, ROOM, ROOM_WALL, ROPE_LOOK, venueLook, SCENERY_LOOK, WALKWAY_LOOK, lookOf, ropeLines, onWhite, frontStrips, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
+import { FLOOR_LOOK, OUTDOOR, ROOM, ROOM_WALL, ROPE_LOOK, dividerPosts, laneDividers, venueLook, SCENERY_LOOK, WALKWAY_LOOK, lookOf, ropeLines, onWhite, frontStrips, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
 
 /** Colors of each kind of object, shared with the 3D view. */
 export const OBJECT_STYLE = {
@@ -74,9 +74,13 @@ function raised(ctx, scale, paint) {
 /** A white name tag, like the labels floating in the 3D view. */
 /** The plan's width in pixels while a venue is painted, so tags stay on it when zoomed in. */
 let tagRoom = null;
+let tagRoomDown = null;
+/** While the venue is painted, name tags wait here and go on last, so a tent or banner never covers a name. */
+let laterTags = null;
 
 function nameTag(ctx, text, x, y, color, scale) {
   if (!text) return; // Small previews leave names out.
+  if (laterTags) return void laterTags.push([text, x, y, color, scale]);
   const size = Math.max(10, Math.min(14, scale * 0.42));
   ctx.font = `600 ${size}px ${FONT}`;
   const width = ctx.measureText(text).width + size;
@@ -84,6 +88,7 @@ function nameTag(ctx, text, x, y, color, scale) {
   // Keep the whole tag on the plan, even for doors at the edge.
   const room = tagRoom ?? ctx.canvas.width / (ctx.getTransform().a || 1);
   x = Math.min(room - width / 2 - 2, Math.max(width / 2 + 2, x));
+  if (tagRoomDown) y = Math.min(tagRoomDown - height / 2 - 2, Math.max(height / 2 + 2, y));
   raised(ctx, scale * 0.5, () => {
     ctx.fillStyle = '#ffffff';
     roundRect(ctx, x - width / 2, y - height / 2, width, height, height * 0.3);
@@ -648,6 +653,7 @@ function paintVenueIn(ctx, venue, names, scale, looks) {
   const width = venue.width * scale;
   tagRoom = width;
   const height = venue.height * scale;
+  tagRoomDown = height;
   ctx.fillStyle = floorPattern(ctx, venue.outdoor);
   ctx.fillRect(0, 0, width, height);
   ctx.textAlign = 'center';
@@ -714,8 +720,15 @@ function paintVenueIn(ctx, venue, names, scale, looks) {
   const objects = venue.objects.filter((o) => !isGround(o)).sort((a, b) => rank(a) - rank(b));
   // Rope posts along lines shaped by hand, on the floor under everything that stands.
   for (const object of venue.objects) if (object.queue) drawRopes(ctx, object, scale);
-  for (const object of objects) {
-    if (OBJECT_STYLE[object.type]) drawObject(ctx, object, names.get(object.id) ?? '', scale, looks.get(object.id));
+  laterTags = [];
+  try {
+    for (const object of objects) {
+      if (OBJECT_STYLE[object.type]) drawObject(ctx, object, names.get(object.id) ?? '', scale, looks.get(object.id));
+    }
+  } finally {
+    const tags = laterTags;
+    laterTags = null;
+    for (const tag of tags) nameTag(ctx, ...tag);
   }
   // The organizer's icons, in a corner of each object so they never cover its name.
   const size = Math.max(14, Math.min(22, scale * 0.6));
@@ -787,9 +800,36 @@ function drawFigure(ctx, x, y, turn, look, tall, unit, ring, motion = null) {
  * Draw everyone inside, seen from above, plus the staff behind each counter.
  * `ahead` is the time in seconds since the last simulation step.
  */
+/** Dividers guiding each folded line, set out lane by lane as the line has grown so far. */
+function drawLineGuides(ctx, simulation, scale) {
+  const radius = Math.max(2, scale * 0.07);
+  ctx.save();
+  ctx.lineCap = 'round';
+  simulation.network.lines.forEach((line, i) => {
+    const peak = simulation.stations[i]?.peakLine ?? 0;
+    for (const divider of laneDividers(line)) {
+      if (divider.need > peak) break;
+      ctx.strokeStyle = ROPE_LOOK.rope;
+      ctx.lineWidth = Math.max(1.5, scale * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(divider.from[0] * scale, divider.from[1] * scale);
+      ctx.lineTo(divider.to[0] * scale, divider.to[1] * scale);
+      ctx.stroke();
+      ctx.fillStyle = ROPE_LOOK.post;
+      for (const [x, y] of dividerPosts(divider)) {
+        ctx.beginPath();
+        ctx.arc(x * scale, y * scale, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  });
+  ctx.restore();
+}
+
 export function drawPeople(ctx, simulation, scale, ahead, counters = [], pickedId = null, gait = null) {
   const { network } = simulation;
   if (!network) return;
+  drawLineGuides(ctx, simulation, scale);
   gait?.frame(simulation, ahead);
   const share = Math.min(1, ahead / TIME_STEP);
   // People are drawn at least as big as on a fairly zoomed-in plan, so they stay visible on small screens.

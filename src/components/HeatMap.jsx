@@ -1,7 +1,7 @@
 import { HEAT_BANDS, HEAT_MODES, HEAT_NOTE, densityText, nearestPlace } from '../lib/heatBands';
 import { clockText } from '../lib/format';
 
-/** Turns the heat map on and off, in both views. */
+/** Turns the crowd density map on and off, in both views. */
 export function HeatToggle({ on, onChange, disabled = false }) {
   return (
     <button
@@ -17,7 +17,7 @@ export function HeatToggle({ on, onChange, disabled = false }) {
         <rect x="2.5" y="10.5" width="7" height="7" rx="1.5" fill={`rgb(${HEAT_BANDS[2].rgb})`} />
         <rect x="10.5" y="10.5" width="7" height="7" rx="1.5" fill={`rgb(${HEAT_BANDS[3].rgb})`} />
       </svg>
-      Heat map
+      Crowd density
     </button>
   );
 }
@@ -30,9 +30,9 @@ export function HeatLegend({ mode, onMode, simulation, venue, names }) {
   const highest = simulation?.heat?.highest;
   const near = highest?.density > 0 ? nearestPlace(venue, names, highest) : null;
   return (
-    <section className="mt-2 rounded-lg border border-neutral-300 bg-white p-3" aria-label="Heat map">
+    <section className="mt-2 rounded-lg border border-neutral-300 bg-white p-3" aria-label="Crowd density">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label="Heat map shows" className="flex flex-wrap gap-1">
+        <div role="group" aria-label="Crowd density shows" className="flex flex-wrap gap-1">
           {HEAT_MODES.map((m) => (
             <button
               key={m.key}
@@ -60,7 +60,7 @@ export function HeatLegend({ mode, onMode, simulation, venue, names }) {
       </div>
       <p className="mt-2 text-sm" aria-live="polite">
         {!simulation?.heat
-          ? 'The heat map needs walking turned on.'
+          ? 'Crowd density needs walking turned on.'
           : highest.density > 0
             ? `Busiest so far: ${densityText(highest.density)} over a minute${near ? ` near ${near}` : ''}, at ${clockText(highest.time)}.`
             : 'Busiest so far: nobody inside yet.'}

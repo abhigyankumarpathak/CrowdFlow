@@ -45,6 +45,11 @@ export const BEHAVIOR = {
     label: 'How much people count the staff when judging a line (0 = not at all)',
     source: 'Our estimate, after Lu, Musalem, Olivares and Schilkrut (2013): visible line length, not expected wait, drove what shoppers did, and more servers changed little.',
   },
+  headingSeen: {
+    value: 0.5, range: [0, 1], step: 0.05, unit: '', group: 'lines',
+    label: 'How much people count others walking toward a place when choosing between the same kind of place (0 = not at all)',
+    source: 'Our estimate. When a show ends and everyone heads for the restrooms at once, people see the crowd going one way and pick the other. Each person seen heading there counts as this much of a person in line.',
+  },
   balkSoftness: {
     value: 0.15, range: [0.05, 1], step: 0.05, unit: '', group: 'lines',
     label: 'How gradually the chance of skipping a long line rises',

@@ -15,6 +15,7 @@ import {
   Vector3,
 } from 'three';
 import { lookOf } from '../canvas/looks';
+import { FLOOR_LAYER, onFloor } from './room';
 
 /**
  * Simple jointed people, drawn with a handful of instanced meshes so a crowd
@@ -81,7 +82,8 @@ export function createFigures(capacity) {
     new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false }),
     capacity,
   );
-  shadow.renderOrder = ring.renderOrder = 1;
+  onFloor(shadow, FLOOR_LAYER.person);
+  onFloor(ring, FLOOR_LAYER.ring);
   const meshes = [shadow, ring, round, limb, block];
 
   const root = new Matrix4();

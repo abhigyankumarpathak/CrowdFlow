@@ -14,7 +14,7 @@ CrowdFlow lets an organizer try an event before it happens. It is built first fo
 
 1. **Describe the event:** how many people are coming, when they arrive, how many staff or volunteers there are, and how long each visitor takes at each place.
 2. **Build the venue:** place entrances, exits, walls, tables and the places people visit (check-in, pickup, food, restrooms, booths, stages, security and more). Start from a ready-made scenario, from an empty room, or from a picture of the venue.
-3. **Watch a simulated crowd:** every expected visitor walks, waits, gets served and leaves, from above or in 3D. A heat map colors the floor by how crowded each spot has been over time.
+3. **Watch a simulated crowd:** every expected visitor walks, waits, gets served and leaves, from above or in 3D. A crowd density map colors the floor by how crowded each spot has been over time.
 4. **Get an answer:** CrowdFlow tests every way to share the same staff and says which works best, in plain words. It shows both plans side by side with the same crowd, and applies the better one with one click that can be undone.
 
 **The question it answers first:** with six volunteers, how many should handle check-in and how many should hand out food?
@@ -37,7 +37,7 @@ No extra staff, no extra cost: the same six people, placed differently. These ar
 - **Lifelike visitors.** People judge a line by how long it looks, sometimes guess wrong, skip long lines, come back later, leave partway, switch lines, stop at booths, get hungry, thirsty or tired, and leave for real reasons. Each behavior is based on published research where it exists (for example, restroom visit times from Rawls' 1988 study and the pull of a crowd from Milgram and colleagues, 1969). Every number has a default, a range and a source, or is labeled "our estimate".
 - **Fair comparisons.** One seeded random generator drives everything, so the same plan always gives the same result. Compared plans face exactly the same visitors, and only staffing changes. A recommendation uses 30 paired simulated events and is then confirmed on new ones.
 - **Honest outcomes.** Every person ends in exactly one outcome: finished, left early (with a reason) or still there when the event ended. "Not finished" is always shown, so long lines are never hidden.
-- **Heat map.** Colors show simulated people per square meter: green under 1, yellow 1 to 2, orange 2 to 3.5, red over 3.5. These are display settings, not safety limits.
+- **Crowd density.** Colors show simulated people per square meter: green under 1, yellow 1 to 2, orange 2 to 3.5, red over 3.5. These are display settings, not safety limits.
 
 ## How we checked it
 

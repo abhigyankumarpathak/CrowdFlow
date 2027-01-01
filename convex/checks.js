@@ -117,6 +117,10 @@ export function checkVenue(venue) {
         inRange(point[1], 0, venue.height, 'Line corner y');
       }
     }
+    if (o.front !== undefined) {
+      if (o.type !== 'station') throw new ConvexError('Only places have a side people come to.');
+      if (!['up', 'down', 'left', 'right'].includes(o.front)) throw new ConvexError('A place faces up, down, left or right.');
+    }
     if (o.icon !== undefined && !ICON_NAMES.includes(o.icon)) throw new ConvexError('Unknown icon.');
     if (o.label !== undefined) inRange(o.label.trim().length, 1, 40, 'Label length');
     if (o.color !== undefined && !/^#[0-9a-f]{6}$/.test(o.color)) throw new ConvexError('Colors must look like #1e3a8a.');
