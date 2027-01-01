@@ -113,7 +113,7 @@ export function PrintSummary({ name, settings, venue, result, comparison, seed, 
               <tr>
                 <th>Place</th>
                 <th>Set up</th>
-                <th>Visits</th>
+                <th>Served</th>
                 <th>Long wait</th>
               </tr>
             </thead>
@@ -125,7 +125,7 @@ export function PrintSummary({ name, settings, venue, result, comparison, seed, 
                   <tr key={s.id}>
                     <td>{s.name}</td>
                     <td>{placeSummary(s)}</td>
-                    <td>{formatCount(p.visits)}</td>
+                    <td>{formatCount(p.served ?? p.visits)}</td>
                     <td>{scheduled ? 'No line' : formatWait(p.p95Wait)}</td>
                   </tr>
                 );

@@ -144,13 +144,13 @@ export function ResultsPanel({ name, settings, venue, network, seed, comparison 
           {stations.length > 1 && (
             <Table
               caption="By place"
-              headers={['Place', 'Visits', 'Average wait', 'Long wait (19 in 20)', 'Longest line']}
+              headers={['Place', 'Served', 'Average wait', 'Long wait (19 in 20)', 'Longest line']}
               rows={stations.map((s, i) => {
                 const p = result.places[i];
                 if (kindOf(s) === 'scheduled') {
-                  return [s.name, formatCount(p.visits), 'No line', '—', `${formatCount(p.peakInside)} at once`];
+                  return [s.name, formatCount(p.served ?? p.visits), 'No line', '—', `${formatCount(p.peakInside)} at once`];
                 }
-                return [s.name, formatCount(p.visits), formatWait(p.meanWait), formatWait(p.p95Wait), formatCount(p.peakLine)];
+                return [s.name, formatCount(p.served ?? p.visits), formatWait(p.meanWait), formatWait(p.p95Wait), formatCount(p.peakLine)];
               })}
             />
           )}

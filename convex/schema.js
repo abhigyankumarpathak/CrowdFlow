@@ -97,6 +97,7 @@ const planResult = v.object({
   finished: v.number(),
   unfinished: v.number(),
   gaveUp: v.optional(v.number()), // Missing on runs from before people could give up.
+  servedAt: v.optional(v.array(v.number())), // People served at each place; missing on older runs.
 });
 
 export const comparisonValidator = v.object({

@@ -44,6 +44,19 @@ describe('layout answer in words', () => {
     expect(detail).toContain('Gets worse: longest line.');
   });
 
+  it('counts fewer people served at a place that was moved or lost staff as worse', () => {
+    const result = {
+      improved: true,
+      trials: 30,
+      changes: [{ kind: 'move', id: 'station-check-in', dx: 0, dy: 3, turned: false }],
+      current: averages({ staff: [3, 3], servedAt: [400, 380] }),
+      best: averages({ staff: [3, 3], p95Wait: 900, servedAt: [340, 330] }),
+    };
+    const { worse } = explainLayout(result, settings, venue);
+    // Check-in was moved and serves fewer; pickup was not touched, so it is not blamed.
+    expect(worse).toEqual(['about 60 fewer people get served at Check-in (340 instead of 400)']);
+  });
+
   it('says plainly when nothing helps, and never shows infinity or NaN from zeros', () => {
     const zero = averages({ medianWait: 0, p95Wait: 0, peakQueue: 0, unfinished: 0 });
     const none = explainLayout({ improved: false, trials: 30, tested: 12, changes: [], current: zero, best: zero }, settings, venue);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exampleSettings, exampleVenue } from '../lib/defaults';
 import { compareStaffing, isClearlyBetter, staffSplits } from './compare';
-import { explain, moves } from './recommend';
+import { explain, fewerServed, moves } from './recommend';
 import { limitingStation } from './settings';
 import { buildVenue } from './venue';
 
@@ -51,6 +51,41 @@ describe('staffing comparison', () => {
     const base = { p95Wait: 100, finished: 90, unfinished: 10 };
     expect(isClearlyBetter({ p95Wait: 10, finished: 80, unfinished: 20 }, base)).toBe(false);
     expect(isClearlyBetter({ p95Wait: 100, finished: 95, unfinished: 5 }, base)).toBe(true);
+  });
+
+  it('reports a place that serves fewer people even when its line gets shorter', () => {
+    const stations = [{ name: 'Gate' }, { name: 'Concessions' }];
+    const current = { staff: [2, 3], p95Wait: 900, medianWait: 300, unfinished: 40, finished: 960, peakQueues: [60, 50], servedAt: [1000, 900] };
+    const best = { staff: [4, 1], p95Wait: 480, medianWait: 200, unfinished: 20, finished: 980, peakQueues: [30, 36], servedAt: [1000, 660] };
+    expect(fewerServed(current, best, stations)).toEqual([{ text: '240 fewer people get served at Concessions (660 instead of 900)', places: 1 }]);
+    const { detail } = explain({ current, best, rows: [current, best], improved: true, splitsTested: 4 }, stations);
+    expect(detail).toContain('The trade-off: about 240 fewer people get served at Concessions (660 instead of 900), because more people skip it or give up there.');
+    // Small drops and results saved before this count existed say nothing.
+    expect(fewerServed(current, { ...best, servedAt: [998, 897] }, stations)).toEqual([]);
+    expect(fewerServed({ ...current, servedAt: undefined }, best, stations)).toEqual([]);
+  });
+
+  it('does not call it a loss when people move to another place that does the same job', () => {
+    const stations = [{ id: 'a', name: 'Gate A' }, { id: 'c', name: 'Gate C' }, { id: 'f', name: 'Food' }];
+    const visitorGroups = [{ share: 1, stops: [{ places: ['a', 'c'] }, { places: ['f'], percent: 50 }] }];
+    const current = { staff: [3, 1, 2], servedAt: [700, 300, 400] };
+    const moved = { staff: [2, 2, 2], servedAt: [500, 500, 400] };
+    expect(fewerServed(current, moved, stations, visitorGroups)).toEqual([]);
+    const lost = { staff: [2, 2, 2], servedAt: [500, 400, 400] };
+    expect(fewerServed(current, lost, stations, visitorGroups)).toEqual([{ text: '100 fewer people get served at Gate A and Gate C (900 instead of 1,000)', places: 2 }]);
+    // A place that keeps its staff is not blamed for serving fewer.
+    expect(fewerServed(current, { staff: [3, 1, 2], servedAt: [700, 300, 300] }, stations, visitorGroups)).toEqual([]);
+  });
+
+  it('counts each person served once, not people who gave up in line', async () => {
+    const { settings, network } = plan([3, 3]);
+    const result = await compareStaffing(settings, network);
+    for (const row of result.rows) {
+      expect(row.servedAt).toHaveLength(2);
+      // Everyone served at pickup was served at check-in first.
+      expect(row.servedAt[1]).toBeLessThanOrEqual(row.servedAt[0] + 1e-9);
+      expect(row.servedAt[0]).toBeLessThanOrEqual(row.finished + row.unfinished + 1e-9);
+    }
   });
 
   it('can be cancelled', async () => {

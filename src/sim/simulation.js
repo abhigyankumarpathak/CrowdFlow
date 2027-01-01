@@ -67,6 +67,7 @@ export function createSimulation(settings, { seed, network = null, fixedService 
     attended: 0, // people who went in to a scheduled place
     missed: 0, // people who reached it after it ended
     waits: [], // time each person spent in this line, once they left it
+    served: 0, // people whose service began here; counting only, never changes results
     balked: 0, // groups that saw the line and went elsewhere
     peakLine: 0,
     standing: 0, // line spaces counted as crowded
@@ -291,6 +292,7 @@ export function createSimulation(settings, { seed, network = null, fixedService 
           person.timeAt[USE[station.category] ?? 'booths'] += until - start;
         }
         station.waits.push(start - group.joined);
+        station.served++;
         person.state = 'served';
         person.server = server;
       }

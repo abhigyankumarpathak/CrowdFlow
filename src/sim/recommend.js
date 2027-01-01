@@ -1,8 +1,9 @@
 import { formatCount, formatWait, people } from '../lib/format';
 import { isClearlyBetter } from './compare';
+import { sameJob } from './settings';
 
 /** Turn a comparison into plain sentences an organizer can act on. */
-export function explain({ current, best, rows, improved, splitsTested }, stations) {
+export function explain({ current, best, rows, improved, splitsTested }, stations, visitorGroups) {
   if (splitsTested === 1) {
     return {
       headline: 'There is only one way to share these staff.',
@@ -34,7 +35,41 @@ export function explain({ current, best, rows, improved, splitsTested }, station
     .filter(({ line, before }) => line - before >= 3)
     .map(({ line, before, name }) => `at ${name} from ${formatCount(before)} to ${people(line)}`);
   if (growth.length) sentences.push(`The trade-off: the longest line grows ${growth.join(' and ')}.`);
+  const fewer = fewerServed(current, best, stations, visitorGroups);
+  if (fewer.length) {
+    const several = fewer.length > 1 || fewer[0].places > 1;
+    sentences.push(
+      `${growth.length ? 'Also,' : 'The trade-off:'} about ${fewer.map((f) => f.text).join(' and about ')}, because more people skip ${several ? 'them' : 'it'} or give up there.`,
+    );
+  }
   return { headline: `${moves(current.staff, best.staff, stations)}.`, detail: sentences.join(' ') };
+}
+
+/**
+ * Places that give up staff, or that were moved (`moved`, a set of place
+ * indexes), and then serve noticeably fewer people: at least 5
+ * people and 5% fewer. A shorter line can hide this, because people who skip a
+ * slow place never join its line. Places that do the same job ("one of these")
+ * are counted together, so people moving to the other line is not a loss. Older
+ * saved results have no `servedAt` and are skipped. Each entry has its sentence
+ * part and how many places it names.
+ */
+export function fewerServed(current, best, stations, visitorGroups, moved = new Set()) {
+  if (!current.servedAt || !best.servedAt) return [];
+  const job = sameJob({ stations, visitorGroups });
+  const total = (served, i) => served.reduce((sum, n, k) => sum + (job[k] === job[i] ? n : 0), 0);
+  const seen = new Set();
+  return stations.flatMap((station, i) => {
+    if ((best.staff[i] >= current.staff[i] && !moved.has(i)) || seen.has(job[i])) return [];
+    seen.add(job[i]);
+    const before = total(current.servedAt, i);
+    const after = total(best.servedAt, i);
+    if (before - after < Math.max(5, 0.05 * before)) return [];
+    const together = stations.filter((_, k) => job[k] === job[i]).map((s) => s.name);
+    const where = together.length > 1 ? together.join(' and ') : station.name;
+    const text = `${formatCount(before - after)} fewer people get served at ${where} (${formatCount(after)} instead of ${formatCount(before)})`;
+    return [{ text, places: together.length }];
+  });
 }
 
 export function moves(from, to, stations) {

@@ -1,5 +1,5 @@
 import { CATALOG_ITEMS, categoryItem, isStaffed, newPlace } from '../sim/places';
-import { MAX_STATIONS } from '../sim/settings';
+import { MAX_STATIONS, RANGES } from '../sim/settings';
 import { VENUE_SIZE } from '../editor/objects';
 
 /**
@@ -169,8 +169,8 @@ export function readVenueFile(text) {
         object.kind = kind;
         object.name = plain(raw.name ?? '', VENUE_FILE.maxName) || FILE_KINDS[kind].label;
         if (raw.staff !== undefined) {
-          if (Number.isInteger(raw.staff) && raw.staff >= 1 && raw.staff <= 30) object.staff = raw.staff;
-          else fixes.push(`${label}: staff must be a whole number from 1 to 30, so it was left for you to set.`);
+          if (Number.isInteger(raw.staff) && raw.staff >= 1 && raw.staff <= RANGES.staff[1]) object.staff = raw.staff;
+          else fixes.push(`${label}: staff must be a whole number from 1 to ${RANGES.staff[1]}, so it was left for you to set.`);
         }
       }
       objects.push(object);

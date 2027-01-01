@@ -3,8 +3,8 @@ import { isStaffed, kindOf, serversOf } from './places';
 export const RANGES = {
   attendance: [1, 5000],
   durationMinutes: [15, 720],
-  totalStaff: [0, 30],
-  staff: [1, 30],
+  totalStaff: [0, 100],
+  staff: [1, 100],
   serviceSeconds: [5, 1800],
   staySeconds: [30, 10800], // how long people stay at a "stay a while" place
   spots: [1, 2000],
@@ -110,6 +110,25 @@ export function choosePath(settings, random) {
     if (options.length && random() < percent / 100) stops.push({ options, required: percent >= 100 });
   }
   return { visitorGroup: chosen, stops };
+}
+
+/**
+ * For each place, a number shared by every place that does the same job: places
+ * offered together as "one of these" in any visitor group's stop. A place on its
+ * own gets its own number.
+ */
+export function sameJob(settings) {
+  const { stations } = settings;
+  const job = stations.map((_, i) => i);
+  const find = (i) => (job[i] === i ? i : (job[i] = find(job[i])));
+  const index = new Map(stations.map((s, i) => [s.id, i]));
+  for (const g of settings.visitorGroups ?? []) {
+    for (const stop of g.stops) {
+      const options = stop.places.map((id) => index.get(id)).filter((i) => i !== undefined);
+      for (const i of options.slice(1)) job[find(i)] = find(options[0]);
+    }
+  }
+  return stations.map((_, i) => find(i));
 }
 
 /** Share of all visitors expected at each place, splitting "one of these" stops evenly. */

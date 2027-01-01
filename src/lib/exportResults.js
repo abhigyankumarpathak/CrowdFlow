@@ -99,7 +99,7 @@ export function resultsRows({ name, settings, result, seed, model, comparison = 
   rows.push([], ['By place']);
   rows.push([
     'Place',
-    'Visits',
+    'Served',
     'Average wait (min)',
     'Long wait, 19 in 20 (min)',
     'Longest line',
@@ -111,7 +111,7 @@ export function resultsRows({ name, settings, result, seed, model, comparison = 
     const scheduled = kindOf(s) === 'scheduled';
     const row = [
       s.name,
-      p.visits,
+      p.served ?? p.visits,
       scheduled ? '' : minutes(p.meanWait),
       scheduled ? '' : minutes(p.p95Wait),
       scheduled ? '' : p.peakLine,

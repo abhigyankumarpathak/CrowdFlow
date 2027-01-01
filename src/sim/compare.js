@@ -69,6 +69,7 @@ export function averageResult(settings, staff, network, firstSeed, trials) {
     p95Wait: average((r) => r.p95Wait),
     peakQueue: average((r) => r.peakQueue),
     peakQueues: staff.map((_, i) => average((r) => r.peakQueues[i])),
+    servedAt: staff.map((_, i) => average((r) => r.places[i]?.served ?? 0)),
     perHour: average((r) => r.perHour),
     finished: average((r) => r.finished),
     unfinished: average((r) => r.unfinished),

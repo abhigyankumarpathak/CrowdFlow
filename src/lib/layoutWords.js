@@ -1,5 +1,5 @@
 import { objectName } from '../editor/objects';
-import { moves } from '../sim/recommend';
+import { fewerServed, moves } from '../sim/recommend';
 import { describeChange, MEASURES } from './change';
 import { formatCount, formatWait } from './format';
 
@@ -49,6 +49,14 @@ export function explainLayout(result, settings, venue) {
   const worse = MEASURES.filter((m) => describeChange(current[m.key], best[m.key], m.better).verdict === 'worse').map((m) =>
     m.label.toLowerCase(),
   );
+  const moved = new Set(
+    result.changes.flatMap((change) => {
+      const object = change.kind === 'staff' ? null : venue.objects.find((o) => o.id === change.id);
+      const i = object?.type === 'station' ? settings.stations.findIndex((s) => s.id === object.stationId) : -1;
+      return i === -1 ? [] : [i];
+    }),
+  );
+  for (const fewer of fewerServed(current, best, settings.stations, settings.visitorGroups, moved)) worse.push(`about ${fewer.text}`);
   const helps = parts.length ? `${parts.join(', and ')[0].toUpperCase()}${parts.join(', and ').slice(1)}.` : '';
   const cost = worse.length ? ` Gets worse: ${worse.join(', ')}.` : ' Nothing measured gets worse.';
   return {

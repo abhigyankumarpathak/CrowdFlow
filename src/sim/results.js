@@ -57,6 +57,7 @@ export function summarize(people, time, end, stations, groupCount = 1, lifelike 
     list.sort((a, b) => a - b);
     return {
       visits: s.kind === 'scheduled' ? s.attended : list.length,
+      served: s.kind === 'scheduled' ? s.attended : s.served,
       meanWait: mean(list),
       p95Wait: percentile(list, 0.95),
       peakLine: s.peakLine,

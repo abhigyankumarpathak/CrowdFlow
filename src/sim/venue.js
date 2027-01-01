@@ -116,7 +116,12 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
     }
   }
   const crowding = crowdingArea(grid);
-  const cache = new Map();
+  // Routes found so far. Lifelike visitors route from wherever they stand, so the
+  // number of routes keeps growing; past ROUTE_MEMORY the older half is dropped,
+  // keeping routes used recently. A dropped route is found again exactly the same,
+  // so results never depend on what is remembered.
+  let cache = new Map();
+  let older = new Map();
   // Lifelike visitors (who also avoid lines) take good routes rather than the very shortest, found much faster.
   // Everyone else keeps the shortest route, so older plans give the same results.
   const greed = avoidLines ? 1.4 : 1;
@@ -131,11 +136,16 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
     route(from, to, variant = 0) {
       const key = (from * cols * rows + to) * ROUTE_VARIANTS + variant;
       let route = cache.get(key);
+      if (!route && (route = older.get(key))) cache.set(key, route);
       if (!route) {
         route = measure(findPath(grid, from, to, costs[variant], greed), cols);
         route.crowdCells = route.points.map(([x, y]) => crowding.cellAt(x, y));
         if (slow) route.slow = route.points.map(([x, y]) => slow[Math.floor(y / CELL) * cols + Math.floor(x / CELL)]);
         cache.set(key, route);
+      }
+      if (cache.size > ROUTE_MEMORY / 2) {
+        older = cache;
+        cache = new Map();
       }
       return route;
     },
@@ -143,6 +153,9 @@ export function buildVenue(venue, stations, { avoidLines = false } = {}) {
     crowding,
   };
 }
+
+/** Most walking routes one venue remembers: as fast as remembering all of them, and a few hundred MB at most for a large venue. */
+export const ROUTE_MEMORY = 30000;
 
 /** Side of the squares used to count nearby people, in meters. */
 export const CROWD_CELL = 1;

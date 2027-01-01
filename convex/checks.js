@@ -30,7 +30,7 @@ export function cleanName(name) {
 export function checkSettings(s) {
   inRange(s.attendance, 1, 5000, 'Attendance');
   inRange(s.durationMinutes, 15, 720, 'Duration');
-  inRange(s.totalStaff, 0, 30, 'Staff');
+  inRange(s.totalStaff, 0, 100, 'Staff');
   if (s.patienceMinutes !== undefined) inRange(s.patienceMinutes, 1, 240, 'Patience');
   if (s.opensAtMinute !== undefined) inRange(s.opensAtMinute, 0, 720, 'Opening time');
   if (s.behavior) {
@@ -51,7 +51,7 @@ export function checkSettings(s) {
     inRange(station.name.length, 1, 40, 'Place name length');
     if (station.id.length > 64 || ids.has(station.id)) throw new ConvexError('Each place needs its own id.');
     ids.add(station.id);
-    if (kind === 'staffed') inRange(station.staff, 1, 30, 'Staff at a place');
+    if (kind === 'staffed') inRange(station.staff, 1, 100, 'Staff at a place');
     else {
       if (station.staff !== 0) throw new ConvexError('Only places served by staff can have staff.');
       inRange(station.spots ?? 0, 1, 2000, 'Spots');

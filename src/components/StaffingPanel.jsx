@@ -45,7 +45,7 @@ export function StaffingPanel({ settings, venue, network, saved, local, onLocal,
     });
     if (!result || id !== job.current) return;
     setProgress(null);
-    const run = { model: MODEL_VERSION, settings, venue, comparison: { ...result, ...explain(result, settings.stations) } };
+    const run = { model: MODEL_VERSION, settings, venue, comparison: { ...result, ...explain(result, settings.stations, settings.visitorGroups) } };
     onLocal(run);
     try {
       await onSave?.(run);

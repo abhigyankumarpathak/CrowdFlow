@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 
 /** A whole-number field that only passes on valid values and explains the rest. */
-export function NumberField({ label, value, range: [min, max], onChange, hint, compact = false }) {
+export function NumberField({ label, value, range: [min, max], onChange, hint, zeroMessage, compact = false }) {
   const id = useId();
   const [text, setText] = useState(String(value));
   const [lastValue, setLastValue] = useState(value);
@@ -38,7 +38,9 @@ export function NumberField({ label, value, range: [min, max], onChange, hint, c
       <p id={`${id}-note`} className={valid ? 'mt-1 text-sm text-neutral-600' : 'mt-1 text-sm text-red-800'}>
         {valid
           ? hint
-          : `Enter a whole number from ${min.toLocaleString()} to ${max.toLocaleString()}. Still using ${value.toLocaleString()}.`}
+          : parsed === 0 && zeroMessage
+            ? `${zeroMessage} Still using ${value.toLocaleString()}.`
+            : `Enter a whole number from ${min.toLocaleString()} to ${max.toLocaleString()}. Still using ${value.toLocaleString()}.`}
       </p>
     </div>
   );

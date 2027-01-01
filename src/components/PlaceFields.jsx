@@ -41,7 +41,14 @@ export function PlaceFields({ station, index, settings, onChange, onAddAnother }
       <div className="mt-2 grid grid-cols-2 gap-3">
         {kind === 'staffed' && (
           <>
-            <NumberField compact label="Staff" value={station.staff} range={RANGES.staff} onChange={(staff) => set({ staff })} />
+            <NumberField
+              compact
+              label="Staff"
+              value={station.staff}
+              range={RANGES.staff}
+              onChange={(staff) => set({ staff })}
+              zeroMessage="A place served by staff needs at least 1 person. To leave it out, delete it from the floor plan."
+            />
             <NumberField
               compact
               label={station.groupsTogether ? 'Seconds per group' : 'Seconds per visitor'}
