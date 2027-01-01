@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawPeople, drawVenue } from '../canvas/draw';
+import { createGait } from '../canvas/gait';
 import { drawHeat, heatValues } from '../canvas/heat';
 import { placeLooks, stationCounters } from '../canvas/looks';
 import { CELL } from '../sim/venue';
@@ -39,6 +40,8 @@ export function FloorPlan({
   const [dragged, setDragged] = useState(null);
   const [resizing, setResizing] = useState(false);
   const [view, setView] = useState({ zoom: 1, x: 0, y: 0 }); // x, y: pixels scrolled from the top-left
+  // Steps and fidgeting while people wait, for drawing only.
+  const [gait] = useState(() => createGait({ reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false }));
 
   const shown = dragged
     ? { ...venue, objects: venue.objects.map((o) => (o.id === dragged.id ? dragged : o)) }
@@ -119,7 +122,7 @@ export function FloorPlan({
       drawVenue(ctx, shown, names, scale, looks);
       const heat = heatValues(simulation, heatMode);
       if (heat) drawHeat(ctx, simulation.heat, heat, scale);
-      if (simulation) drawPeople(ctx, simulation, scale, clock.current.ahead, counters, pickedId);
+      if (simulation) drawPeople(ctx, simulation, scale, clock.current.ahead, counters, pickedId, gait);
     };
     const loop = () => {
       paint();

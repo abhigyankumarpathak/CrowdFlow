@@ -314,9 +314,13 @@ function paintVenue(ctx, venue, names, scale, looks) {
   }
 }
 
-/** One person seen from above: the status ring, shoulders and a head with hair, facing `turn`. */
-function drawFigure(ctx, x, y, turn, look, tall, unit, ring) {
-  const r = unit * tall;
+/**
+ * One person seen from above: the status ring, shoulders and a head with hair,
+ * facing `turn`. `motion` (from canvas/gait.js) adds steps, a shift of weight,
+ * a phone in hand and a hop at play.
+ */
+function drawFigure(ctx, x, y, turn, look, tall, unit, ring, motion = null) {
+  const r = unit * tall * (1 + (motion?.hop ?? 0));
   ctx.fillStyle = 'rgba(20, 24, 28, 0.16)';
   ctx.beginPath();
   ctx.ellipse(x + r * 0.03, y + r * 0.05, r * 0.42, r * 0.36, 0, 0, Math.PI * 2);
@@ -329,11 +333,33 @@ function drawFigure(ctx, x, y, turn, look, tall, unit, ring) {
     ctx.stroke();
   }
   const build = look.build;
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  if (motion) {
+    // Feet step out from under the body while walking.
+    if (motion.stride > 0.02) {
+      ctx.fillStyle = look.shoes;
+      for (const k of [-1, 1]) {
+        const ahead = k * Math.sin(motion.phase) * motion.stride * r * 0.14;
+        const across = k * r * 0.07;
+        ctx.beginPath();
+        ctx.ellipse(x + cos * ahead - sin * across, y + sin * ahead + cos * across, r * 0.055, r * 0.035, turn, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Weight shifts from foot to foot while standing.
+    x -= sin * motion.sway * unit * 1.5;
+    y += cos * motion.sway * unit * 1.5;
+  }
   ctx.fillStyle = look.shirt;
   ctx.beginPath();
   ctx.ellipse(x, y, r * 0.14 * build, r * 0.22 * build, turn, 0, Math.PI * 2);
   ctx.fill();
-  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  if (motion?.pose === 'phone') {
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath();
+    ctx.ellipse(x + cos * r * 0.16 + -sin * r * 0.07, y + sin * r * 0.16 + cos * r * 0.07, r * 0.035, r * 0.05, turn, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = look.skin;
   ctx.beginPath();
   ctx.arc(x + cos * r * 0.02, y + sin * r * 0.02, r * 0.11, 0, Math.PI * 2);
@@ -349,9 +375,10 @@ function drawFigure(ctx, x, y, turn, look, tall, unit, ring) {
  * Draw everyone inside, seen from above, plus the staff behind each counter.
  * `ahead` is the time in seconds since the last simulation step.
  */
-export function drawPeople(ctx, simulation, scale, ahead, counters = [], pickedId = null) {
+export function drawPeople(ctx, simulation, scale, ahead, counters = [], pickedId = null, gait = null) {
   const { network } = simulation;
   if (!network) return;
+  gait?.frame(simulation, ahead);
   const share = Math.min(1, ahead / TIME_STEP);
   // People are drawn at least as big as on a fairly zoomed-in plan, so they stay visible on small screens.
   const unit = Math.max(scale, 18);
@@ -377,6 +404,7 @@ export function drawPeople(ctx, simulation, scale, ahead, counters = [], pickedI
       HUMAN.kinds[person.kind].size,
       unit,
       ring,
+      gait?.of(person, simulation.stations[person.group.stop], HUMAN.kinds[person.kind].size),
     );
   }
 

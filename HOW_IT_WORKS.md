@@ -26,7 +26,7 @@ This describes the site as it is now. [What comes next](#what-comes-next) lists 
 | Import from a picture | Copy our prompt into an AI chat you already use, attach a photo, sketch or floor plan, and bring back the file it writes. CrowdFlow checks the file, shows a preview, and lets you set the real width before you save. [More below](#import-from-a-picture) |
 | Simulation | Watch the crowd with play, pause, reset and skip to end. Pick 1×, 5×, 10× or 60×, or type any speed from 0.1× to 1,000×. Drag the progress bar to jump to any moment, forward or back |
 | Follow a person | Click anyone to see their traits, what they're trying to do and their last five decisions |
-| 3D view | Watch the same run in 3D from an orbiting camera, from overhead, or walking through the room at eye level. Staff stand behind each station. Editing stays in the top view |
+| 3D view | Watch the same run in 3D from an orbiting camera, from overhead, or walking through the room at eye level. Staff stand behind each station. People take steps that match how fast they really move, so they shuffle in a crowd and stand still when stopped. While they wait they shift their weight, glance around, fold their arms or check a phone, they sit at seating areas, children play at activities and the audience claps at a show. This is only drawing: it never changes the results. Editing stays in the top view |
 | Heat map | Color the floor by how many people stand in each square meter, right now or at the busiest minute so far, in both views. [More below](#heat-map) |
 | Results | See average, middle and long waits, the longest line, the busiest spot, people finished per hour, and people not finished. Charts show the line at each place over time, how long people waited, people arriving, finishing and leaving over time, and the busiest spot over time, for everyone or one visitor group. Every chart can show its numbers as a table |
 | Compare staffing | Find the best way to share the same number of staff. Watch your plan and the suggested one side by side, in step, with exactly the same arrivals, see how every measure changed (results that got worse are labeled as clearly as those that got better), and use the suggested staffing with one click, which you can undo |
@@ -311,4 +311,4 @@ The file is treated as untrusted. CrowdFlow checks it in your browser and again 
 
 The goal is for building an event to feel like building your own theme park in a game, with numbers you can plan with:
 
-- More lifelike animation, and more ways to decorate a venue
+- More ways to decorate a venue

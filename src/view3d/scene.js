@@ -17,6 +17,7 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PERSON_COLORS, SHOWN_AS } from '../canvas/draw';
+import { createGait } from '../canvas/gait';
 import { heatValues, paintHeat } from '../canvas/heat';
 import { staffSpots } from '../canvas/looks';
 import { HUMAN } from '../sim/people';
@@ -31,7 +32,6 @@ import { buildRoom, disposeTree, makeLabel } from './room';
  */
 
 const EYE = 1.6;
-const STRIDE = 4.2; // walk-cycle radians per meter, shown at real-time pace whatever the playback speed
 
 export function createScene(canvas, { reducedMotion = false } = {}) {
   // No multisampling: it costs the most on weak graphics chips. Instead, when frames are fast,
@@ -97,8 +97,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   let dirty = true;
   let disposed = false;
   let userMoved = false; // keep the default framing on resize until someone moves the camera
-  let gait = 0; // seconds of walk-cycle animation, advanced only while playing
-  let lastFrame = performance.now();
+  const gait = createGait({ reducedMotion }); // how people move their bodies, for drawing only
   const walker = { x: 0, z: 0, yaw: 0, pitch: -0.08 };
 
   const statusColors = Object.fromEntries(Object.entries(PERSON_COLORS).map(([k, v]) => [k, new Color(v.color)]));
@@ -317,8 +316,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
       if (person.state === 'coming') break; // People are sorted by arrival.
       if (!person.body || person.state === 'gone') continue;
       const { x, y, angle, fromX, fromY, fromAngle } = person.body;
-      const moving = person.state === 'walking' || person.state === 'leaving';
-      const phase = gait * person.speed * STRIDE + person.id * 1.7;
+      const tall = HUMAN.kinds[person.kind].size;
       const px = fromX + (x - fromX) * share;
       const pz = fromY + (y - fromY) * share;
       placed.push({ id: person.id, x: px, z: pz });
@@ -331,12 +329,10 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
         x: px,
         z: pz,
         facing: fromAngle + (angle - fromAngle) * share,
-        tall: HUMAN.kinds[person.kind].size,
-        phase,
-        moving,
+        tall,
+        motion: gait.of(person, simulation.stations[person.group.stop], tall),
         older: person.kind === 'older',
         status: statusColors[SHOWN_AS[person.state] ?? person.state] ?? statusColors.walking,
-        bob: moving && !reducedMotion ? Math.abs(Math.sin(phase)) * 0.03 : 0,
       });
     }
 
@@ -348,8 +344,6 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
         z: spot.y,
         facing: spot.facing,
         tall: 1,
-        phase: 0,
-        moving: false,
         staff: true,
         working: spot.working,
       });
@@ -389,8 +383,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
     render(simulation, ahead, playing, heatMode = null) {
       if (disposed) return;
       const now = performance.now();
-      if (playing) gait += Math.min(0.1, (now - lastFrame) / 1000);
-      lastFrame = now;
+      if (simulation) gait.frame(simulation, ahead, now);
       if (playing) adaptQuality(now);
       else quality.frames = 0;
       const moved = controls.enabled && controls.enableDamping ? controls.update() : false;
