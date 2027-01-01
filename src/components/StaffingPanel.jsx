@@ -69,9 +69,23 @@ export function StaffingPanel({ settings, venue, network, saved, local, onLocal,
                 : `There are ${possible.toLocaleString()} ways to split the same staff between ${listFormat.format(staffed.map((s) => s.name))}. Searches them in stages, one move at a time.`}
           </p>
         </div>
-        <button type="button" className="btn btn-primary" disabled={!ready || running || staffed.length === 0} onClick={compare}>
-          {running ? `Comparing… ${Math.round(progress.share * 100)}%` : 'Compare staffing'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button type="button" className="btn btn-primary" disabled={!ready || running || staffed.length === 0} onClick={compare}>
+            {running ? `Comparing… ${Math.round(progress.share * 100)}%` : 'Compare staffing'}
+          </button>
+          {running && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                job.current++;
+                setProgress(null);
+              }}
+            >
+              Stop
+            </button>
+          )}
+        </div>
       </div>
       <div aria-live="polite">
         {!ready && <p className="mt-2 text-sm text-neutral-700">Fix the problems shown in red first.</p>}

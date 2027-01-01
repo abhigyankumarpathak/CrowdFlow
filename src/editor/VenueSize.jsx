@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { THEMES, venueLook } from '../canvas/looks';
 import { VENUE_SIZE } from './objects';
 
@@ -14,6 +14,7 @@ const valid = (text) => /^\d+$/.test(text.trim()) && Number(text) >= MIN && Numb
 export function VenueSize({ venue, onResize, onLook }) {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const button = useRef(null);
   const [width, setWidth] = useState(String(venue.width));
   const [height, setHeight] = useState(String(venue.height));
   const ok = valid(width) && valid(height);
@@ -36,11 +37,21 @@ export function VenueSize({ venue, onResize, onLook }) {
 
   return (
     <div className="text-sm">
-      <button type="button" className="btn" aria-expanded={open} aria-controls={`${id}-form`} onClick={toggle}>
+      <button ref={button} type="button" className="btn" aria-expanded={open} aria-controls={`${id}-form`} onClick={toggle}>
         {venue.width} × {venue.height} m · Size and look
       </button>
       {open && (
-        <form id={`${id}-form`} className="mt-2 flex flex-wrap items-end gap-3 rounded-lg border border-neutral-200 p-3" onSubmit={apply}>
+        <form
+          id={`${id}-form`}
+          className="mt-2 flex flex-wrap items-end gap-3 rounded-lg border border-neutral-200 p-3"
+          onSubmit={apply}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            event.stopPropagation();
+            setOpen(false);
+            button.current?.focus();
+          }}
+        >
           <Size id={`${id}-w`} label="Width (m)" value={width} onChange={setWidth} />
           <Size id={`${id}-h`} label="Length (m)" value={height} onChange={setHeight} />
           <button type="submit" className="btn btn-primary" disabled={!changed}>

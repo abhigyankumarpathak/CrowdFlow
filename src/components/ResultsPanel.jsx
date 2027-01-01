@@ -186,11 +186,14 @@ function AboutResults() {
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>People arrive in the pattern you chose, alone or in groups of up to four, with a mix of ages.</li>
-          <li>Service times vary around the averages you entered.</li>
+          <li>Service times vary around the averages you entered. Staff work the whole event without breaks, and nobody is late or absent.</li>
           <li>People walk a short open route, slow down in crowded areas and don’t push past each other.</li>
           <li>
             With Lifelike visitors on, behavior numbers come from published research where we found it and our own
             estimates elsewhere. Each one is listed under Behavior numbers.
+          </li>
+          <li>
+            A shorter wait isn’t always better: it can mean more people gave up. Read it together with Not finished.
           </li>
           <li>Emergency exits are drawn only. Evacuations aren’t simulated.</li>
         </ul>

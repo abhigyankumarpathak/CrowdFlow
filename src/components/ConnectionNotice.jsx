@@ -1,5 +1,17 @@
 import { useConvexConnectionState } from 'convex/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+
+// The browser's own signal changes at once when the network drops; the database
+// connection can look open for a while after that.
+const subscribe = (change) => {
+  window.addEventListener('online', change);
+  window.addEventListener('offline', change);
+  return () => {
+    window.removeEventListener('online', change);
+    window.removeEventListener('offline', change);
+  };
+};
+const isOnline = () => navigator.onLine;
 
 /**
  * Says so when the connection drops, after a short moment so a brief blip
@@ -7,7 +19,8 @@ import { useEffect, useState } from 'react';
  */
 export function ConnectionNotice() {
   const { isWebSocketConnected, hasEverConnected, inflightMutations, connectionCount } = useConvexConnectionState();
-  const lost = hasEverConnected && !isWebSocketConnected;
+  const online = useSyncExternalStore(subscribe, isOnline, () => true);
+  const lost = hasEverConnected && (!isWebSocketConnected || !online);
   // Each loss of connection waits its own two seconds before showing.
   const [shownFor, setShownFor] = useState(-1);
   useEffect(() => {

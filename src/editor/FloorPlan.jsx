@@ -411,7 +411,8 @@ function ZoomControls({ zoom, onZoom, onFit }) {
       <button type="button" className="btn min-h-8 px-2.5" aria-label="Zoom out" disabled={zoom <= ZOOM.min} onClick={() => onZoom(zoom / 1.5)}>
         <span aria-hidden="true" className="text-lg leading-none">−</span>
       </button>
-      <button type="button" className="btn min-h-8 min-w-16 px-2 tabular-nums" aria-label={`Fit the whole venue. Now ${Math.round(zoom * 100)}%`} disabled={zoom === 1} onClick={onFit}>
+      {/* At 100% there is nothing to fit, so small screens leave it out to keep the plan clear. */}
+      <button type="button" className={`btn min-h-8 min-w-16 px-2 tabular-nums ${zoom === 1 ? 'hidden sm:inline-flex' : ''}`} aria-label={`Fit the whole venue. Now ${Math.round(zoom * 100)}%`} disabled={zoom === 1} onClick={onFit}>
         {Math.round(zoom * 100)}%
       </button>
       <button type="button" className="btn min-h-8 px-2.5" aria-label="Zoom in" disabled={zoom >= ZOOM.max} onClick={() => onZoom(zoom * 1.5)}>

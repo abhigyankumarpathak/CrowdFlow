@@ -244,7 +244,7 @@ function PlanRow({ plan, workspaceId, shared }) {
   return (
     <li className="panel flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
-        <Link to={`/plan/${plan._id}`} className="text-lg font-semibold break-words text-blue-800 underline">
+        <Link to={`/plan/${plan._id}`} className="inline-block text-lg font-semibold break-words text-blue-800 underline">
           {plan.name}
         </Link>
         <p className="text-sm text-neutral-600">

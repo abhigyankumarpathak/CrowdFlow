@@ -36,7 +36,7 @@ export function ViewSwitch({ view, onChange }) {
           key={key}
           type="button"
           aria-pressed={key === view}
-          className={`view-switch-option relative z-10 flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold ${
+          className={`view-switch-option relative z-10 flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-base sm:px-4 font-semibold ${
             key === view ? 'text-neutral-900' : 'text-neutral-600'
           }`}
           onClick={() => onChange(key)}

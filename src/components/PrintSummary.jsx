@@ -187,7 +187,8 @@ export function PrintSummary({ name, settings, venue, result, comparison, seed, 
         <h2>About the results</h2>
         <p>{RESULTS_NOTE}</p>
         <p className="print-small">
-          Main assumptions: people arrive as set above; service times vary around the averages entered; walking
+          Main assumptions: people arrive as set above; service times vary around the averages entered; staff work
+          without breaks; walking
           speeds, group sizes and visitor behavior use published research where we found it and our estimates
           elsewhere. Seed {seed}, model version {model}.
         </p>

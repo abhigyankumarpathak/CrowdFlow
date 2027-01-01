@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PERSON_COLORS } from '../canvas/draw';
 import { ViewSwitch } from '../components/ViewSwitch';
 import { HeatLegend, HeatToggle } from '../components/HeatMap';
@@ -159,6 +159,12 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
     return () => window.removeEventListener('keydown', onKey);
   }, [placing, shaping]);
   const placingNow = building ? placing : null;
+  // Choosing from the catalog hands focus to "Put one in a free spot", so the
+  // keyboard can place it without pointing at the plan.
+  const freeSpot = useRef(null);
+  useEffect(() => {
+    if (placing) freeSpot.current?.focus({ preventScroll: true });
+  }, [placing]);
   const shapingNow = building ? (venue.objects.find((o) => o.id === shaping && o.type === 'station') ?? null) : null;
 
   /** How many people fit in each place's line, and the most who have waited there so far in this run. */
@@ -220,6 +226,20 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
     (id) => setPicked(id === null ? null : { settings, network, seed, id }),
     [settings, network, seed],
   );
+
+  // Follow someone without pointing at them: the next person in the venue now,
+  // after the one already followed. Works from the keyboard and in both views.
+  const [followNote, setFollowNote] = useState(null);
+  function followSomeone() {
+    const present = (simulation?.people ?? []).filter((p) => p.state !== 'coming' && p.state !== 'gone');
+    if (!present.length) {
+      const ended = simulation && simulation.time > 0;
+      setFollowNote({ at: simulation?.time, text: ended ? 'Everyone has left. Press Reset, then Play.' : 'Nobody is in the venue yet. Press Play, then try again.' });
+      return;
+    }
+    setFollowNote(null);
+    pick((present.find((p) => p.id > (pickedId ?? -1)) ?? present[0]).id);
+  }
 
   // The place picked on the floor plan, so its settings show right under it.
   const selectedPlace = (() => {
@@ -295,7 +315,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
             Click or tap the floor plan to put it down, as many times as you like. Red means it doesn’t fit there.
           </p>
           <div className="flex gap-2">
-            <button type="button" className="btn" onClick={() => add(placingNow)}>
+            <button ref={freeSpot} type="button" className="btn" onClick={() => add(placingNow)}>
               Put one in a free spot
             </button>
             <button type="button" className="btn btn-primary" onClick={() => setPlacing(null)}>
@@ -414,6 +434,16 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
             </li>
           ))}
         </ul>
+        {simulation && (
+          <div className="flex items-center gap-2">
+            <p role="status" className="text-sm text-neutral-600">
+              {followNote?.at === simulation.time ? followNote.text : ''}
+            </p>
+            <button type="button" className="btn" onClick={followSomeone} title="Or click anyone on the plan">
+              {pickedPerson ? 'Follow someone else' : 'Follow someone'}
+            </button>
+          </div>
+        )}
       </div>
       {building && selected && (
         <div className="mt-2 rounded-lg border border-neutral-300 bg-white p-3">
