@@ -22,6 +22,7 @@ import { heatValues, paintHeat } from '../canvas/heat';
 import { laneDividers, staffSpots } from '../canvas/looks';
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
+import { CELL } from '../sim/venue';
 import { createFigures, shadowTexture } from './figures';
 import { buildDivider, buildRoom, disposeTree, FLOOR_LAYER, makeLabel, onFloor } from './room';
 
@@ -138,6 +139,10 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
   let userMoved = false; // keep the default framing on resize until someone moves the camera
   const gait = createGait({ reducedMotion }); // how people move their bodies, for drawing only
   const walker = { x: 0, z: 0, yaw: 0, pitch: -0.08 };
+  let shown = null; // the simulation on screen, to find where the crowd is
+  // Follow: where the followed person was drawn last, and a short glide to them after picking someone.
+  let followed = null;
+  let glide = null;
 
   const statusColors = Object.fromEntries(Object.entries(PERSON_COLORS).map(([k, v]) => [k, new Color(v.color)]));
   const center = new Vector3();
@@ -185,16 +190,17 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
     mode = next;
     const walking = mode === 'walk';
     controls.enabled = !walking;
-    controls.enableRotate = mode === 'orbit';
+    controls.enableRotate = mode === 'orbit' || mode === 'follow';
     controls.minPolarAngle = 0;
     controls.maxPolarAngle = mode === 'overhead' ? 0.001 : Math.PI * 0.47;
     controls.minDistance = 3;
+    controls.enablePan = mode !== 'follow'; // following keeps the person in the middle
+    glide = null;
     if (walking) {
-      // Start just inside the first entrance, looking toward the middle of the room.
-      const start = doorway ?? { x: size.width / 2, z: size.height - 1 };
-      const yaw = Math.atan2(size.height / 2 - start.z, size.width / 2 - start.x);
-      Object.assign(walker, { x: start.x + Math.cos(yaw), z: start.z + Math.sin(yaw), yaw, pitch: -0.08 });
+      Object.assign(walker, walkStart());
       placeWalker();
+    } else if (mode === 'follow') {
+      startFollowing();
     } else {
       camera.up.set(0, 1, 0);
       frameCamera();
@@ -204,6 +210,114 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
       for (const label of room.labels) label.visible = !walking;
     }
     dirty = true;
+  }
+
+  /** Where the crowd is now: the middle of the longest line, else the middle of everyone in the venue, else null. */
+  function crowdSpot() {
+    const stations = shown?.stations ?? [];
+    let best = null;
+    for (const station of stations) {
+      const slots = station.network?.slots;
+      if (!slots?.length || !station.line.length) continue;
+      if (best && station.line.length <= best.line.length) continue;
+      best = station;
+    }
+    if (best) {
+      const slots = best.network.slots;
+      const [x, z] = shown.network.point(slots[Math.floor(Math.min(best.line.length, slots.length) / 2)]);
+      return { x, z };
+    }
+    let count = 0;
+    let x = 0;
+    let z = 0;
+    for (const person of shown?.people ?? []) {
+      if (person.state === 'coming') break;
+      if (!person.body || person.state === 'gone') continue;
+      x += person.body.x;
+      z += person.body.y;
+      count++;
+    }
+    return count ? { x: x / count, z: z / count } : null;
+  }
+
+  /** Is this spot open floor, not inside a wall or piece of furniture? */
+  function openAt(x, z) {
+    const grid = shown?.network?.grid;
+    if (x < 0.4 || z < 0.4 || x > size.width - 0.4 || z > size.height - 0.4) return false;
+    if (!grid) return true;
+    const c = Math.floor(x / CELL);
+    const r = Math.floor(z / CELL);
+    return !grid.blocked[r * grid.cols + c];
+  }
+
+  /**
+   * Walk starts a few meters back from where the crowd is, between it and the
+   * entrance, looking straight at it. With nobody there yet, just inside the
+   * first entrance, looking toward the middle of the room.
+   */
+  function walkStart() {
+    const door = doorway ?? { x: size.width / 2, z: size.height - 1 };
+    const crowd = crowdSpot();
+    if (crowd) {
+      const away = Math.atan2(door.z - crowd.z, door.x - crowd.x);
+      for (const back of [7, 6, 8, 5, 9, 4, 10, 3]) {
+        for (const bend of [0, 0.35, -0.35, 0.7, -0.7]) {
+          const x = crowd.x + Math.cos(away + bend) * back;
+          const z = crowd.z + Math.sin(away + bend) * back;
+          if (openAt(x, z)) return { x, z, yaw: Math.atan2(crowd.z - z, crowd.x - x), pitch: -0.12 };
+        }
+      }
+    }
+    const yaw = Math.atan2(size.height / 2 - door.z, size.width / 2 - door.x);
+    return { x: door.x + Math.cos(yaw), z: door.z + Math.sin(yaw), yaw, pitch: -0.08 };
+  }
+
+  // ---- following one person ----
+
+  const FOLLOW_BACK = 5.5; // meters behind the person
+  const FOLLOW_UP = 3.6; // meters above the floor
+  const GLIDE_MS = 450;
+  const behind = new Vector3();
+
+  /** Glide to just behind the followed person, then keep them in the middle. */
+  function startFollowing() {
+    if (reducedMotion) glide = { at: -Infinity };
+    else glide = { at: performance.now(), from: camera.position.clone(), fromTarget: controls.target.clone() };
+    controls.minDistance = 1.5;
+    controls.maxDistance = Math.max(size.width, size.height) * 1.5;
+    dirty = true;
+  }
+
+  /** Move the camera with the followed person. Called each frame after people are placed. */
+  function followPerson(now) {
+    if (mode !== 'follow' || !followed) return;
+    const { x, z, facing } = followed;
+    if (glide) {
+      behind.set(x - Math.cos(facing) * FOLLOW_BACK, FOLLOW_UP, z - Math.sin(facing) * FOLLOW_BACK);
+      const t = Math.min(1, (now - glide.at) / GLIDE_MS);
+      const ease = 1 - (1 - t) ** 3;
+      if (t >= 1 || !glide.from) {
+        camera.position.copy(behind);
+        controls.target.set(x, 0.9, z);
+        glide = null;
+      } else {
+        camera.position.lerpVectors(glide.from, behind, ease);
+        controls.target.set(
+          glide.fromTarget.x + (x - glide.fromTarget.x) * ease,
+          glide.fromTarget.y + (0.9 - glide.fromTarget.y) * ease,
+          glide.fromTarget.z + (z - glide.fromTarget.z) * ease,
+        );
+        dirty = true; // keep drawing until the glide ends, even when paused
+      }
+    } else {
+      // Keep the angle the viewer chose; just move along with the person.
+      const dx = x - controls.target.x;
+      const dz = z - controls.target.z;
+      camera.position.x += dx;
+      camera.position.z += dz;
+      controls.target.set(x, 0.9, z);
+    }
+    controls.update();
   }
 
   /** In the orbit view, lower the walls between the camera and the room, like a dollhouse. */
@@ -224,7 +338,7 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
     center.set(size.width / 2, 0, size.height / 2);
     look.copy(camera.position).sub(center);
     for (const side of room.sides) {
-      const open = mode === 'orbit' && side.normal.dot(look) > 0;
+      const open = (mode === 'orbit' || mode === 'follow') && side.normal.dot(look) > 0;
       side.tall.visible = !open;
       side.low.visible = open;
     }
@@ -268,6 +382,7 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
   });
   controls.addEventListener('start', () => {
     userMoved = true;
+    glide = null; // dragging during the glide takes over from where the camera is
   });
 
   // ---- content ----
@@ -304,6 +419,7 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
   }
 
   function setSimulation(simulation) {
+    shown = simulation;
     for (const group of guides) {
       scene.remove(group);
       disposeTree(group);
@@ -388,6 +504,7 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
     figures.begin();
     placed.length = 0;
     marker.visible = false;
+    followed = null;
     for (const person of simulation.people) {
       if (person.state === 'coming') break; // People are sorted by arrival.
       if (!person.body || person.state === 'gone') continue;
@@ -396,15 +513,17 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
       const px = fromX + (x - fromX) * share;
       const pz = fromY + (y - fromY) * share;
       placed.push({ id: person.id, x: px, z: pz });
+      const facing = fromAngle + (angle - fromAngle) * share;
       if (person.id === pickedId) {
         marker.position.set(px, 0.03, pz);
         marker.visible = true;
+        followed = { x: px, z: pz, facing };
       }
       figures.add({
         id: person.id,
         x: px,
         z: pz,
-        facing: fromAngle + (angle - fromAngle) * share,
+        facing,
         tall,
         motion: gait.of(person, simulation.stations[person.group.stop], tall),
         older: person.kind === 'older',
@@ -453,7 +572,7 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
     setSimulation,
     setMode,
     frameCamera() {
-      if (mode === 'walk') setMode('walk');
+      if (mode === 'walk' || mode === 'follow') setMode(mode);
       else frameCamera();
     },
     /** Draw if anything changed. Call every animation frame. */
@@ -472,9 +591,10 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
       const heatChanged = updateHeat(simulation, heatMode);
       const guidesChanged = updateGuides(simulation);
       if (!playing && !dirty && !moved && !heatChanged && !guidesChanged) return;
+      placePeople(simulation, ahead);
+      followPerson(now);
       cutAway();
       fitNearPlane();
-      placePeople(simulation, ahead);
       renderer.render(scene, camera);
       dirty = false;
     },
@@ -482,6 +602,7 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
       dirty = true;
     },
     setPicked(id) {
+      if (id !== pickedId && mode === 'follow') startFollowing();
       pickedId = id;
       dirty = true;
     },
@@ -507,7 +628,7 @@ export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
-      if (!userMoved && mode !== 'walk') frameCamera();
+      if (!userMoved && mode !== 'walk' && mode !== 'follow') frameCamera();
       dirty = true;
     },
     /** Orbit: turn around the middle. Walk: turn on the spot. */

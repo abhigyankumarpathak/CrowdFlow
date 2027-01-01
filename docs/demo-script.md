@@ -6,6 +6,7 @@ For recording a narrated screen demo of the live site: https://crowdflow-wil6.on
 - Use a laptop in a normal browser window (Chrome, Safari or Edge), at least 1280 pixels wide.
 - Open the site once beforehand. Render can take up to a minute to wake the site after a quiet spell.
 - Use a fresh browser window (or a private one) so the plans page shows the ready-made examples without old plans.
+- For a cleaner recording of the simulation itself, **Present full screen** (next to Crowd density) fills the screen with the view and fades its controls while playing. Press Escape to return to the page for the staffing steps.
 - Every number below is what the site itself produced for the food distribution example, checked on 2027-01-01 with model version 8. If the simulation is updated, play it through once and read the numbers off the screen instead.
 
 | Time | Do this | Say this |
@@ -14,7 +15,7 @@ For recording a narrated screen demo of the live site: https://crowdflow-wil6.on
 | 0:12 | Click **Food distribution**. | "This is a ready-made food distribution: a check-in table, a pickup table, restrooms and a rest area. Three volunteers at check-in, three at pickup." |
 | 0:20 | Scroll to **Venue**. Choose **60×**, then **Play**. | "Every figure is one visitor. They come alone or with family, walk at their own pace, and wait in line. Watch check-in." |
 | 0:32 | Let the check-in line build. Turn on **Crowd density**. | "The line at check-in keeps growing. Crowd density shows where people have crowded over the event so far: red means more than three and a half people per square meter on average. These colors are for spotting busy areas, not safety limits." |
-| 0:45 | Click **3D view**. Let it play for a few seconds. | "Here's the same simulation in 3D. It's one run, so it always matches the top view." |
+| 0:45 | Click **3D view**, then **Walk**. Let it play for a few seconds. | "Here's the same simulation in 3D, standing where a volunteer would see the check-in line. It's one run, so it always matches the top view." |
 | 0:55 | Scroll up to **How should you share your 6 staff?** Click **Compare staffing**. It takes a few seconds. | "Now let CrowdFlow test every way to share the same six volunteers. Each plan gets thirty simulated events with exactly the same visitors." |
 | 1:05 | Point to the answer: **Move 1 person from Pickup to Check-in.** | "The answer, in plain words: move one volunteer from pickup to check-in." |
 | 1:12 | Click **Watch side by side**. Choose **60×**, then **Play**. | "Here are both plans side by side, with the same crowd arriving at the same moments. On the right, the check-in line stays shorter." |

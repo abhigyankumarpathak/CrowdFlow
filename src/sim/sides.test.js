@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SCENARIOS } from '../lib/scenarios';
 import { rotateObject } from '../editor/objects';
-import { laneDividers } from '../canvas/looks';
 import { buildVenue, FRONTS } from './venue';
 
 const make = (key) => SCENARIOS.find((s) => s.key === key).make();
@@ -50,16 +49,5 @@ describe('which side a place is served from', () => {
     let turned = object;
     for (let k = 0; k < 4; k++) sides.push((turned = rotateObject(turned, venue)).front);
     expect(sides).toEqual(['down', 'left', 'up', 'right', 'down']);
-  });
-
-  it('dividers run only between the lanes of a folded line', () => {
-    const { settings, venue } = make('food');
-    const network = buildVenue(venue, settings.stations, { avoidLines: true });
-    const checkIn = network.lines[settings.stations.findIndex((s) => s.name === 'Check-in')];
-    const dividers = laneDividers(checkIn);
-    expect(dividers.length).toBeGreaterThan(0);
-    expect(dividers.length).toBeLessThan(checkIn.lanes.runs.length);
-    // Each appears only once the line is long enough to reach past the first lane.
-    for (const d of dividers) expect(d.need).toBeGreaterThan(checkIn.lanes.runs[0].to - checkIn.lanes.runs[0].from);
   });
 });

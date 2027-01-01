@@ -39,6 +39,7 @@ export function FloorPlan({
   onPlace = null,
   shaping = false,
   onShape = null,
+  zoomButtons = true,
 }) {
   const canvasRef = useRef(null);
   const boxRef = useRef(null);
@@ -394,11 +395,13 @@ export function FloorPlan({
           </p>
         )}
       </div>
-      <ZoomControls
-        zoom={view.zoom}
-        onZoom={(zoom) => zoomAt(zoom, width / 2, height / 2)}
-        onFit={() => setView({ zoom: 1, x: 0, y: 0 })}
-      />
+      {zoomButtons && (
+        <ZoomControls
+          zoom={view.zoom}
+          onZoom={(zoom) => zoomAt(zoom, width / 2, height / 2)}
+          onFit={() => setView({ zoom: 1, x: 0, y: 0 })}
+        />
+      )}
     </div>
   );
 }

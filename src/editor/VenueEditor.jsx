@@ -34,6 +34,8 @@ import { PlaybackBar } from './PlaybackBar';
 import { ObjectTools, SelectionTools } from './ObjectTools';
 import { placeColor } from '../sim/places';
 import { usePlayback } from './usePlayback';
+import { usePresentation } from './usePresentation';
+import { PresentControls } from './PresentControls';
 // Three.js loads only when someone opens the 3D view.
 const VenueView3D = lazy(() => import('../view3d/VenueView3D'));
 
@@ -69,6 +71,19 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
   const playback = usePlayback(simulation, restart);
   const { playing, seeking, now, clock } = playback;
   const finishedPlaying = Boolean(now && !seeking && now.time >= settings.durationMinutes * 60);
+  // Presenting: the view fills the screen, with the controls an audience needs.
+  const stageRef = useRef(null);
+  const presentRef = useRef(null);
+  const presentation = usePresentation({
+    stage: stageRef,
+    back: presentRef,
+    playing,
+    onTogglePlay: () => {
+      if (playing) playback.pause();
+      else if (simulation && !finishedPlaying) playback.play();
+    },
+  });
+  const { presenting } = presentation;
   // Objects that have since been removed, for example by undo, drop out of the selection.
   const selectedIds = selection.filter((id) => venue.objects.some((o) => o.id === id));
   const selected = selectedIds.length === 1 ? venue.objects.find((o) => o.id === selectedIds[0]) : null;
@@ -232,16 +247,18 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
 
   // Follow someone without pointing at them: the next person in the venue now,
   // after the one already followed. Works from the keyboard and in both views.
+  // Returns whether there was anyone to follow.
   const [followNote, setFollowNote] = useState(null);
   function followSomeone() {
     const present = (simulation?.people ?? []).filter((p) => p.state !== 'coming' && p.state !== 'gone');
     if (!present.length) {
       const ended = simulation && simulation.time > 0;
       setFollowNote({ at: simulation?.time, text: ended ? 'Everyone has left. Press Reset, then Play.' : 'Nobody is in the venue yet. Press Play, then try again.' });
-      return;
+      return false;
     }
     setFollowNote(null);
     pick((present.find((p) => p.id > (pickedId ?? -1)) ?? present[0]).id);
+    return true;
   }
 
   // The place picked on the floor plan, so its settings show right under it.
@@ -286,6 +303,16 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <ViewSwitch view={view} onChange={setView} />
         <HeatToggle on={Boolean(heatMode)} disabled={!simulation} onChange={(on) => setHeatMode(on ? DEFAULT_HEAT_MODE : null)} />
+        <button
+          ref={presentRef}
+          type="button"
+          className="btn"
+          disabled={!simulation}
+          onClick={presentation.start}
+          title="Fill the screen with the view, for showing to others. Press Escape to leave."
+        >
+          Present full screen
+        </button>
         <p className="text-sm text-neutral-700">
           {view === '2d'
             ? editable
@@ -385,7 +412,20 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
           The 3D view couldn’t start in this browser, so you’re seeing the top view. It shows the same simulation.
         </p>
       )}
-      <div className="mt-3">
+      <div
+        ref={stageRef}
+        tabIndex={-1}
+        role={presenting ? 'dialog' : undefined}
+        aria-modal={presenting || undefined}
+        aria-label={presenting ? 'Presenting the venue' : undefined}
+        className={presenting ? 'fixed inset-0 z-50 flex items-center justify-center outline-none' : 'mt-3 outline-none'}
+        style={presenting ? { background: '#101114', cursor: presentation.controlsHidden ? 'none' : undefined } : undefined}
+      >
+        <div
+          className="w-full"
+          // Fit the whole venue on screen.
+          style={presenting ? { width: `min(100%, calc(100dvh * ${venue.width / venue.height}))` } : undefined}
+        >
         {view === '3d' ? (
           <Suspense
             fallback={
@@ -404,13 +444,17 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
               onTopView={() => setView('2d')}
               pickedId={pickedId}
               onPick={pick}
+              onFollowSomeone={followSomeone}
               heatMode={heatMode}
               network={network}
+              presenting={presenting}
+              controlsHidden={presentation.controlsHidden}
             />
           </Suspense>
         ) : (
         <FloorPlan
-          editable={editable}
+          editable={editable && !presenting}
+          zoomButtons={!presenting}
           settings={settings}
           venue={venue}
           simulation={simulation}
@@ -431,6 +475,21 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
           shaping={Boolean(shapingNow)}
           onShape={(point) => shapingNow && (shapingNow.queue?.length ?? 0) < 30 && setQueue(shapingNow, [...(shapingNow.queue ?? []), point])}
         />
+        )}
+        </div>
+        {presenting && (
+          <PresentControls
+            playback={playback}
+            simulation={simulation}
+            settings={settings}
+            finished={finishedPlaying}
+            view={view}
+            onView={setView}
+            following={pickedPerson ? pickedId : null}
+            onStopFollowing={() => setPicked(null)}
+            onExit={presentation.stop}
+            hidden={presentation.controlsHidden}
+          />
         )}
       </div>
 

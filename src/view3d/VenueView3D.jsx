@@ -10,7 +10,12 @@ const CAMERAS = [
   {
     key: 'walk',
     label: 'Walk',
-    hint: 'Drag to look around. Use the arrow keys or W, A, S and D to walk, or scroll to step.',
+    hint: 'You start facing the longest line. Drag to look around. Use the arrow keys or W, A, S and D to walk, or scroll to step.',
+  },
+  {
+    key: 'follow',
+    label: 'Follow',
+    hint: 'The camera stays with the person you picked. Drag to look around them, scroll to zoom. Click someone else to follow them instead.',
   },
 ];
 
@@ -40,15 +45,25 @@ export default function VenueView3D({
   onTopView,
   pickedId = null,
   onPick,
+  onFollowSomeone,
   heatMode = null,
   network = null,
+  presenting = false,
+  controlsHidden = false,
 }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const sceneRef = useRef(null);
   const live = useRef({ simulation, playing, heatMode });
   const [supported] = useState(hasWebGL);
-  const [camera, setCamera] = useState('orbit');
+  const [camera, setCamera] = useState(pickedId === null ? 'orbit' : 'follow');
+  // Picking someone follows them with the camera (except while walking); letting them go returns to Orbit.
+  const [lastPicked, setLastPicked] = useState(pickedId);
+  if (pickedId !== lastPicked) {
+    setLastPicked(pickedId);
+    if (pickedId !== null && (camera === 'orbit' || camera === 'overhead')) setCamera('follow');
+    if (pickedId === null && camera === 'follow') setCamera('orbit');
+  }
   // Why 3D may feel laggy here: 'software' (no graphics chip in use) or 'frames' (measured slow), until dismissed.
   const [slow, setSlow] = useState(null);
   const names = useMemo(
@@ -122,6 +137,29 @@ export default function VenueView3D({
     sceneRef.current?.invalidate();
   });
 
+  function chooseCamera(key) {
+    // Follow needs someone to follow: pick the next person in the venue, if anyone is there.
+    if (key === 'follow' && pickedId === null && !onFollowSomeone?.()) return;
+    setCamera(key);
+  }
+
+  const cameraButtons = (
+    <div className="flex gap-1" role="group" aria-label="Camera">
+      {CAMERAS.map(({ key, label }) => (
+        <button
+          key={key}
+          type="button"
+          className={`btn px-3 ${key === camera ? 'btn-on' : ''}`}
+          aria-pressed={key === camera}
+          disabled={key === 'follow' && !simulation}
+          onClick={() => chooseCamera(key)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
   if (!supported) {
     return (
       <p role="alert" className="rounded-lg border border-neutral-300 bg-neutral-50 p-4 text-sm">
@@ -133,7 +171,7 @@ export default function VenueView3D({
 
   return (
     <div>
-      {slow && slow !== 'dismissed' && (
+      {slow && slow !== 'dismissed' && !presenting && (
         <div role="status" className="mb-2 rounded-lg border border-neutral-300 bg-blue-50 p-3 text-sm text-neutral-900">
           <p>
             {slow === 'software'
@@ -156,8 +194,8 @@ export default function VenueView3D({
       )}
       <div
         ref={boxRef}
-        className="relative w-full overflow-hidden rounded-lg border border-neutral-400 bg-neutral-100"
-        style={{ aspectRatio: `${venue.width} / ${venue.height}`, minHeight: '18rem' }}
+        className={`relative w-full overflow-hidden bg-neutral-100 ${presenting ? '' : 'rounded-lg border border-neutral-400'}`}
+        style={{ aspectRatio: `${venue.width} / ${venue.height}`, minHeight: presenting ? undefined : '18rem' }}
       >
         <canvas
           ref={canvasRef}
@@ -179,40 +217,41 @@ export default function VenueView3D({
             onPick(sceneRef.current?.pick(e.clientX, e.clientY) ?? null);
           }}
         />
+        {presenting && (
+          <div
+            className={`chrome absolute top-3 left-3 rounded-xl p-1 transition-opacity duration-300 motion-reduce:transition-none ${
+              controlsHidden ? 'pointer-events-none opacity-0' : ''
+            }`}
+          >
+            {cameraButtons}
+          </div>
+        )}
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1" role="group" aria-label="Camera">
-          {CAMERAS.map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              className={`btn px-3 ${key === camera ? 'btn-on' : ''}`}
-              aria-pressed={key === camera}
-              onClick={() => setCamera(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Move the camera">
-          <button type="button" className="btn px-3" onClick={() => sceneRef.current?.turn(Math.PI / 8)}>
-            Turn left
-          </button>
-          <button type="button" className="btn px-3" onClick={() => sceneRef.current?.turn(-Math.PI / 8)}>
-            Turn right
-          </button>
-          <button type="button" className="btn px-3" onClick={() => sceneRef.current?.zoom(0.8)}>
-            {camera === 'walk' ? 'Step forward' : 'Closer'}
-          </button>
-          <button type="button" className="btn px-3" onClick={() => sceneRef.current?.zoom(1.25)}>
-            {camera === 'walk' ? 'Step back' : 'Farther'}
-          </button>
-          <button type="button" className="btn px-3" onClick={() => sceneRef.current?.frameCamera()}>
-            Reset view
-          </button>
-        </div>
-      </div>
-      <p className="mt-2 text-sm text-neutral-600">{CAMERAS.find((c) => c.key === camera).hint}</p>
+      {!presenting && (
+        <>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            {cameraButtons}
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Move the camera">
+              <button type="button" className="btn px-3" onClick={() => sceneRef.current?.turn(Math.PI / 8)}>
+                Turn left
+              </button>
+              <button type="button" className="btn px-3" onClick={() => sceneRef.current?.turn(-Math.PI / 8)}>
+                Turn right
+              </button>
+              <button type="button" className="btn px-3" onClick={() => sceneRef.current?.zoom(0.8)}>
+                {camera === 'walk' ? 'Step forward' : 'Closer'}
+              </button>
+              <button type="button" className="btn px-3" onClick={() => sceneRef.current?.zoom(1.25)}>
+                {camera === 'walk' ? 'Step back' : 'Farther'}
+              </button>
+              <button type="button" className="btn px-3" onClick={() => sceneRef.current?.frameCamera()}>
+                Reset view
+              </button>
+            </div>
+          </div>
+          <p className="mt-2 text-sm text-neutral-600">{CAMERAS.find((c) => c.key === camera).hint}</p>
+        </>
+      )}
     </div>
   );
 }
