@@ -20,7 +20,7 @@ import {
   Vector3,
 } from 'three';
 import { OBJECT_STYLE } from '../canvas/draw';
-import { OUTDOOR, ROOM, SCENERY_LOOK, doorGaps, readableText, tint, wallStretches } from '../canvas/looks';
+import { OUTDOOR, ROOM, SCENERY_LOOK, doorGaps, onWhite, readableText, tint, wallStretches } from '../canvas/looks';
 
 /** The room and its furniture, built from the plan. Meters; the plan's y is z here. */
 
@@ -90,7 +90,8 @@ function ceilingTexture(width, depth) {
 }
 
 /** A label that always faces the camera. Its height in the scene is `size` meters. */
-export function makeLabel(text, { background = '#ffffff', color = '#1d1d1f', size = 0.8 } = {}) {
+export function makeLabel(text, { background = '#ffffff', color: ink = '#1d1d1f', size = 0.8 } = {}) {
+  const color = background === '#ffffff' ? onWhite(ink) : ink;
   const font = '600 48px system-ui, sans-serif';
   const measure = document.createElement('canvas').getContext('2d');
   measure.font = font;
@@ -138,21 +139,22 @@ function gridLines(width, depth) {
 function buildObject(object, style, name, shadow, look) {
   const { w, h } = object;
   const piece = new Group();
-  const fill = lit(style.fill);
-  const edge = lit(style.stroke);
+  const own = object.color;
+  const fill = lit(own ? tint(own, 0.85) : style.fill);
+  const edge = lit(own ?? style.stroke);
   const ground = (sx, sz) => {
     const blob = flat(sx, sz, shadow, 0.005);
     blob.renderOrder = 1;
     piece.add(blob);
   };
   if (object.type === 'wall') {
-    const wall = box(w, HEIGHTS.wall, h, lit(ROOM.divider));
+    const wall = box(w, HEIGHTS.wall, h, lit(own ?? ROOM.divider));
     wall.position.y = HEIGHTS.wall / 2;
     ground(w + 0.8, h + 0.8);
     piece.add(wall);
   } else if (object.type === 'table') {
     ground(w * 1.3, h * 1.4);
-    const top = box(w, 0.05, h, lit(ROOM.tableTop));
+    const top = box(w, 0.05, h, lit(own ?? ROOM.tableTop));
     top.position.y = HEIGHTS.table;
     piece.add(top);
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -181,10 +183,10 @@ function buildObject(object, style, name, shadow, look) {
     counter.position.set(0, 0.475, h / 2 - Math.min(0.3, h / 4));
     const back = box(w, HEIGHTS.booth, 0.08, edge);
     back.position.set(0, HEIGHTS.booth / 2, -h / 2 + 0.04);
-    piece.add(counter, back, flat(w, h, lit(style.fill)));
+    piece.add(counter, back, flat(w, h, fill));
   } else {
     // Entrances and exits: a mat on the floor under a door frame.
-    piece.add(flat(w, h, lit(style.fill)));
+    piece.add(flat(w, h, lit(own ? tint(own, 0.8) : style.fill)));
     const span = w >= h ? 'x' : 'z';
     const long = Math.max(w, h);
     for (const end of [-1, 1]) {
@@ -437,8 +439,8 @@ export function buildRoom(venue, names, shadow, looks = new Map()) {
     const name = names.get(object.id) ?? '';
     const look = looks.get(object.id);
     root.add(buildObject(object, style, name, shadow, look));
-    if (object.type === 'wall' || object.type === 'table' || object.type === 'scenery') continue;
-    const label = makeLabel(name, { color: look?.color ?? style.text });
+    if (object.type === 'wall' || (object.type === 'table' && !object.label) || object.type === 'scenery') continue;
+    const label = makeLabel(name, { color: look?.color ?? object.color ?? style.text });
     const top = (look && PLACE_HEIGHTS[look.style]) ?? HEIGHTS[object.type] ?? DOOR_HEIGHT;
     label.position.set(object.x + object.w / 2, top + 0.6, object.y + object.h / 2);
     labels.push(label);

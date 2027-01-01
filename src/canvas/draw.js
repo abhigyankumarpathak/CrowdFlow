@@ -1,6 +1,6 @@
 import { HUMAN } from '../sim/people';
 import { TIME_STEP } from '../sim/simulation';
-import { OUTDOOR, ROOM, ROOM_WALL, SCENERY_LOOK, lookOf, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
+import { OUTDOOR, ROOM, ROOM_WALL, SCENERY_LOOK, lookOf, onWhite, placeLook, readableText, staffSpots, tint, wallStretches } from './looks';
 
 /** Colors of each kind of object, shared with the 3D view. */
 export const OBJECT_STYLE = {
@@ -81,7 +81,7 @@ function nameTag(ctx, text, x, y, color, scale) {
     roundRect(ctx, x - width / 2, y - height / 2, width, height, height * 0.3);
     ctx.fill();
   });
-  ctx.fillStyle = color;
+  ctx.fillStyle = onWhite(color);
   ctx.fillText(text, x, y + 0.5);
 }
 
@@ -92,9 +92,10 @@ function drawObject(ctx, object, name, scale, look) {
   const [x, y, w, h] = [object.x, object.y, object.w, object.h].map((v) => v * scale);
   const m = (meters) => Math.max(1.5, meters * scale);
 
+  const own = object.color;
   if (object.type === 'wall') {
     raised(ctx, scale, () => {
-      ctx.fillStyle = ROOM.divider;
+      ctx.fillStyle = own ?? ROOM.divider;
       ctx.fillRect(x, y, w, h);
     });
     ctx.strokeStyle = 'rgba(255,255,255,0.5)';
@@ -102,13 +103,14 @@ function drawObject(ctx, object, name, scale, look) {
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   } else if (object.type === 'table') {
     raised(ctx, scale, () => {
-      ctx.fillStyle = ROOM.tableTop;
+      ctx.fillStyle = own ?? ROOM.tableTop;
       roundRect(ctx, x, y, w, h, m(0.04));
       ctx.fill();
     });
     ctx.strokeStyle = 'rgba(85,80,77,0.35)';
     ctx.lineWidth = 1;
     ctx.stroke();
+    if (object.label) nameTag(ctx, name, x + w / 2, y + h / 2, '#1d1d1f', scale);
   } else if (object.type === 'station') {
     // The counter with its printed sign, as it looks on the front of the 3D counter.
     raised(ctx, scale, () => {
@@ -124,38 +126,39 @@ function drawObject(ctx, object, name, scale, look) {
     ctx.fillStyle = ROOM.sign;
     ctx.fillRect(x + w / 2 - size * 0.6, y + h / 2 - size * 0.95, size * 1.2, Math.max(1.5, size * 0.1));
     ctx.font = `700 ${size}px ${FONT}`;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = readableText(look?.color ?? style.fill);
     ctx.fillText(name, x + w / 2, y + h / 2 + size * 0.15, w - 8);
   } else if (object.type === 'booth') {
     // A stand: a mat, a back panel along the top and a counter along the front.
-    ctx.fillStyle = style.fill;
+    const edge = own ?? style.stroke;
+    ctx.fillStyle = own ? tint(own, 0.85) : style.fill;
     ctx.fillRect(x, y, w, h);
     const front = Math.min(0.6, object.h / 2) * scale;
     raised(ctx, scale, () => {
-      ctx.fillStyle = style.stroke;
+      ctx.fillStyle = edge;
       ctx.fillRect(x, y, w, m(0.08));
-      ctx.fillStyle = '#f5f3ff';
+      ctx.fillStyle = own ? tint(own, 0.93) : '#f5f3ff';
       ctx.fillRect(x, y + h - front, w, front);
     });
-    ctx.strokeStyle = style.stroke;
+    ctx.strokeStyle = edge;
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + h - front + 0.5, w - 1, front - 1);
-    nameTag(ctx, name, x + w / 2, y + h / 2 - front / 4, style.text, scale);
+    nameTag(ctx, name, x + w / 2, y + h / 2 - front / 4, own ?? style.text, scale);
   } else {
     // Entrances and exits: a mat under a door frame.
-    ctx.fillStyle = style.fill;
+    ctx.fillStyle = own ? tint(own, 0.8) : style.fill;
     ctx.fillRect(x, y, w, h);
     const across = w >= h;
     const post = m(0.14);
     raised(ctx, scale, () => {
-      ctx.fillStyle = style.stroke;
+      ctx.fillStyle = own ?? style.stroke;
       if (across) {
         ctx.fillRect(x, y + h / 2 - post / 2, w, post);
       } else {
         ctx.fillRect(x + w / 2 - post / 2, y, post, h);
       }
     });
-    nameTag(ctx, name, x + w / 2, y + h / 2 + (across ? -post * 2.4 : 0), style.text, scale);
+    nameTag(ctx, name, x + w / 2, y + h / 2 + (across ? -post * 2.4 : 0), own ?? style.text, scale);
   }
 }
 

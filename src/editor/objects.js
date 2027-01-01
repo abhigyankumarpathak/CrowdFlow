@@ -64,6 +64,100 @@ export function placement(venue, item, [px, py]) {
   return { ...rect, fits: inside && !clash && !doorway, outside: !inside };
 }
 
+/** Every object that moves with these: whole groups, never half of one. */
+export function withGroups(venue, ids) {
+  const picked = new Set(ids);
+  const groups = new Set(venue.objects.filter((o) => picked.has(o.id) && o.group).map((o) => o.group));
+  return venue.objects.filter((o) => picked.has(o.id) || (o.group && groups.has(o.group))).map((o) => o.id);
+}
+
+/**
+ * Move several objects together by the same amount, snapped to the grid.
+ * Locked objects stay put. The move is cut short at the venue's edge, so the
+ * whole set stays inside.
+ */
+export function moveObjects(venue, ids, dx, dy) {
+  const moving = venue.objects.filter((o) => ids.includes(o.id) && !o.locked);
+  if (!moving.length) return venue;
+  const snap = (v) => Math.round(v / CELL) * CELL;
+  const limit = (d, lowest, highest) => Math.min(highest, Math.max(lowest, snap(d)));
+  const sx = limit(dx, -Math.min(...moving.map((o) => o.x)), Math.min(...moving.map((o) => venue.width - o.x - o.w)));
+  const sy = limit(dy, -Math.min(...moving.map((o) => o.y)), Math.min(...moving.map((o) => venue.height - o.y - o.h)));
+  if (!sx && !sy) return venue;
+  const moved = new Set(moving.map((o) => o.id));
+  return { ...venue, objects: venue.objects.map((o) => (moved.has(o.id) ? { ...o, x: o.x + sx, y: o.y + sy } : o)) };
+}
+
+/** Change one object's own label, color or lock, leaving out anything set back to its default. */
+export function updateObject(venue, id, changes) {
+  return {
+    ...venue,
+    objects: venue.objects.map((o) => {
+      if (o.id !== id) return o;
+      const next = { ...o, ...changes };
+      for (const key of Object.keys(changes)) if (changes[key] === undefined || changes[key] === '' || changes[key] === false) delete next[key];
+      return next;
+    }),
+  };
+}
+
+/** Lock or unlock several objects, so they stay where they are. */
+export function setLocked(venue, ids, locked) {
+  return ids.reduce((v, id) => updateObject(v, id, { locked }), venue);
+}
+
+/** Make several objects one group that is picked and moved together. */
+export function groupObjects(venue, ids) {
+  const group = crypto.randomUUID();
+  const picked = new Set(ids);
+  return { ...venue, objects: venue.objects.map((o) => (picked.has(o.id) ? { ...o, group } : o)) };
+}
+
+export function ungroupObjects(venue, ids) {
+  return ids.reduce((v, id) => updateObject(v, id, { group: undefined }), venue);
+}
+
+/**
+ * Copies of several objects, one step to the right and down, or wherever
+ * there is room. Places get their own settings, like "Add another". Copies
+ * of a group form a new group. Returns the plan and the copies' ids.
+ */
+export function duplicateObjects(plan, ids) {
+  let next = plan;
+  const copies = [];
+  const groups = new Map();
+  for (const id of ids) {
+    const object = next.venue.objects.find((o) => o.id === id);
+    if (!object) continue;
+    const spot = { x: object.x + 1, y: object.y + 1 };
+    const fits = spot.x + object.w <= next.venue.width && spot.y + object.h <= next.venue.height;
+    const added =
+      object.type === 'station'
+        ? addObject(next, { type: 'station', w: object.w, h: object.h }, { copyOf: object.stationId, ...(fits ? { at: spot } : { near: object }) })
+        : addObject(next, { type: object.type, item: object.item, w: object.w, h: object.h }, fits ? { at: spot } : { near: object });
+    if (!added) break; // a plan holds up to 12 places
+    const own = { ...(object.label && { label: object.label }), ...(object.color && { color: object.color }) };
+    if (object.group) {
+      if (!groups.has(object.group)) groups.set(object.group, crypto.randomUUID());
+      own.group = groups.get(object.group);
+    }
+    next = { ...added, venue: Object.keys(own).length ? updateObject(added.venue, added.id, own) : added.venue };
+    copies.push(added.id);
+  }
+  return { ...next, ids: copies };
+}
+
+/** Remove several objects. The last place in a plan always stays. */
+export function removeObjects(plan, ids) {
+  let next = plan;
+  for (const id of ids) {
+    const object = next.venue.objects.find((o) => o.id === id);
+    if (!object || (object.type === 'station' && next.settings.stations.length === 1)) continue;
+    next = removeObject(next, object);
+  }
+  return next;
+}
+
 export function snapInside(object, venue) {
   const snap = (value, max) => Math.min(max, Math.max(0, Math.round(value / CELL) * CELL));
   return { ...object, x: snap(object.x, venue.width - object.w), y: snap(object.y, venue.height - object.h) };

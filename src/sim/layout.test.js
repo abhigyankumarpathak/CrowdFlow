@@ -100,3 +100,16 @@ describe('layout search', { timeout: 60000 }, () => {
     expect(seen.every((p, i) => i === 0 || p >= seen[i - 1])).toBe(true);
   });
 });
+
+describe('layout search and the organizer\'s own choices', () => {
+  it('never moves a locked object or one grouped with others', () => {
+    const { settings, venue } = example([3, 3]);
+    const network = buildVenue(venue, settings.stations);
+    const station = venue.objects.find((o) => o.type === 'station');
+    const locked = { ...venue, objects: venue.objects.map((o) => (o.id === station.id ? { ...o, locked: true } : o)) };
+    const grouped = { ...venue, objects: venue.objects.map((o) => (o.id === station.id ? { ...o, group: 'g' } : o)) };
+    expect(movedVenue(venue, settings, station.id, [1.5, 0], false, network)).not.toBeNull();
+    expect(movedVenue(locked, settings, station.id, [1.5, 0], false, network)).toBeNull();
+    expect(movedVenue(grouped, settings, station.id, [1.5, 0], false, network)).toBeNull();
+  });
+});

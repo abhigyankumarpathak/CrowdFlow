@@ -12,8 +12,10 @@ import { buildVenue, CELL } from './venue';
  * unfinished are rejected.
  */
 
-/** Object types the search may move. Walls, entrances and exits stay where they are. */
+/** Object types the search may move. Walls, entrances, exits and scenery stay where they are. */
 export const MOVABLE = new Set(['table', 'booth', 'station']);
+/** Locked objects, and objects grouped with others, are never moved by the search. */
+const movable = (object) => MOVABLE.has(object.type) && !object.locked && !object.group;
 /** Steps tried for each object, in meters, plus a quarter turn. */
 const SHIFTS = [
   [-3, 0], [3, 0], [0, -3], [0, 3],
@@ -34,7 +36,7 @@ const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h
 /** The venue with one object moved or turned, or null if that breaks a rule. */
 export function movedVenue(venue, settings, id, [dx, dy], turn, original) {
   const object = venue.objects.find((o) => o.id === id);
-  if (!object || !MOVABLE.has(object.type)) return null;
+  if (!object || !movable(object)) return null;
   const w = turn ? object.h : object.w;
   const h = turn ? object.w : object.h;
   const snap = (v) => Math.round(v / CELL) * CELL;
@@ -65,7 +67,7 @@ function focusObjects(settings, venue, network, staff, seed, count) {
     .map((p) => p.id);
   const distance = (o) => Math.hypot(Math.max(o.x - highest.x, 0, highest.x - o.x - o.w), Math.max(o.y - highest.y, 0, highest.y - o.y - o.h));
   const nearBusy = venue.objects
-    .filter((o) => MOVABLE.has(o.type))
+    .filter(movable)
     .sort((a, b) => distance(a) - distance(b))
     .slice(0, 3)
     .map((o) => o.id);

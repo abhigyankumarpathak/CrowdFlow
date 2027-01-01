@@ -57,6 +57,7 @@ export function checkSettings(s) {
     }
     inRange(station.serviceSeconds, 5, kind === 'stay' ? 10800 : 1800, 'Service time');
     inRange(station.visitPercent ?? 100, 1, 100, 'Share of visitors');
+    if (station.color !== undefined && !/^#[0-9a-f]{6}$/.test(station.color)) throw new ConvexError('Colors must look like #1e3a8a.');
     if (station.category !== undefined && !/^[a-z]{1,20}$/.test(station.category)) {
       throw new ConvexError('Unknown kind of place.');
     }

@@ -74,7 +74,8 @@ export const CATEGORY_COLORS = {
   restroom: '#155e75',
   water: '#0369a1',
 };
-export const placeColor = (station) => CATEGORY_COLORS[station?.category] ?? '#1e3a8a';
+/** A place's color: the organizer's own, or the color for its kind. */
+export const placeColor = (station) => station?.color ?? CATEGORY_COLORS[station?.category] ?? '#1e3a8a';
 
 export const kindOf = (station) => station.kind ?? 'staffed';
 export const isStaffed = (station) => kindOf(station) === 'staffed';

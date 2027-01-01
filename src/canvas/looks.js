@@ -109,6 +109,22 @@ export function readableText(hex) {
   return 1.05 / (light + 0.05) >= (light + 0.05) / 0.0625 ? '#ffffff' : '#1d1d1f';
 }
 
+/** A color to write with on white: the color itself if it reads well enough, otherwise near-black. */
+export function onWhite(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex ?? '')) return hex;
+  return readableText(hex) === '#ffffff' && contrastWithWhite(hex) >= 4.5 ? hex : '#1d1d1f';
+}
+
+function contrastWithWhite(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const channel = (c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const light = 0.2126 * channel(n >> 16) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+  return 1.05 / (light + 0.05);
+}
+
 /** A color mixed with white: 0 keeps it, 1 is white. */
 export function tint(hex, amount) {
   const n = parseInt(hex.slice(1), 16);

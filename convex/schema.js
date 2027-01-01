@@ -30,6 +30,7 @@ export const settingsValidator = v.object({
       spots: v.optional(v.number()), // people served or held at once, for places without staff
       startMinute: v.optional(v.number()), // scheduled places only
       endMinute: v.optional(v.number()),
+      color: v.optional(v.string()), // the organizer's own color, as #rrggbb
     }),
   ),
   // Groups of visitors with their own paths. Missing means one path for everyone.

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawGhost, drawPeople, drawVenue } from '../canvas/draw';
 import { createGait } from '../canvas/gait';
+import { LockIcon } from './ObjectTools';
 import { drawHeat, heatValues } from '../canvas/heat';
 import { placeLooks, stationCounters } from '../canvas/looks';
 import { CELL } from '../sim/venue';
-import { nudge, objectName, placement, resizeObject, rotateObject, rubberBand, snapInside, snapRect } from './objects';
+import { nudge, objectName, placement, resizeObject, rotateObject, rubberBand, snapRect, withGroups } from './objects';
 
 const ZOOM = { min: 1, max: 8 };
 const CORNERS = ['nw', 'ne', 'sw', 'se'];
@@ -23,10 +24,12 @@ export function FloorPlan({
   simulation,
   playing,
   clock,
-  selectedId,
+  selectedIds = [],
   onSelect,
   onMove,
+  onMoveMany,
   onDelete,
+  onDuplicate,
   pickedId = null,
   onPick,
   heatMode = null,
@@ -52,9 +55,16 @@ export function FloorPlan({
   // Steps and fidgeting while people wait, for drawing only.
   const [gait] = useState(() => createGait({ reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false }));
 
-  const shown = dragged
-    ? { ...venue, objects: venue.objects.map((o) => (o.id === dragged.id ? dragged : o)) }
-    : venue;
+  // While dragging: a resized object, or a whole selection moved by the same amount.
+  const shown = !dragged
+    ? venue
+    : dragged.ids
+      ? {
+          ...venue,
+          objects: venue.objects.map((o) => (dragged.ids.includes(o.id) && !o.locked ? { ...o, x: o.x + dragged.dx, y: o.y + dragged.dy } : o)),
+        }
+      : { ...venue, objects: venue.objects.map((o) => (o.id === dragged.id ? dragged : o)) };
+  const pointerFocus = useRef(false); // a click focuses the button too; that focus shouldn't change the selection
   const base = width / venue.width;
   const height = venue.height * base;
   const scale = base * view.zoom;
@@ -151,9 +161,18 @@ export function FloorPlan({
   function pointerDown(event, object, corner = null) {
     if (event.button !== 0) return;
     event.stopPropagation();
-    onSelect(object.id);
+    pointerFocus.current = true;
+    setTimeout(() => (pointerFocus.current = false), 0);
+    // Shift, Command or Control adds to the selection, or takes away.
+    if (!corner && (event.shiftKey || event.metaKey || event.ctrlKey)) {
+      onSelect(object.id, { toggle: true });
+      return;
+    }
+    const inSelection = selectedIds.includes(object.id);
+    if (!inSelection) onSelect(object.id);
     event.currentTarget.setPointerCapture(event.pointerId);
-    grab.current = { x: event.clientX, y: event.clientY, object, corner, moved: false };
+    const ids = corner ? [object.id] : inSelection ? selectedIds : withGroups(venue, [object.id]);
+    grab.current = { x: event.clientX, y: event.clientY, object, corner, ids, moved: false };
   }
 
   function pointerMove(event) {
@@ -163,20 +182,28 @@ export function FloorPlan({
     const dy = event.clientY - y;
     if (!grab.current.moved && Math.hypot(dx, dy) < 3) return;
     grab.current.moved = true;
+    if (object.locked) return; // locked objects stay where they are
     if (corner) {
       setResizing(true);
       setDragged(resizeObject(object, corner, toVenue(event), venue));
       return;
     }
+    // The whole selection moves together, tracking the pointer and stretching a little at the edge.
+    const moving = venue.objects.filter((o) => grab.current.ids.includes(o.id) && !o.locked);
+    const left = Math.min(...moving.map((o) => o.x));
+    const top = Math.min(...moving.map((o) => o.y));
+    const wide = Math.max(...moving.map((o) => o.x + o.w)) - left;
+    const tall = Math.max(...moving.map((o) => o.y + o.h)) - top;
     setDragged({
-      ...object,
-      x: rubberBand(object.x + dx / scale, venue.width - object.w, venue.width),
-      y: rubberBand(object.y + dy / scale, venue.height - object.h, venue.height),
+      ids: grab.current.ids,
+      dx: rubberBand(left + dx / scale, venue.width - wide, venue.width) - left,
+      dy: rubberBand(top + dy / scale, venue.height - tall, venue.height) - top,
     });
   }
 
   function pointerUp() {
-    if (dragged) onMove(resizing ? snapRect(dragged, venue) : snapInside(dragged, venue));
+    if (dragged?.ids) onMoveMany(dragged.ids, dragged.dx, dragged.dy);
+    else if (dragged) onMove(snapRect(dragged, venue));
     pointerCancel();
   }
 
@@ -240,11 +267,18 @@ export function FloorPlan({
   }
 
   function objectKey(event, object) {
+    const many = selectedIds.length > 1 && selectedIds.includes(object.id);
     if (event.key === 'Delete' || event.key === 'Backspace') {
       onDelete(object);
       return;
     }
-    if (event.key === 'r' || event.key === 'R') {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'd') {
+      event.preventDefault();
+      onDuplicate?.();
+      return;
+    }
+    if (object.locked) return;
+    if ((event.key === 'r' || event.key === 'R') && !many && !event.metaKey && !event.ctrlKey) {
       onMove(rotateObject(object, venue));
       event.preventDefault();
       return;
@@ -254,11 +288,13 @@ export function FloorPlan({
     const move = moves[event.key];
     if (!move) return;
     event.preventDefault();
-    onMove(nudge(object, move[0], move[1], venue));
+    if (many || object.group) onMoveMany(many ? selectedIds : withGroups(venue, [object.id]), move[0], move[1]);
+    else onMove(nudge(object, move[0], move[1], venue));
   }
 
   // Handles hide while an object is moved, but stay (and follow) while it is resized.
-  const selected = editable && (!dragged || resizing) ? shown.objects.find((o) => o.id === selectedId) : null;
+  const selectedId = selectedIds.length === 1 ? selectedIds[0] : null;
+  const selected = editable && (!dragged || resizing) ? shown.objects.find((o) => o.id === selectedId && !o.locked) : null;
 
   return (
     <div className="relative">
@@ -296,20 +332,27 @@ export function FloorPlan({
               key={object.id}
               type="button"
               aria-label={objectName(object, shown, settings.stations)}
-              aria-pressed={object.id === selectedId}
-              aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown R Delete"
+              aria-pressed={selectedIds.includes(object.id)}
+              aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown R Delete Meta+D"
+              aria-description={object.locked ? 'Locked' : undefined}
               className={`absolute touch-none rounded-sm ${placing ? 'pointer-events-none' : ''} ${
-                dragged?.id === object.id ? 'cursor-grabbing' : 'cursor-grab'
-              } ${object.id === selectedId ? 'outline-3 outline-offset-2 outline-blue-600' : ''}`}
+                object.locked ? 'cursor-default' : dragged?.ids?.includes(object.id) || dragged?.id === object.id ? 'cursor-grabbing' : 'cursor-grab'
+              } ${selectedIds.includes(object.id) ? 'outline-3 outline-offset-2 outline-blue-600' : ''}`}
               // Thin objects get extra invisible space, so they are easy to grab.
               style={hitArea(object, scale, ox, oy)}
               onPointerDown={(e) => pointerDown(e, object)}
               onPointerMove={pointerMove}
               onPointerUp={pointerUp}
               onPointerCancel={pointerCancel}
-              onFocus={() => onSelect(object.id)}
+              onFocus={() => !pointerFocus.current && !selectedIds.includes(object.id) && onSelect(object.id)}
               onKeyDown={(e) => objectKey(e, object)}
-            />
+            >
+              {object.locked && (
+                <span className="chrome absolute -top-2.5 -right-2.5 grid size-6 place-items-center rounded-full" aria-hidden="true">
+                  <LockIcon className="size-3.5" />
+                </span>
+              )}
+            </button>
           ))}
         {selected &&
           CORNERS.map((corner) => (

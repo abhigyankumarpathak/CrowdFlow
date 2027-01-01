@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exampleSettings, exampleVenue } from '../lib/defaults';
 import { settingsProblems } from '../sim/settings';
 import { buildVenue } from '../sim/venue';
-import { PALETTE, PLACE_ITEMS, SCENERY_ITEMS, addAnother, addObject, objectName, placement, removeObject, resizeVenue, snapInside, MIN_SIDE, nudge, resizeObject, rotateObject, setSize, snapRect } from './objects';
+import { PALETTE, PLACE_ITEMS, SCENERY_ITEMS, addAnother, addObject, duplicateObjects, groupObjects, moveObjects, objectName, placement, removeObject, removeObjects, resizeVenue, setLocked, snapInside, MIN_SIDE, nudge, resizeObject, rotateObject, setSize, snapRect, ungroupObjects, updateObject, withGroups } from './objects';
 import { runSimulation } from '../sim/simulation';
 
 const plan = () => ({ settings: exampleSettings(), venue: exampleVenue() });
@@ -195,5 +195,66 @@ describe('scenery and placing from the catalog', () => {
     expect(buildVenue(withTree, plan.settings.stations).grid.blocked[cell()]).toBe(1);
     expect(buildVenue(withTent, plan.settings.stations).grid.blocked[cell()]).toBe(0);
     expect(base.grid.blocked[cell()]).toBe(0);
+  });
+});
+
+describe('working with several objects', () => {
+  const plan = { settings: exampleSettings(), venue: exampleVenue() };
+  const tables = () => plan.venue.objects.filter((o) => o.type === 'table' || o.type === 'booth').map((o) => o.id);
+
+  it('moves a selection together, stops at the edge and leaves locked objects where they are', () => {
+    const ids = tables();
+    const moved = moveObjects(plan.venue, ids, 1.2, 0);
+    for (const id of ids) {
+      const [a, b] = [plan.venue, moved].map((v) => v.objects.find((o) => o.id === id));
+      expect(b.x - a.x).toBe(1);
+    }
+    const far = moveObjects(plan.venue, ids, 100, 0);
+    expect(Math.max(...far.objects.filter((o) => ids.includes(o.id)).map((o) => o.x + o.w))).toBe(plan.venue.width);
+    const locked = setLocked(plan.venue, [ids[0]], true);
+    const after = moveObjects(locked, ids, 2, 0);
+    expect(after.objects.find((o) => o.id === ids[0]).x).toBe(plan.venue.objects.find((o) => o.id === ids[0]).x);
+    expect(setLocked(locked, [ids[0]], false).objects.find((o) => o.id === ids[0])).not.toHaveProperty('locked');
+  });
+
+  it('picks and moves a group as one, and can break it up again', () => {
+    const ids = tables();
+    const grouped = groupObjects(plan.venue, ids);
+    expect(withGroups(grouped, [ids[0]]).sort()).toEqual([...ids].sort());
+    const apart = ungroupObjects(grouped, ids);
+    expect(withGroups(apart, [ids[0]])).toEqual([ids[0]]);
+  });
+
+  it('duplicates with the same label and color, places get their own settings, and copies of a group form a new group', () => {
+    const ids = tables();
+    let venue = updateObject(plan.venue, ids[0], { label: 'Sign-up table', color: '#2563eb' });
+    venue = groupObjects(venue, ids);
+    const copied = duplicateObjects({ ...plan, venue }, ids);
+    expect(copied.ids).toHaveLength(ids.length);
+    const copies = copied.venue.objects.filter((o) => copied.ids.includes(o.id));
+    expect(copies[0]).toMatchObject({ label: 'Sign-up table', color: '#2563eb' });
+    const originalGroup = venue.objects.find((o) => o.id === ids[0]).group;
+    expect(new Set(copies.map((o) => o.group)).size).toBe(1);
+    expect(copies[0].group).not.toBe(originalGroup);
+
+    const station = plan.venue.objects.find((o) => o.type === 'station');
+    const withPlace = duplicateObjects(plan, [station.id]);
+    expect(withPlace.settings.stations).toHaveLength(plan.settings.stations.length + 1);
+    expect(settingsProblems(withPlace.settings)).toEqual([]);
+  });
+
+  it('removes a selection but always keeps the last place', () => {
+    const all = plan.venue.objects.map((o) => o.id);
+    const left = removeObjects(plan, all);
+    expect(left.settings.stations).toHaveLength(1);
+    expect(left.venue.objects.filter((o) => o.type === 'station')).toHaveLength(1);
+  });
+
+  it('clears a label or color set back to nothing', () => {
+    const id = tables()[0];
+    const named = updateObject(plan.venue, id, { label: 'Water', color: '#0369a1' });
+    const cleared = updateObject(named, id, { label: '', color: undefined });
+    expect(cleared.objects.find((o) => o.id === id)).not.toHaveProperty('label');
+    expect(cleared.objects.find((o) => o.id === id)).not.toHaveProperty('color');
   });
 });

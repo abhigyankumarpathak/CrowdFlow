@@ -7,12 +7,26 @@ import { createSimulation } from '../sim/simulation';
 import { FloorPlan } from './FloorPlan';
 import { PersonPanel } from '../components/PersonPanel';
 import { Catalog } from './Catalog';
-import { addAnother, addObject, objectName, removeObject, resizeVenue } from './objects';
+import {
+  addAnother,
+  addObject,
+  duplicateObjects,
+  groupObjects,
+  moveObjects,
+  objectName,
+  removeObjects,
+  resizeVenue,
+  setLocked,
+  ungroupObjects,
+  updateObject,
+  withGroups,
+} from './objects';
 import { loadCatalogPrefs, rememberUsed, toggleFavorite } from '../lib/catalogPrefs';
 import { PlaceFields } from '../components/PlaceFields';
 import { VenueSize } from './VenueSize';
 import { PlaybackBar } from './PlaybackBar';
-import { ObjectTools } from './ObjectTools';
+import { ObjectTools, SelectionTools } from './ObjectTools';
+import { placeColor } from '../sim/places';
 import { usePlayback } from './usePlayback';
 // Three.js loads only when someone opens the 3D view.
 const VenueView3D = lazy(() => import('../view3d/VenueView3D'));
@@ -20,7 +34,7 @@ const VenueView3D = lazy(() => import('../view3d/VenueView3D'));
 /** Leave out `onChange` to show the venue and simulation without editing. */
 export function VenueEditor({ settings, venue, network, seed, onChange, onImport = null }) {
   const editable = Boolean(onChange);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selection, setSelection] = useState([]); // ids of the selected objects; groups are always whole
   const [run, setRun] = useState(0);
   const [view, setView] = useState('2d');
   const [picked, setPicked] = useState(null); // { settings, network, seed, id } of the person being followed
@@ -45,7 +59,19 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
   const playback = usePlayback(simulation, restart);
   const { playing, seeking, now, clock } = playback;
   const finishedPlaying = Boolean(now && !seeking && now.time >= settings.durationMinutes * 60);
-  const selected = venue.objects.find((o) => o.id === selectedId);
+  // Objects that have since been removed, for example by undo, drop out of the selection.
+  const selectedIds = selection.filter((id) => venue.objects.some((o) => o.id === id));
+  const selected = selectedIds.length === 1 ? venue.objects.find((o) => o.id === selectedIds[0]) : null;
+  const selectedMany = selectedIds.length > 1 ? venue.objects.filter((o) => selectedIds.includes(o.id)) : null;
+
+  /** Pick one object (with its group), or add it to the selection or take it away. */
+  function select(id, { toggle = false } = {}) {
+    if (id === null) return setSelection([]);
+    const ids = withGroups(venue, [id]);
+    if (!toggle) return setSelection(ids);
+    const on = ids.every((i) => selectedIds.includes(i));
+    setSelection(on ? selectedIds.filter((i) => !ids.includes(i)) : [...selectedIds, ...ids.filter((i) => !selectedIds.includes(i))]);
+  }
   const names = useMemo(
     () => new Map(venue.objects.map((o) => [o.id, objectName(o, venue, settings.stations)])),
     [venue, settings.stations],
@@ -68,7 +94,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
   }
 
   function startPlacing(item) {
-    setSelectedId(null);
+    setSelection([]);
     setPlacing(item);
   }
 
@@ -85,11 +111,32 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
     onChange({ venue: { ...venue, objects: venue.objects.map((o) => (o.id === moved.id ? moved : o)) } });
   }
 
-  function remove(object) {
-    if (isLastStation(object)) return;
-    const next = removeObject({ settings, venue }, object);
+  function apply(next) {
     onChange({ venue: next.venue, ...(next.settings !== settings && { settings: next.settings }) });
-    setSelectedId(null);
+  }
+
+  /** Delete the selection, or just `object` if it isn't selected. The last place always stays. */
+  function remove(object) {
+    const ids = object && !selectedIds.includes(object.id) ? withGroups(venue, [object.id]) : selectedIds;
+    apply(removeObjects({ settings, venue }, ids));
+    setSelection([]);
+  }
+
+  function duplicate() {
+    if (!selectedIds.length) return;
+    const next = duplicateObjects({ settings, venue }, selectedIds);
+    if (!next.ids.length) return;
+    apply(next);
+    setSelection(next.ids);
+  }
+
+  function moveMany(ids, dx, dy) {
+    const next = moveObjects(venue, ids, dx, dy);
+    if (next !== venue) onChange({ venue: next });
+  }
+
+  function changeVenue(next) {
+    onChange({ venue: next });
   }
 
   // Following a person lasts through jumps along the progress bar, which replay the
@@ -209,8 +256,10 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
           simulation={simulation}
           playing={playing}
           clock={clock}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
+          selectedIds={selectedIds}
+          onSelect={select}
+          onMoveMany={moveMany}
+          onDuplicate={duplicate}
           pickedId={pickedId}
           onPick={pick}
           heatMode={heatMode}
@@ -242,12 +291,45 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
             object={selected}
             name={objectName(selected, venue, settings.stations)}
             venue={venue}
+            color={selected.type === 'station' ? selectedPlace?.station.color : selected.color}
             canDelete={!isLastStation(selected)}
             onDelete={() => remove(selected)}
             onChange={moveObject}
+            onLabel={(label) => changeVenue(updateObject(venue, selected.id, { label }))}
+            onColor={(color) => {
+              if (selected.type !== 'station') return changeVenue(updateObject(venue, selected.id, { color }));
+              // A place's color lives with its settings, so the list of places shows it too.
+              const stations = settings.stations.map((s) => {
+                if (s.id !== selected.stationId) return s;
+                const rest = { ...s };
+                delete rest.color;
+                return color && color !== placeColor(rest) ? { ...rest, color } : rest;
+              });
+              onChange({ settings: { ...settings, stations } });
+            }}
+            onLock={(locked) => changeVenue(setLocked(venue, [selected.id], locked))}
+            onUngroup={() => changeVenue(ungroupObjects(venue, withGroups(venue, [selected.id])))}
+            onDuplicate={duplicate}
           />
           <p className="mt-2 text-sm text-neutral-600">
-            Drag a corner to resize. With it selected, arrow keys move it (Shift for 2 m) and R turns it.
+            {selected.locked
+              ? 'Locked: it stays where it is, and layout suggestions leave it alone.'
+              : 'Drag a corner to resize. Arrow keys move it (Shift for 2 m), R turns it. Hold Shift and click to select more.'}
+          </p>
+        </div>
+      )}
+      {building && selectedMany && (
+        <div className="mt-2 rounded-lg border border-neutral-300 bg-white p-3">
+          <SelectionTools
+            objects={selectedMany}
+            onGroup={() => changeVenue(groupObjects(venue, selectedIds))}
+            onUngroup={() => changeVenue(ungroupObjects(venue, selectedIds))}
+            onLock={(locked) => changeVenue(setLocked(venue, selectedIds, locked))}
+            onDuplicate={duplicate}
+            onDelete={() => remove(null)}
+          />
+          <p className="mt-2 text-sm text-neutral-600">
+            Drag any of them to move them together. Arrow keys move them too. Hold Shift and click to add or take away.
           </p>
         </div>
       )}
@@ -256,7 +338,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
         <section className="mt-3 rounded-lg border border-neutral-300 bg-white p-3" aria-label={`Settings for ${selectedPlace.station.name}`}>
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="text-base font-semibold">{selectedPlace.station.name || 'Place'}</h3>
-            <button type="button" className="btn" onClick={() => setSelectedId(null)}>
+            <button type="button" className="btn" onClick={() => setSelection([])}>
               Done
             </button>
           </div>

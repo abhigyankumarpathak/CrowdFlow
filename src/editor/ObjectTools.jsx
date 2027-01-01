@@ -1,34 +1,160 @@
 import { useId, useState } from 'react';
+import { SCENERY } from '../sim/scenery';
 import { MIN_SIDE, rotateObject, setSize } from './objects';
 
+/** Colors that read well on the plan, offered first. Any other color can be picked too. */
+const SWATCHES = ['#1e3a8a', '#2563eb', '#0f766e', '#15803d', '#ca8a04', '#c2410c', '#b91c1c', '#7e22ce', '#be185d', '#4b5563', '#ffffff'];
+
 /**
- * Tools for the selected object: a quarter turn, its size in meters and
- * delete. The same things work on the plan: drag a corner to resize, press R
- * to turn, arrow keys to move.
+ * Tools for one selected object: its own name and color, its size in meters,
+ * a quarter turn, duplicate, lock and delete. The same things work on the
+ * plan: drag a corner to resize, R turns, arrow keys move, Command-D duplicates.
  */
-export function ObjectTools({ object, name, venue, onChange, onDelete, canDelete }) {
+export function ObjectTools({ object, name, venue, color, onChange, onLabel, onColor, onLock, onUngroup, onDuplicate, onDelete, canDelete }) {
+  const locked = Boolean(object.locked);
+  const scenery = object.type === 'scenery' ? SCENERY[object.item] : null;
   return (
-    <div className="flex flex-wrap items-end gap-2" role="group" aria-label={`${name}: size and position`}>
-      <SizeField label="Width (m)" value={object.w} max={venue.width} onChange={(w) => onChange(setSize(object, w, object.h, venue))} />
-      <SizeField label="Length (m)" value={object.h} max={venue.height} onChange={(h) => onChange(setSize(object, object.w, h, venue))} />
-      <button type="button" className="btn" onClick={() => onChange(rotateObject(object, venue))} aria-keyshortcuts="R">
-        <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M15.5 8.5A6 6 0 1 0 16 12" />
-          <path d="M16 4v4.5h-4.5" />
-        </svg>
-        Turn
-      </button>
-      <button type="button" className="btn text-red-800" disabled={!canDelete} onClick={onDelete}>
-        Delete {name}
-      </button>
+    <div className="grid gap-3" role="group" aria-label={`${name}: tools`}>
+      {scenery && <p className="max-w-prose text-sm text-neutral-700">{scenery.about}</p>}
+      <div className="flex flex-wrap items-end gap-3">
+        {object.type !== 'station' && <LabelField value={object.label ?? ''} placeholder={name} onChange={onLabel} />}
+        <ColorField value={color} hasOwn={object.type === 'station' ? color !== undefined : Boolean(object.color)} onChange={onColor} />
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <SizeField label="Width (m)" value={object.w} max={venue.width} disabled={locked} onChange={(w) => onChange(setSize(object, w, object.h, venue))} />
+        <SizeField label="Length (m)" value={object.h} max={venue.height} disabled={locked} onChange={(h) => onChange(setSize(object, object.w, h, venue))} />
+        <button type="button" className="btn" disabled={locked} onClick={() => onChange(rotateObject(object, venue))} aria-keyshortcuts="R">
+          <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15.5 8.5A6 6 0 1 0 16 12" />
+            <path d="M16 4v4.5h-4.5" />
+          </svg>
+          Turn
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={onDuplicate} aria-keyshortcuts="Meta+D">
+          Duplicate
+        </button>
+        <button type="button" className="btn" aria-pressed={locked} onClick={() => onLock(!locked)}>
+          <LockIcon open={!locked} /> {locked ? 'Unlock' : 'Lock in place'}
+        </button>
+        {object.group && (
+          <button type="button" className="btn" onClick={onUngroup}>
+            Ungroup
+          </button>
+        )}
+        <button type="button" className="btn text-red-800" disabled={!canDelete} onClick={onDelete}>
+          Delete {name}
+        </button>
+      </div>
     </div>
+  );
+}
+
+/** Tools for several selected objects at once. */
+export function SelectionTools({ objects, onGroup, onUngroup, onLock, onDuplicate, onDelete }) {
+  const grouped = objects.every((o) => o.group && o.group === objects[0].group);
+  const allLocked = objects.every((o) => o.locked);
+  return (
+    <div className="grid gap-2" role="group" aria-label={`${objects.length} objects selected`}>
+      <p className="text-sm font-semibold">
+        {objects.length} objects selected{grouped ? ', grouped' : ''}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {grouped ? (
+          <button type="button" className="btn" onClick={onUngroup}>
+            Ungroup
+          </button>
+        ) : (
+          <button type="button" className="btn" onClick={onGroup}>
+            Group
+          </button>
+        )}
+        <button type="button" className="btn" onClick={onDuplicate} aria-keyshortcuts="Meta+D">
+          Duplicate
+        </button>
+        <button type="button" className="btn" aria-pressed={allLocked} onClick={() => onLock(!allLocked)}>
+          <LockIcon open={!allLocked} /> {allLocked ? 'Unlock all' : 'Lock all in place'}
+        </button>
+        <button type="button" className="btn text-red-800" onClick={onDelete}>
+          Delete {objects.length}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function LockIcon({ open = false, className = 'size-4' }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+      <rect x="4" y="9" width="12" height="8" rx="1.5" />
+      <path d={open ? 'M7 9V6.5a3 3 0 0 1 5.8-1' : 'M7 9V6.5a3 3 0 0 1 6 0V9'} />
+    </svg>
+  );
+}
+
+function LabelField({ value, placeholder, onChange }) {
+  const id = useId();
+  const [text, setText] = useState(value);
+  const [last, setLast] = useState(value);
+  if (value !== last) {
+    setLast(value);
+    setText(value);
+  }
+  return (
+    <div className="w-56">
+      <label htmlFor={id} className="block text-sm">
+        Name or sign text
+      </label>
+      <input
+        id={id}
+        className="field mt-1"
+        maxLength={40}
+        autoComplete="off"
+        placeholder={placeholder}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(e.target.value.trim() ? e.target.value : undefined);
+        }}
+      />
+    </div>
+  );
+}
+
+function ColorField({ value, hasOwn, onChange }) {
+  const id = useId();
+  return (
+    <fieldset>
+      <legend className="text-sm">Color</legend>
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        <button type="button" className="btn min-h-9 px-2.5 text-sm" aria-pressed={!hasOwn} onClick={() => onChange(undefined)}>
+          Default
+        </button>
+        {SWATCHES.map((swatch) => (
+          <button
+            key={swatch}
+            type="button"
+            className={`size-9 rounded-full border ${value === swatch ? 'ring-2 ring-blue-600 ring-offset-2' : ''} border-neutral-400`}
+            style={{ background: swatch }}
+            aria-label={`Color ${swatch}`}
+            aria-pressed={value === swatch}
+            onClick={() => onChange(swatch)}
+          />
+        ))}
+        <label htmlFor={id} className="sr-only">
+          Any color
+        </label>
+        <input id={id} type="color" className="h-9 w-11 cursor-pointer rounded-md border border-neutral-400 bg-transparent" value={value ?? '#2563eb'} onChange={(e) => onChange(e.target.value)} />
+      </div>
+    </fieldset>
   );
 }
 
 const valid = (text, max) => /^\d+(\.\d+)?$/.test(text.trim()) && Number(text) >= MIN_SIDE && Number(text) <= max;
 
 /** Meters, applied as soon as they make sense and rounded to the half meter on the plan's grid. */
-function SizeField({ label, value, max, onChange }) {
+function SizeField({ label, value, max, onChange, disabled = false }) {
   const id = useId();
   const [text, setText] = useState(String(value));
   const [last, setLast] = useState(value);
@@ -48,6 +174,7 @@ function SizeField({ label, value, max, onChange }) {
         inputMode="decimal"
         autoComplete="off"
         value={text}
+        disabled={disabled}
         aria-invalid={!ok}
         aria-describedby={ok ? undefined : `${id}-note`}
         onChange={(e) => {
