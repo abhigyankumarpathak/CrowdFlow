@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { placeLooks, stationCounters } from '../canvas/looks';
 import { objectName } from '../editor/objects';
+import { RECOMMENDED_MEMORY_GB } from '../lib/device';
 import { createScene } from './scene';
 
 const CAMERAS = [
@@ -36,6 +37,7 @@ export default function VenueView3D({
   playing,
   clock,
   onUnavailable,
+  onTopView,
   pickedId = null,
   onPick,
   heatMode = null,
@@ -46,6 +48,8 @@ export default function VenueView3D({
   const live = useRef({ simulation, playing, heatMode });
   const [supported] = useState(hasWebGL);
   const [camera, setCamera] = useState('orbit');
+  // Why 3D may feel laggy here: 'software' (no graphics chip in use) or 'frames' (measured slow), until dismissed.
+  const [slow, setSlow] = useState(null);
   const names = useMemo(
     () => new Map(venue.objects.map((o) => [o.id, objectName(o, venue, settings.stations)])),
     [venue, settings.stations],
@@ -63,12 +67,16 @@ export default function VenueView3D({
     if (!supported) return undefined;
     let scene;
     try {
-      scene = createScene(canvasRef.current, { reducedMotion: reducedMotion() });
+      scene = createScene(canvasRef.current, {
+        reducedMotion: reducedMotion(),
+        onSlow: () => setSlow((was) => was ?? 'frames'),
+      });
     } catch {
       onUnavailable?.();
       return undefined;
     }
     sceneRef.current = scene;
+    if (scene.software) setSlow('software');
     const observer = new ResizeObserver(([entry]) => {
       scene.resize(entry.contentRect.width, entry.contentRect.height);
     });
@@ -124,6 +132,27 @@ export default function VenueView3D({
 
   return (
     <div>
+      {slow && slow !== 'dismissed' && (
+        <div role="status" className="mb-2 rounded-lg border border-neutral-300 bg-blue-50 p-3 text-sm text-neutral-900">
+          <p>
+            {slow === 'software'
+              ? 'This browser is drawing 3D without the graphics chip, so it will likely be laggy.'
+              : '3D is running slowly on this computer.'}{' '}
+            The top view shows the same simulation and runs smoothly on almost any computer. 3D works best with{' '}
+            {RECOMMENDED_MEMORY_GB} GB of memory (RAM) or more and a graphics chip from the last few years.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {onTopView && (
+              <button type="button" className="btn btn-primary" onClick={onTopView}>
+                Switch to top view
+              </button>
+            )}
+            <button type="button" className="btn" onClick={() => setSlow('dismissed')}>
+              Keep 3D
+            </button>
+          </div>
+        </div>
+      )}
       <div
         ref={boxRef}
         className="relative w-full overflow-hidden rounded-lg border border-neutral-400 bg-neutral-100"

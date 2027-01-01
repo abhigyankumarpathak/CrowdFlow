@@ -33,13 +33,51 @@ import { buildRoom, disposeTree, makeLabel } from './room';
 
 const EYE = 1.6;
 
-export function createScene(canvas, { reducedMotion = false } = {}) {
+/** Frames slower than this (about 24 a second) look laggy. */
+const SLOW_FRAME_MS = 42;
+/** How long frames must stay slow while playing before the view says so. */
+const SLOW_FOR_MS = 6000;
+
+/** True when the browser draws 3D without a graphics chip, which is always slow. */
+function drawsInSoftware(renderer) {
+  try {
+    const gl = renderer.getContext();
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
+    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+  } catch {
+    return false;
+  }
+}
+
+export function createScene(canvas, { reducedMotion = false, onSlow } = {}) {
   // No multisampling: it costs the most on weak graphics chips. Instead, when frames are fast,
   // draw a little above screen resolution, which smooths edges only where there is room for it.
   const screenRatio = Math.min(2, window.devicePixelRatio || 1);
   const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   const quality = { best: Math.max(1.5, screenRatio), ratio: screenRatio, frames: 0, since: 0, width: 0, height: 0 };
   renderer.setPixelRatio(quality.ratio);
+  const software = drawsInSoftware(renderer);
+  // Time spent playing with frames slower than SLOW_FRAME_MS, measured in two-second windows.
+  const lag = { since: 0, last: 0, frames: 0, slowFor: 0, told: false };
+
+  /** Tell the page once if frames stay slow even after the resolution has come down. */
+  function watchLag(now) {
+    if (lag.told) return;
+    // A long gap means the tab was hidden or the page was busy elsewhere, not a slow drawing.
+    if (now - lag.last > 1000) lag.frames = 0;
+    lag.last = now;
+    if (!lag.frames++) lag.since = now;
+    const span = now - lag.since;
+    if (span < 2000) return;
+    const average = span / (lag.frames - 1);
+    lag.frames = 0;
+    lag.slowFor = average > SLOW_FRAME_MS ? lag.slowFor + span : 0;
+    if (lag.slowFor >= SLOW_FOR_MS) {
+      lag.told = true;
+      onSlow?.();
+    }
+  }
 
   /** Lower the resolution when frames come too slowly, and raise it again when there is room. */
   function adaptQuality(now) {
@@ -372,6 +410,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   }
 
   return {
+    software,
     setVenue,
     setSimulation,
     setMode,
@@ -384,8 +423,13 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
       if (disposed) return;
       const now = performance.now();
       if (simulation) gait.frame(simulation, ahead, now);
-      if (playing) adaptQuality(now);
-      else quality.frames = 0;
+      if (playing) {
+        adaptQuality(now);
+        watchLag(now);
+      } else {
+        quality.frames = 0;
+        lag.frames = 0;
+      }
       const moved = controls.enabled && controls.enableDamping ? controls.update() : false;
       const heatChanged = updateHeat(simulation, heatMode);
       if (!playing && !dirty && !moved && !heatChanged) return;

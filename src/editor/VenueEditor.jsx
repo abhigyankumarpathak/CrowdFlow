@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PERSON_COLORS } from '../canvas/draw';
 import { ViewSwitch } from '../components/ViewSwitch';
+import { RECOMMENDED_MEMORY_GB, weakDeviceReason } from '../lib/device';
 import { HeatLegend, HeatToggle } from '../components/HeatMap';
 import { MAX_STATIONS, settingsProblems } from '../sim/settings';
 import { createSimulation } from '../sim/simulation';
@@ -43,6 +44,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
   const [view, setView] = useState('2d');
   const [picked, setPicked] = useState(null); // { settings, network, seed, id } of the person being followed
   const [noWebGL, setNoWebGL] = useState(false);
+  const [weakDevice] = useState(weakDeviceReason);
   const [heatMode, setHeatMode] = useState(null); // null (off), 'now' or 'peak'
   const [placing, setPlacing] = useState(null); // a catalog item being put down, one or more times
   const [shaping, setShaping] = useState(null); // the id of the place whose line is being shaped by hand
@@ -293,6 +295,13 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
               : 'The same simulation in 3D.'}
         </p>
       </div>
+      {view === '2d' && !noWebGL && (
+        <p className="mt-2 text-sm text-neutral-600">
+          {weakDevice
+            ? `${weakDevice} We suggest staying with the top view, which shows the same simulation.`
+            : `3D can be laggy on older computers. It works best with ${RECOMMENDED_MEMORY_GB} GB of memory (RAM) or more and a graphics chip from the last few years. If it’s slow, stay with the top view: it shows the same simulation.`}
+        </p>
+      )}
 
       {building && (
         <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Add to the venue">
@@ -391,6 +400,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
               playing={playing}
               clock={clock}
               onUnavailable={backToTop}
+              onTopView={() => setView('2d')}
               pickedId={pickedId}
               onPick={pick}
               heatMode={heatMode}
