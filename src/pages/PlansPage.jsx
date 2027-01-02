@@ -5,6 +5,7 @@ import { AppHeader } from '../components/AppHeader';
 import { Link } from '../components/Link';
 import { AddToAccount } from '../components/SharePanel';
 import { ImportDialog } from '../components/ImportDialog';
+import { PictureIcon } from '../components/PictureIcon';
 import { VENUE_FILE } from '../lib/venueFile';
 import { VenueThumb } from '../components/VenueThumb';
 import { messageOf } from '../lib/errors';
@@ -134,20 +135,30 @@ export function PlansPage({ workspaceId }) {
         </section>
 
         {total > 0 && yours}
-        <section className="mt-12" aria-labelledby="examples-heading">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 id="examples-heading" className="text-2xl font-semibold">
-                Start a new plan
-              </h2>
-              <p className="mt-1 text-neutral-600">
-                Build your own, or open an example and change anything. Examples are estimated layouts, not real venues.
-              </p>
-            </div>
-            <button type="button" className="btn" onClick={() => setImporting(true)}>
-              <PictureIcon /> Import from a picture
-            </button>
+        <section aria-labelledby="picture-heading" className="picture-start mt-10 flex flex-col gap-4 rounded-xl p-5 sm:flex-row sm:items-center">
+          <span className="picture-start-icon grid size-14 shrink-0 place-items-center rounded-2xl" aria-hidden="true">
+            <PictureIcon className="size-8" />
+          </span>
+          <div className="flex-1">
+            <h2 id="picture-heading" className="text-xl font-semibold">
+              Start from a picture of your venue
+            </h2>
+            <p className="mt-1 text-neutral-700">
+              Have a floor plan, a map or a photo from above? AI reads the walls, doors, tables and places and lays them
+              out at real size. You check everything before the plan is made, and can change it afterwards.
+            </p>
           </div>
+          <button type="button" className="btn btn-primary min-h-11 shrink-0 px-5 text-base" onClick={() => setImporting(true)}>
+            <PictureIcon /> Import from a picture
+          </button>
+        </section>
+        <section className="mt-12" aria-labelledby="examples-heading">
+          <h2 id="examples-heading" className="text-2xl font-semibold">
+            Start a new plan
+          </h2>
+          <p className="mt-1 text-neutral-600">
+            Build your own, or open an example and change anything. Examples are estimated layouts, not real venues.
+          </p>
           <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[OWN, ...SCENARIOS].map((scenario) => (
               <li key={scenario.key}>
@@ -156,6 +167,7 @@ export function PlansPage({ workspaceId }) {
             ))}
           </ul>
         </section>
+
         {error && (
           <p role="alert" className="mt-3 text-red-800">
             {error}
@@ -175,16 +187,6 @@ export function PlansPage({ workspaceId }) {
         onCreate={createImported}
       />
     </>
-  );
-}
-
-function PictureIcon() {
-  return (
-    <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <rect x="2.5" y="4" width="15" height="12" rx="2" />
-      <circle cx="7" cy="8.5" r="1.5" />
-      <path d="m3 14 4.5-4 3.5 3 2.5-2 3.5 3" strokeLinejoin="round" />
-    </svg>
   );
 }
 

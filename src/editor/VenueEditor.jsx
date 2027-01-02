@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PictureIcon } from '../components/PictureIcon';
 import { PERSON_COLORS } from '../canvas/draw';
 import { ViewSwitch } from '../components/ViewSwitch';
 import { RECOMMENDED_MEMORY_GB, weakDeviceReason } from '../lib/device';
@@ -280,7 +281,7 @@ export function VenueEditor({ settings, venue, network, seed, onChange, onImport
           <div className="flex flex-wrap items-center gap-2">
             {onImport && (
               <button type="button" className="btn" onClick={onImport}>
-                Import from a picture
+                <PictureIcon /> Import from a picture
               </button>
             )}
             <VenueSize

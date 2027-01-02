@@ -494,3 +494,18 @@ h2 {
     --viz-surface: #1c1c1e;
   }
 }
+
+/* The plans page's picture import: its own section, tinted with the accent so it stands apart from the examples. */
+.picture-start {
+  border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 7%, var(--color-page));
+}
+.picture-start-icon {
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  color: var(--color-accent);
+}
+@media (prefers-contrast: more) {
+  .picture-start {
+    border-color: var(--color-accent);
+  }
+}
